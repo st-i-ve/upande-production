@@ -82,7 +82,6 @@ const ICONS: Record<View, IconType> = {
   harvesting: PackageCheck,
   "farm-map": MapIcon,
   "planting-calendars": CalendarRange,
-  "protocol-versions": ScrollText,
   "bed-work-orders": Shovel,
   "block-changes": GitMerge,
 };
@@ -90,7 +89,7 @@ const ICONS: Record<View, IconType> = {
 /** The screens a flower crop has (and only those): the Crop Production ones, ported. */
 export const FLOWER_VIEWS: View[] = [
   "flower-overview", "greenhouses", "flower-cycles", "protocols", "cut-stages", "plan-form", "harvesting", "farm-map",
-  "planting-calendars", "protocol-versions", "bed-work-orders", "block-changes",
+  "planting-calendars", "bed-work-orders", "block-changes",
 ];
 
 /** The view a crop opens on. */
@@ -136,7 +135,7 @@ const GROUPS: { label: string; views: View[] }[] = [
 
 const FLOWER_GROUPS: { label: string; views: View[] }[] = [
   { label: "Overview", views: ["flower-overview"] },
-  { label: "Crop setup", views: ["protocols", "protocol-versions", "cut-stages"] },
+  { label: "Crop setup", views: ["protocols", "approvals", "cut-stages"] },
   { label: "Planting and beds", views: ["greenhouses", "flower-cycles", "bed-work-orders", "block-changes", "farm-map"] },
   { label: "Planning and harvest", views: ["planting-calendars", "plan-form", "harvesting"] },
 ];
@@ -148,6 +147,8 @@ export function viewAllowed(
 ): boolean {
   // Flower crops have their own screens and none of the others; nobody else has theirs.
   const flower = isFlowerCrop(crop as Parameters<typeof isFlowerCrop>[0]);
+  // Protocol versions waiting for a manager arrive on Approvals for every crop, flowers included.
+  if (view === "approvals") return true;
   if (FLOWER_VIEWS.includes(view)) return flower;
   if (flower) return false;
   // Dry matter tests follow the crop's setting; avocado keeps its own Dry Matter page.

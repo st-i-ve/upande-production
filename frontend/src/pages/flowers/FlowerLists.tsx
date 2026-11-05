@@ -11,7 +11,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { useCurrentCrop } from "@/lib/crops";
 import { isError } from "@/lib/frappe";
 import { useFarmBlockFilter } from "@/lib/use-farm-block-filter";
-import { classicList, getList, itemNames, outOfDateProtocols, type Row, type StaleProtocol } from "@/lib/flowers-api";
+import { classicList, getList, itemNames, type Row } from "@/lib/flowers-api";
 import { RecordLink, rowOpens } from "@/components/flowers/record/RecordLink";
 import { useRecordChanged } from "@/lib/open-record";
 import { ClassicLink } from "./ClassicLink";
@@ -37,8 +37,6 @@ interface ListConfig {
   link?: boolean;
   /** Columns holding item codes: shown by item_name, the code kept in the tooltip. */
   itemColumns?: string[];
-  /** Flag rows whose stored derived values differ from a recompute (Crop Protocols). */
-  staleCheck?: boolean;
   /** The Farm / Block filter applies to this list through these link fields; none = no filter shown. */
   farmField?: string;
   blockField?: string;
@@ -54,8 +52,6 @@ function FlowerList({ cfg }: { cfg: ListConfig }) {
   const [loading, setLoading] = useState(true);
   const [q, setQ] = useState("");
   const [names, setNames] = useState<Record<string, string>>({});
-  const [stale, setStale] = useState<Record<string, StaleProtocol>>({});
-  const [open, setOpen] = useState<string | null>(null);
   const { farm, block } = useFarmBlockFilter();
 
   const load = useCallback(async () => {
@@ -73,10 +69,6 @@ function FlowerList({ cfg }: { cfg: ListConfig }) {
     }
     const codes = [...new Set((cfg.itemColumns ?? []).flatMap((k) => r.rows.map((x) => String(x[k] ?? ""))).filter(Boolean))];
     setNames(await itemNames(codes));
-    if (cfg.staleCheck) {
-      const s = await outOfDateProtocols();
-      setStale(isError(s) ? {} : Object.fromEntries(s.rows.map((x) => [x.name, x])));
-    }
     setLoading(false);
     setRows(r.rows);
   }, [cfg, toast, farm, block]);
@@ -142,38 +134,10 @@ function FlowerList({ cfg }: { cfg: ListConfig }) {
                           ) : (
                             cell
                           )}
-                          {i === 0 && stale[String(r.name)] ? (
-                            <button
-                              type="button"
-                              className="ml-2 rounded bg-orange-100 px-1.5 py-0.5 text-[11px] font-medium text-orange-800"
-                              onClick={() => setOpen(open === String(r.name) ? null : String(r.name))}
-                              title="Stored derived values differ from a recalculation"
-                            >
-                              Out of date
-                            </button>
-                          ) : null}
                         </TableCell>
                       );
                     })}
                   </TableRow>
-                  {open === String(r.name) && stale[String(r.name)] ? (
-                    <TableRow>
-                      <TableCell colSpan={cfg.columns.length} className="bg-orange-50 text-xs">
-                        {stale[String(r.name)].error ? (
-                          <div>Cannot be recalculated: {stale[String(r.name)].error}</div>
-                        ) : (
-                          <ul className="space-y-0.5">
-                            {stale[String(r.name)].changes.map((c) => (
-                              <li key={c.fieldname}>
-                                <span className="font-medium">{c.label}</span>: {text(c.stored)} → {typeof c.computed === "number" ? num(c.computed) : text(c.computed)}
-                              </li>
-                            ))}
-                          </ul>
-                        )}
-                        <div className="mt-1 text-[var(--sd-muted)]">Open the protocol and press Recalculate to apply.</div>
-                      </TableCell>
-                    </TableRow>
-                  ) : null}
                   </Fragment>
                 ))}
               </TableBody>
@@ -186,27 +150,6 @@ function FlowerList({ cfg }: { cfg: ListConfig }) {
 }
 
 const date = (v: unknown) => (v ? String(v).slice(0, 10) : "—");
-
-const PROTOCOLS: ListConfig = {
-  title: "Crop Protocols",
-  doctype: "Crop Protocol",
-  description: "What a variety should produce: density, weeks to bending, flushes and stems per plant.",
-  fields: ["name", "variety_item", "crop_type", "plants_per_sqm", "weeks_to_first_bending", "productive_life_weeks", "weeks_between_cuts", "total_stems_per_plant_life"],
-  order_by: "name asc",
-  itemColumns: ["variety_item"],
-  staleCheck: true,
-  farmField: "farm",
-  columns: [
-    { key: "name", label: "Protocol" },
-    { key: "variety_item", label: "Variety" },
-    { key: "crop_type", label: "Crop type" },
-    { key: "plants_per_sqm", label: "Plants /m²", num: true },
-    { key: "weeks_to_first_bending", label: "Weeks to 1st bend", num: true },
-    { key: "productive_life_weeks", label: "Life (weeks)", num: true },
-    { key: "weeks_between_cuts", label: "Weeks between cuts", num: true },
-    { key: "total_stems_per_plant_life", label: "Stems /plant life", num: true },
-  ],
-};
 
 const CUT_STAGES: ListConfig = {
   title: "Cut Stages",
@@ -280,28 +223,6 @@ const PLANTING_CALENDARS: ListConfig = {
   ],
 };
 
-const PROTOCOL_VERSIONS: ListConfig = {
-  title: "Protocol Versions",
-  doctype: "Crop Protocol Version",
-  description: "Every approved snapshot of a crop protocol; the current one is what plans and cycles run on.",
-  fields: ["name", "variety", "farm", "version", "version_status", "workflow_state", "is_current", "effective_from", "plants_per_sqm_net", "total_weeks_in_ground", "total_stems_per_plant_life"],
-  order_by: "modified desc",
-  itemColumns: ["variety"],
-  farmField: "farm",
-  columns: [
-    { key: "name", label: "Version" },
-    { key: "variety", label: "Variety" },
-    { key: "farm", label: "Farm" },
-    { key: "version", label: "No.", num: true },
-    { key: "version_status", label: "Status" },
-    { key: "is_current", label: "Current", fmt: (v) => (v ? "Yes" : "") },
-    { key: "effective_from", label: "From", fmt: date },
-    { key: "plants_per_sqm_net", label: "Plants /m²", num: true },
-    { key: "total_weeks_in_ground", label: "Weeks in ground", num: true },
-    { key: "total_stems_per_plant_life", label: "Stems /plant life", num: true },
-  ],
-};
-
 const BED_WORK_ORDERS: ListConfig = {
   title: "Bed Work Orders",
   doctype: "Bed Work Order",
@@ -344,8 +265,6 @@ const BLOCK_CHANGES: ListConfig = {
 };
 
 export const PlantingCalendars = () => <FlowerList cfg={PLANTING_CALENDARS} />;
-export const ProtocolVersions = () => <FlowerList cfg={PROTOCOL_VERSIONS} />;
-export const Protocols = () => <FlowerList cfg={PROTOCOLS} />;
 export const CutStages = () => <FlowerList cfg={CUT_STAGES} />;
 export const PlanForm = () => <FlowerList cfg={PLAN_FORMS} />;
 export const Harvesting = () => <FlowerList cfg={HARVESTING} />;

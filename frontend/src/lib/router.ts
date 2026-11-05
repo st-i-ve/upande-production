@@ -54,9 +54,8 @@ export const VIEWS = [
   "plan-form",
   "harvesting",
   "farm-map",
-  // Summer flowers (Crop Production): planting calendars and protocol versions, ported from the desk lists.
+  // Summer flowers (Crop Production): planting calendars, ported from the desk lists.
   "planting-calendars",
-  "protocol-versions",
   // Bed work (uproot / replant jobs) and block rearrangements, with their operations in the record modal.
   "bed-work-orders",
   "block-changes",

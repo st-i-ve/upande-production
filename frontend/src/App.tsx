@@ -102,12 +102,11 @@ const DryMatter = page(() =>
 const FlowerOverview = page(() => import("@/pages/flowers/FlowerOverview").then((m) => ({ default: m.FlowerOverview })));
 const Greenhouses = page(() => import("@/pages/flowers/FlowerUnits").then((m) => ({ default: m.Greenhouses })));
 const FlowerCycles = page(() => import("@/pages/flowers/FlowerUnits").then((m) => ({ default: m.FlowerCycles })));
-const Protocols = page(() => import("@/pages/flowers/FlowerLists").then((m) => ({ default: m.Protocols })));
+const Protocols = page(() => import("@/pages/flowers/FlowerProtocols").then((m) => ({ default: m.FlowerProtocols })));
 const CutStages = page(() => import("@/pages/flowers/FlowerLists").then((m) => ({ default: m.CutStages })));
 const PlanForm = page(() => import("@/pages/flowers/FlowerLists").then((m) => ({ default: m.PlanForm })));
 const Harvesting = page(() => import("@/pages/flowers/FlowerLists").then((m) => ({ default: m.Harvesting })));
 const PlantingCalendars = page(() => import("@/pages/flowers/FlowerLists").then((m) => ({ default: m.PlantingCalendars })));
-const ProtocolVersions = page(() => import("@/pages/flowers/FlowerLists").then((m) => ({ default: m.ProtocolVersions })));
 const BedWorkOrders = page(() => import("@/pages/flowers/FlowerLists").then((m) => ({ default: m.BedWorkOrders })));
 const BlockChanges = page(() => import("@/pages/flowers/FlowerLists").then((m) => ({ default: m.BlockChanges })));
 const FarmMap = page(() => import("@/pages/flowers/FarmMap").then((m) => ({ default: m.FarmMap })));
@@ -151,7 +150,6 @@ const PAGES: Record<View, React.ComponentType> = {
   harvesting: Harvesting,
   "farm-map": FarmMap,
   "planting-calendars": PlantingCalendars,
-  "protocol-versions": ProtocolVersions,
   "bed-work-orders": BedWorkOrders,
   "block-changes": BlockChanges,
 };

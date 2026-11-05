@@ -41,7 +41,19 @@ describe("flower crops", () => {
     expect(viewAllowed("farm-map", "avocado", CROP)).toBe(false);
     expect(viewAllowed("overview", "avocado", CROP)).toBe(true);
     const items = navForCrop(ROSES).flatMap((g) => g.items.map((i) => i.label));
-    expect(items).toEqual(["Overview", "Crop Protocols", "Protocol Versions", "Cut Stages", "Greenhouses", "Crop Cycles", "Bed Work Orders", "Block Changes", "Farm Map", "Planting Calendars", "Weekly Plan", "Harvesting"]);
+    expect(items).toEqual(["Overview", "Protocols", "Approvals", "Cut Stages", "Greenhouses", "Crop Cycles", "Bed Work Orders", "Block Changes", "Farm Map", "Planting Calendars", "Weekly Plan", "Harvesting"]);
+  });
+
+  it("has no Protocol Versions (crop material planning) and keeps Approvals for flowers, with Approvals unchanged elsewhere", () => {
+    expect(viewAllowed("approvals", "standard-roses", ROSES)).toBe(true);
+    expect(viewAllowed("approvals", "avocado", CROP)).toBe(true);
+    expect(viewAllowed("protocols", "summer-flowers", ROSES)).toBe(true);
+    expect(viewAllowed("protocols", "avocado", CROP)).toBe(false);
+    expect(viewAllowed("protocol-versions" as never, "standard-roses", ROSES)).toBe(false);
+    const flower = navForCrop(ROSES).flatMap((g) => g.items.map((i) => i.view));
+    expect(flower).not.toContain("protocol-versions");
+    expect(flower).toContain("approvals");
+    expect(navForCrop(CROP).flatMap((g) => g.items.map((i) => i.view))).toEqual(expect.arrayContaining(["overview", "approvals", "settings"]));
   });
 
   const BLOCKS = {

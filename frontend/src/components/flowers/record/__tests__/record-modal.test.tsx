@@ -12,12 +12,12 @@ const f = (fieldname: string, fieldtype: string, label: string | null, extra: Re
   read_only_depends_on: null, description: null, precision: null, in_list_view: 0, columns: 0, collapsible: 0, permlevel: 0, default: null, ...extra,
 });
 
-function protocol(): RecordPayload {
+function protocol(doctype = "Crop Protocol"): RecordPayload {
   return {
-    doctype: "Crop Protocol",
+    doctype,
     name: "110402-Carzan St",
     doc: {
-      name: "110402-Carzan St", doctype: "Crop Protocol", modified: "2026-11-05 09:05:05.716042", docstatus: 0,
+      name: "110402-Carzan St", doctype, modified: "2026-11-05 09:05:05.716042", docstatus: 0,
       custom_sf_title: "110402-Carzan St", crop_type: "Summer Flowers", farm: "Carzan Ks", variety: "110402", plants_per_sqm: 6.5,
       custom_is_summer_flower: 1, custom_sf_weeks_planting_to_first_cut: 20, custom_sf_grade_total_pct: 100,
       custom_sf_flush_schedule: [
@@ -65,7 +65,11 @@ function protocol(): RecordPayload {
     titles: { "Item::110402": "Carzan St" },
     perms: { read: true, write: true, create: true, delete: false, submit: false, cancel: false },
     workflow: { name: "Crop Protocol Approval", state_field: "custom_sf_protocol_status", state: "Approved", transitions: [{ action: "Revise", next_state: "Draft" }] },
-    operations: [{ key: "calibrate", label: "Calibrate from Actuals", tone: "default", confirm: null, fields: [], about: "Reads the harvest history." }],
+    operations: [
+      { key: "calibrate", label: "Calibrate from Actuals", tone: "default", confirm: null, fields: [], about: "Reads the harvest history." },
+      { key: "generate_budget", label: "Generate budget", tone: "default", confirm: null, fields: [], about: null },
+      { key: "end_cycle", label: "Record uprooting", tone: "default", confirm: null, fields: [], about: null },
+    ],
     related: {
       versions: [{ name: "110402-Carzan St-v1", version: 1, version_status: "Active", is_current: 1, effective_from: "2026-11-01" }],
       cycles: { count: 3, by_status: { Active: 2, Ended: 1 }, rows: [{ name: "CC-1", status: "Active" }] },
@@ -92,8 +96,8 @@ function stubFetch() {
 }
 
 const ok = (message: unknown) => ({ body: { message } });
-function defaultResponder(url: string) {
-  if (url.endsWith("api.record.record")) return ok(protocol());
+function defaultResponder(url: string, body: Record<string, unknown> = {}) {
+  if (url.endsWith("api.record.record")) return ok(protocol(String(body.doctype ?? "Crop Protocol")));
   if (url.endsWith("protocol_recompute_diff")) return ok({ name: "110402-Carzan St", changes: [{ fieldname: "total_flushes", label: "Lifetime flushes", stored: 7, computed: 8 }], error: null });
   if (url.endsWith("frappe.client.save")) return ok({ ...protocol().doc, plants_per_sqm: 7 });
   return ok(null);
@@ -139,67 +143,58 @@ describe("open-record hash helpers", () => {
 });
 
 describe("RecordModal", () => {
-  it("opens from the hash, titled by the record, with the form's tabs and no hidden fields", async () => {
+  it("opens a Crop Protocol as a short Details view with a link to Crop Material Planning, none of the planning tabs", async () => {
     openHash("#/summer-flowers/protocols?open=Crop%20Protocol%2F110402-Carzan%20St");
     mount();
     const modal = await screen.findByTestId("record-modal");
-    await within(modal).findByText("Approved"); // workflow state badge
+    const summary = await within(modal).findByTestId("record-summary");
     expect(within(modal).getByRole("heading", { name: "110402-Carzan St" })).toBeInTheDocument();
-    for (const t of ["Details", "Growing Cycle", "Plant and Materials Planning", "Grades & Losses", "Versions & Cycles"]) {
+    expect(within(summary).getByText("Carzan Ks")).toBeInTheDocument();
+    expect(within(summary).getByText("Carzan St")).toBeInTheDocument(); // variety by its item name
+    for (const t of ["Growing Cycle", "Plant and Materials Planning", "Grades & Losses", "Versions & Cycles", "Details"]) {
+      expect(within(modal).queryByRole("tab", { name: t })).toBeNull();
+    }
+    expect(within(modal).queryByTestId("protocol-stale")).toBeNull();
+    expect(within(modal).queryByTestId("table-custom_sf_flush_schedule")).toBeNull();
+    expect(within(modal).queryByRole("button", { name: /Edit|Recalculate|Calibrate|Revise/ })).toBeNull();
+    const link = within(modal).getByRole("link", { name: /Open in Crop Material Planning/ });
+    expect(link.getAttribute("href")).toBe("/planning_app#/summer-flowers/protocols?open=Crop%20Protocol/110402-Carzan%20St");
+    expect(calls.some((c) => c.url.includes("recompute") || c.url.endsWith("crop_protocol.recalculate"))).toBe(false);
+  });
+
+  it("keeps the form's tabs and a child table for the other records, without hidden fields", async () => {
+    openHash("#/summer-flowers/protocols?open=Production%20Plan%20Form%2F110402-Carzan%20St");
+    mount();
+    const modal = await screen.findByTestId("record-modal");
+    await within(modal).findByText("Approved"); // workflow state badge
+    for (const t of ["Details", "Growing Cycle", "Grades & Losses", "Related"]) {
       expect(within(modal).getByRole("tab", { name: t })).toBeInTheDocument();
     }
     expect(within(modal).queryByRole("tab", { name: "Geometry" })).toBeNull();
     expect(within(modal).queryByText("Never shown")).toBeNull();
-    // variety shown by its item name
-    expect(within(modal).getByText("Carzan St", { selector: "span" })).toBeInTheDocument();
-    expect(calls.some((c) => c.url.endsWith("api.record.record"))).toBe(true);
-  });
-
-  it("shows a child table on its tab and the Out of date diff with Recalculate", async () => {
-    openHash("#/summer-flowers/protocols?open=Crop%20Protocol%2F110402-Carzan%20St");
-    mount();
-    const modal = await screen.findByTestId("record-modal");
-    const stale = await screen.findByTestId("protocol-stale");
-    expect(stale).toHaveTextContent("Lifetime flushes: 7 → 8");
     fireEvent.mouseDown(within(modal).getByRole("tab", { name: "Growing Cycle" }), { button: 0 });
     fireEvent.click(within(modal).getByRole("tab", { name: "Growing Cycle" }));
     const tbl = await screen.findByTestId("table-custom_sf_flush_schedule");
-    expect(within(tbl).getByText("Weeks from planting")).toBeInTheDocument();
     expect(within(tbl).getAllByRole("row")).toHaveLength(3);
-    // Recalculate asks first, then calls the endpoint
-    fireEvent.click(within(stale).getByRole("button", { name: "Recalculate" }));
-    fireEvent.click(within(stale).getByRole("button", { name: "Yes, recalculate" }));
-    await waitFor(() => expect(calls.some((c) => c.url.endsWith("crop_protocol.recalculate"))).toBe(true));
-    expect(calls.find((c) => c.url.endsWith("crop_protocol.recalculate"))!.body).toEqual({ protocol: "110402-Carzan St" });
   });
 
-  it("lists versions and the crop cycle count on the last tab", async () => {
-    openHash("#/summer-flowers/protocols?open=Crop%20Protocol%2F110402-Carzan%20St");
-    mount();
-    const modal = await screen.findByTestId("record-modal");
-    const tab = await within(modal).findByRole("tab", { name: "Versions & Cycles" });
-    fireEvent.mouseDown(tab, { button: 0 });
-    fireEvent.click(tab);
-    expect(await screen.findByTestId("cycle-count")).toHaveTextContent("3");
-    const v = within(modal).getByRole("link", { name: "110402-Carzan St-v1" });
-    expect(v.getAttribute("href")).toContain("open=Crop+Protocol+Version%2F110402-Carzan+St-v1");
-  });
-
-  it("offers the workflow action and the operation, and runs the transition through apply_workflow", async () => {
-    openHash("#/summer-flowers/protocols?open=Crop%20Protocol%2F110402-Carzan%20St");
+  it("offers the workflow action and the operations, without Calibrate or Generate Budget, and runs the transition through apply_workflow", async () => {
+    openHash("#/summer-flowers/protocols?open=Production%20Plan%20Form%2F110402-Carzan%20St");
     mount();
     const modal = await screen.findByTestId("record-modal");
     const actions = await within(modal).findByTestId("record-actions");
-    expect(within(actions).getByRole("button", { name: "Calibrate from Actuals" })).toBeInTheDocument();
+    expect(within(actions).getByRole("button", { name: "Record uprooting" })).toBeInTheDocument();
+    expect(within(actions).queryByRole("button", { name: "Calibrate from Actuals" })).toBeNull();
+    expect(within(actions).queryByRole("button", { name: "Generate budget" })).toBeNull();
     fireEvent.click(within(actions).getByRole("button", { name: "Revise" }));
     await waitFor(() => expect(calls.some((c) => c.url.endsWith("apply_workflow"))).toBe(true));
     const c = calls.find((x) => x.url.endsWith("apply_workflow"))!;
     expect(c.body.action).toBe("Revise");
-    expect(JSON.parse(String(c.body.doc))).toEqual({ doctype: "Crop Protocol", name: "110402-Carzan St" });
+    expect(JSON.parse(String(c.body.doc))).toEqual({ doctype: "Production Plan Form", name: "110402-Carzan St" });
   });
 
   it("edits a field and saves the whole document, modified included, through frappe.client.save", async () => {
-    openHash("#/summer-flowers/protocols?open=Crop%20Protocol%2F110402-Carzan%20St");
+    openHash("#/summer-flowers/protocols?open=Production%20Plan%20Form%2F110402-Carzan%20St");
     mount();
     const modal = await screen.findByTestId("record-modal");
     fireEvent.click(await within(modal).findByRole("button", { name: /Edit/ }));
@@ -219,7 +214,7 @@ describe("RecordModal", () => {
       url.endsWith("frappe.client.save")
         ? { status: 417, body: { exc_type: "ValidationError", _server_messages: JSON.stringify([JSON.stringify({ message: "Grade allocation must add up to 100%" })]) } }
         : defaultResponder(url);
-    openHash("#/summer-flowers/protocols?open=Crop%20Protocol%2F110402-Carzan%20St");
+    openHash("#/summer-flowers/protocols?open=Production%20Plan%20Form%2F110402-Carzan%20St");
     mount();
     const modal = await screen.findByTestId("record-modal");
     fireEvent.click(await within(modal).findByRole("button", { name: /Edit/ }));

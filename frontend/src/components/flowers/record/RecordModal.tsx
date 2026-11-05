@@ -7,17 +7,16 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { parseRoute } from "@/lib/router";
 import { announceChanged, closeRecord } from "@/lib/open-record";
 import {
   applyWorkflow, deskUrl, getRecord, runOperation, saveDoc,
   type Doc, type FieldMeta, type Operation, type RecordPayload,
 } from "@/lib/record-api";
-import { CalibrationResult } from "./CalibrationResult";
 import { ChildTable } from "./ChildTable";
-import { configFor } from "./configs";
+import { configFor, PLANNING_OPERATIONS } from "./configs";
 import { FieldInput, FieldValue } from "./fields";
 import { OperationDialog } from "./OperationDialog";
-import { ProtocolStale } from "./ProtocolStale";
 import { Related } from "./Related";
 import {
   buildLayout, fieldEditable, fieldRequired, fieldVisible, hasValue, isValueField, labelOf, sectionVisible, tabVisible, titleOf,
@@ -77,6 +76,36 @@ function Badges({ p, cfg }: { p: RecordPayload; cfg: ReturnType<typeof configFor
   );
 }
 
+/** The short Details view of a record owned by crop material planning, with the way to it. */
+function Summary({ p, cfg, cropKey }: { p: RecordPayload; cfg: ReturnType<typeof configFor>; cropKey: string }) {
+  const fields = (cfg.summary ?? []).map((k) => p.meta.fields.find((f) => f.fieldname === k)).filter((f): f is FieldMeta => !!f && hasValue(p.doc[f.fieldname]));
+  const target = cfg.planning?.(p.doc) ?? "";
+  return (
+    <div className="grid gap-4" data-testid="record-summary">
+      <section className="grid gap-3">
+        <h3 className="text-[11px] font-medium uppercase tracking-wide text-[var(--sd-quiet)]">Details</h3>
+        <dl className="grid grid-cols-1 gap-x-6 gap-y-3 sm:grid-cols-2">
+          {fields.map((f) => (
+            <div key={f.fieldname} className="grid gap-1" data-field={f.fieldname}>
+              <dt className="text-[12px] font-medium text-[var(--sd-muted)]">{labelOf(f)}</dt>
+              <dd className="text-[13.5px] text-[var(--sd-ink)]"><FieldValue field={f} value={p.doc[f.fieldname]} titles={p.titles} /></dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+      <p className="text-[12.5px] text-[var(--sd-muted)]">The growing cycle, plant and materials planning, grades and losses of this protocol are kept in Crop Material Planning.</p>
+      {target && (
+        <a
+          className="inline-flex w-fit items-center gap-1.5 text-[13px] font-medium text-[var(--sd-ink)] hover:underline"
+          href={`/planning_app#/${cropKey}/protocols?open=${encodeURIComponent(`Crop Protocol/${target}`).replace(/%2F/g, "/")}`}
+        >
+          <ExternalLink className="h-3.5 w-3.5" aria-hidden /> Open in Crop Material Planning
+        </a>
+      )}
+    </div>
+  );
+}
+
 export function RecordModal({ doctype, name }: { doctype: string; name: string }) {
   const toast = useToast();
   const cfg = configFor(doctype);
@@ -88,7 +117,6 @@ export function RecordModal({ doctype, name }: { doctype: string; name: string }
   const [tab, setTab] = useState<string>("");
   const [op, setOp] = useState<Operation | null>(null);
   const [opBusy, setOpBusy] = useState(false);
-  const [calibration, setCalibration] = useState<Record<string, unknown> | null>(null);
 
   const load = useCallback(async () => {
     const r = await getRecord(doctype, name);
@@ -115,14 +143,14 @@ export function RecordModal({ doctype, name }: { doctype: string; name: string }
   const tabs = useMemo(() => (payload ? buildLayout(payload.meta.fields, cfg.firstTab) : []), [payload, cfg.firstTab]);
   const byName = useMemo(() => new Map((payload?.meta.fields ?? []).map((f) => [f.fieldname, f])), [payload]);
 
-  const canEdit = !!payload && payload.perms.write && (doc.docstatus ?? 0) === 0 && (cfg.canEdit ? cfg.canEdit(payload.doc) : true);
+  const canEdit = !!payload && !cfg.summary && payload.perms.write && (doc.docstatus ?? 0) === 0 && (cfg.canEdit ? cfg.canEdit(payload.doc) : true);
   const showField = useCallback(
     (f: FieldMeta) => fieldVisible(f, doc, vis) && (editing || f.fieldtype === "Table" || hasValue(doc[f.fieldname])),
     [doc, vis, editing],
   );
 
   const shownTabs = useMemo(() => {
-    if (!payload) return [];
+    if (!payload || cfg.summary) return [];
     return tabs
       .filter((t) => tabVisible(t, doc, vis))
       .map((t) => ({
@@ -133,10 +161,10 @@ export function RecordModal({ doctype, name }: { doctype: string; name: string }
           .filter((x) => x.chunks.length),
       }))
       .filter((t) => t.sections.length);
-  }, [payload, tabs, doc, vis, showField, cfg.replace, byName]);
+  }, [payload, tabs, doc, vis, showField, cfg.replace, cfg.summary, byName]);
 
-  const hasRelated = !!payload && Object.keys(payload.related).length > 0;
-  const relatedLabel = doctype === "Crop Protocol" ? "Versions & Cycles" : doctype === "Block" ? "Cycles & Plantings" : "Related";
+  const hasRelated = !!payload && !cfg.summary && Object.keys(payload.related).length > 0;
+  const relatedLabel = doctype === "Block" ? "Cycles & Plantings" : "Related";
   const tabIds = [...shownTabs.map((t) => t.tab.key), ...(hasRelated ? ["__related"] : [])];
   const activeTab = tabIds.includes(tab) ? tab : tabIds[0] ?? "";
 
@@ -183,7 +211,6 @@ export function RecordModal({ doctype, name }: { doctype: string; name: string }
       return;
     }
     setOp(null);
-    if (o.key === "calibrate" && r.data.result && typeof r.data.result === "object") setCalibration(r.data.result as Record<string, unknown>);
     toast(r.data.message || `${o.label}: done.`);
     await load();
     announceChanged(doctype, name);
@@ -235,12 +262,12 @@ export function RecordModal({ doctype, name }: { doctype: string; name: string }
                   <Pencil className="h-3.5 w-3.5" /> Edit
                 </Button>
               )}
-              {payload.workflow?.transitions.map((t) => (
+              {!cfg.summary && payload.workflow?.transitions.map((t) => (
                 <Button key={t.action} size="sm" variant={/reject|revise|cancel/i.test(t.action) ? "outline" : "default"} disabled={opBusy} onClick={() => void transition(t.action)} title={`Moves it to ${t.next_state}`}>
                   {t.action}
                 </Button>
               ))}
-              {payload.operations.map((o) => (
+              {payload.operations.filter((o) => !cfg.summary && !PLANNING_OPERATIONS.has(o.key)).map((o) => (
                 <Button key={o.key} size="sm" variant="outline" disabled={opBusy} className={o.tone === "danger" ? "text-destructive" : undefined} onClick={() => (o.fields.length || o.confirm || o.about ? setOp(o) : void runOp(o, {}))}>
                   {o.label}
                 </Button>
@@ -258,10 +285,6 @@ export function RecordModal({ doctype, name }: { doctype: string; name: string }
             </div>
           ) : (
             <div className="grid gap-4">
-              {cfg.protocol && !editing && doc.custom_is_summer_flower ? (
-                <ProtocolStale name={name} modified={payload.doc.modified} canWrite={payload.perms.write} onRecalculated={() => void load()} />
-              ) : null}
-              {calibration && <CalibrationResult result={calibration} onDismiss={() => setCalibration(null)} />}
               {headline.length > 0 && (
                 <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6" data-testid="record-headline">
                   {headline.map((k) => {
@@ -275,6 +298,7 @@ export function RecordModal({ doctype, name }: { doctype: string; name: string }
                   })}
                 </dl>
               )}
+              {cfg.summary && <Summary p={payload} cfg={cfg} cropKey={parseRoute(window.location.hash).crop ?? ""} />}
               {tabIds.length > 0 && (
                 <Tabs value={activeTab} onValueChange={setTab}>
                   <div className="overflow-x-auto pb-1">

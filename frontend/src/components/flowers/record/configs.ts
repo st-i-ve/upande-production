@@ -21,36 +21,24 @@ export interface RecordConfig {
   canEdit?: (doc: Doc) => boolean;
   /** Label of the first (untitled) tab. */
   firstTab?: string;
-  /** Whether the Crop Protocol out-of-date check runs. */
-  protocol?: boolean;
+  /** A short Details view: just these fields, no tabs, tables, operations, workflow or editing. */
+  summary?: string[];
+  /** With `summary`: the Crop Protocol name to open in Crop Material Planning (empty = no link). */
+  planning?: (doc: Doc) => string;
 }
 
-const sf = (d: Doc) => d.crop_type === "Summer Flowers";
-
 export const CONFIGS: Record<string, RecordConfig> = {
+  // Crop material planning owns the protocol itself (growing cycle, plant and materials planning, grades and
+  // losses, recalculate, calibrate). Production shows a short summary and a link to it.
   "Crop Protocol": {
-    protocol: true,
-    headline: (d) =>
-      sf(d)
-        ? ["farm", "plants_per_sqm", "custom_sf_weeks_planting_to_first_cut", "total_flushes", "total_stems_per_plant_life", "total_weeks_in_ground"]
-        : ["farm", "plants_per_sqm", "weeks_to_first_bending", "productive_life_weeks", "weeks_between_cuts", "stems_per_cut"],
-    headlineLabels: {
-      plants_per_sqm: "Plants per m²",
-      custom_sf_weeks_planting_to_first_cut: "Weeks to first cut",
-      total_flushes: "Flushes in life",
-      total_stems_per_plant_life: "Stems per plant, life",
-      total_weeks_in_ground: "Croplife (weeks)",
-    },
-    forceShow: ["total_flushes", "total_stems_per_plant_life", "total_weeks_in_ground"],
-    replace: { custom_sf_routes_html: ["custom_sf_ways", "custom_sf_way_stages"] },
+    statusFields: ["custom_sf_protocol_status"],
+    summary: ["farm", "variety", "crop_type", "custom_sf_protocol_status"],
+    planning: (d) => String(d.name ?? ""),
   },
   "Crop Protocol Version": {
     statusFields: ["version_status"],
-    headline: () => ["farm", "version", "effective_from", "plants_per_sqm_net", "total_flushes", "total_stems_per_plant_life", "total_weeks_in_ground"],
-    headlineLabels: { plants_per_sqm_net: "Plants per m²", total_flushes: "Flushes in life", total_stems_per_plant_life: "Stems per plant, life", total_weeks_in_ground: "Croplife (weeks)", version: "Version" },
-    forceShow: ["total_flushes", "total_stems_per_plant_life", "total_weeks_in_ground"],
-    // An approved snapshot is history: only a Draft is edited (an Active one is amended into a new Draft).
-    canEdit: (d) => d.version_status === "Draft",
+    summary: ["farm", "variety", "version", "version_status", "effective_from"],
+    planning: (d) => String(d.crop_protocol ?? ""),
   },
   "Planting Calendar": {
     statusFields: ["calendar_status"],
@@ -83,5 +71,8 @@ export const CONFIGS: Record<string, RecordConfig> = {
   "Production Plan Form": {},
   "Cut Stage": {},
 };
+
+/** Operations that belong to crop material planning; the server still offers them, the app does not show them. */
+export const PLANNING_OPERATIONS: ReadonlySet<string> = new Set(["calibrate", "generate_budget"]);
 
 export const configFor = (doctype: string): RecordConfig => CONFIGS[doctype] ?? {};
