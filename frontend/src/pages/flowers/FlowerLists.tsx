@@ -11,7 +11,9 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { useCurrentCrop } from "@/lib/crops";
 import { isError } from "@/lib/frappe";
 import { useFarmBlockFilter } from "@/lib/use-farm-block-filter";
-import { classicDoc, classicList, getList, itemNames, outOfDateProtocols, type Row, type StaleProtocol } from "@/lib/flowers-api";
+import { classicList, getList, itemNames, outOfDateProtocols, type Row, type StaleProtocol } from "@/lib/flowers-api";
+import { RecordLink, rowOpens } from "@/components/flowers/record/RecordLink";
+import { useRecordChanged } from "@/lib/open-record";
 import { ClassicLink } from "./ClassicLink";
 
 interface Column {
@@ -82,6 +84,8 @@ function FlowerList({ cfg }: { cfg: ListConfig }) {
   useEffect(() => {
     void load();
   }, [load]);
+  // The modal saved or ran something: refresh the rows under it.
+  useRecordChanged(useCallback((dt: string) => { if (dt === cfg.doctype) void load(); }, [cfg.doctype, load]));
 
   const shown = useMemo(() => {
     const needle = q.trim().toLowerCase();
@@ -122,7 +126,7 @@ function FlowerList({ cfg }: { cfg: ListConfig }) {
               <TableBody>
                 {shown.map((r) => (
                   <Fragment key={String(r.name)}>
-                  <TableRow>
+                  <TableRow {...rowOpens(cfg.doctype, String(r.name))}>
                     {cfg.columns.map((c, i) => {
                       const v = r[c.key];
                       const isItem = cfg.itemColumns?.includes(c.key) && v;
@@ -132,9 +136,9 @@ function FlowerList({ cfg }: { cfg: ListConfig }) {
                       return (
                         <TableCell key={c.key} className={c.num ? "text-right tabular-nums" : ""}>
                           {i === 0 && cfg.link !== false ? (
-                            <a className="font-medium text-[var(--sd-ink)] hover:underline" href={classicDoc(cfg.doctype, String(r.name))}>
+                            <RecordLink doctype={cfg.doctype} name={String(r.name)}>
                               {cell}
-                            </a>
+                            </RecordLink>
                           ) : (
                             cell
                           )}
@@ -298,9 +302,52 @@ const PROTOCOL_VERSIONS: ListConfig = {
   ],
 };
 
+const BED_WORK_ORDERS: ListConfig = {
+  title: "Bed Work Orders",
+  doctype: "Bed Work Order",
+  description: "Uprooting and replanting jobs over a run of beds, with the progress logged against each.",
+  fields: ["name", "work_type", "crop_cycle", "block", "farm", "from_bed", "to_bed", "total_beds", "beds_done", "pct_complete", "status"],
+  order_by: "modified desc",
+  farmField: "farm",
+  blockField: "block",
+  columns: [
+    { key: "name", label: "Job" },
+    { key: "work_type", label: "Work" },
+    { key: "crop_cycle", label: "Crop cycle" },
+    { key: "block", label: "Block" },
+    { key: "farm", label: "Farm" },
+    { key: "from_bed", label: "From bed", num: true },
+    { key: "to_bed", label: "To bed", num: true },
+    { key: "total_beds", label: "Beds", num: true },
+    { key: "beds_done", label: "Done", num: true },
+    { key: "pct_complete", label: "Complete %", num: true },
+    { key: "status", label: "Status" },
+  ],
+};
+
+const BLOCK_CHANGES: ListConfig = {
+  title: "Block Changes",
+  doctype: "Block Change Request",
+  description: "Requests to split a block or recombine blocks: justified, approved by a manager, then executed.",
+  fields: ["name", "request_type", "farm", "effective_date", "source_area_ha", "result_area_ha", "status"],
+  order_by: "modified desc",
+  farmField: "farm",
+  columns: [
+    { key: "name", label: "Request" },
+    { key: "request_type", label: "Type" },
+    { key: "farm", label: "Farm" },
+    { key: "effective_date", label: "Effective", fmt: date },
+    { key: "source_area_ha", label: "From (ha)", num: true },
+    { key: "result_area_ha", label: "To (ha)", num: true },
+    { key: "status", label: "Status" },
+  ],
+};
+
 export const PlantingCalendars = () => <FlowerList cfg={PLANTING_CALENDARS} />;
 export const ProtocolVersions = () => <FlowerList cfg={PROTOCOL_VERSIONS} />;
 export const Protocols = () => <FlowerList cfg={PROTOCOLS} />;
 export const CutStages = () => <FlowerList cfg={CUT_STAGES} />;
 export const PlanForm = () => <FlowerList cfg={PLAN_FORMS} />;
 export const Harvesting = () => <FlowerList cfg={HARVESTING} />;
+export const BedWorkOrders = () => <FlowerList cfg={BED_WORK_ORDERS} />;
+export const BlockChanges = () => <FlowerList cfg={BLOCK_CHANGES} />;

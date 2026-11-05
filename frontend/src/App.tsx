@@ -10,6 +10,7 @@ import { CropProvider, useCrops } from "@/lib/crops";
 import { approvalCounts, type ApprovalCounts } from "@/lib/approvals-api";
 import { isError } from "@/lib/frappe";
 import { landingView, viewAllowed } from "@/lib/nav";
+import { RecordHost } from "@/components/flowers/record/RecordHost";
 import { replaceRoute, useRoute, type View } from "@/lib/router";
 
 /**
@@ -107,6 +108,8 @@ const PlanForm = page(() => import("@/pages/flowers/FlowerLists").then((m) => ({
 const Harvesting = page(() => import("@/pages/flowers/FlowerLists").then((m) => ({ default: m.Harvesting })));
 const PlantingCalendars = page(() => import("@/pages/flowers/FlowerLists").then((m) => ({ default: m.PlantingCalendars })));
 const ProtocolVersions = page(() => import("@/pages/flowers/FlowerLists").then((m) => ({ default: m.ProtocolVersions })));
+const BedWorkOrders = page(() => import("@/pages/flowers/FlowerLists").then((m) => ({ default: m.BedWorkOrders })));
+const BlockChanges = page(() => import("@/pages/flowers/FlowerLists").then((m) => ({ default: m.BlockChanges })));
 const FarmMap = page(() => import("@/pages/flowers/FarmMap").then((m) => ({ default: m.FarmMap })));
 
 const DryMatterTests = page(() =>
@@ -149,6 +152,8 @@ const PAGES: Record<View, React.ComponentType> = {
   "farm-map": FarmMap,
   "planting-calendars": PlantingCalendars,
   "protocol-versions": ProtocolVersions,
+  "bed-work-orders": BedWorkOrders,
+  "block-changes": BlockChanges,
 };
 
 /** Says why the workspace is empty, and what to do, in place of a blank page. */
@@ -239,6 +244,8 @@ export function App() {
               instead of refusing to shrink and pushing the page sideways. */}
           <SidebarInset className="min-w-0">{main}</SidebarInset>
         </SidebarProvider>
+        {/* Rows of the flower pages open the record here, not in the desk (?open=<doctype>/<name>). */}
+        <RecordHost />
       </ToastProvider>
     </TooltipProvider>
   );

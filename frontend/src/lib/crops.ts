@@ -136,6 +136,10 @@ export function viewLabel(view: View, crop?: Pick<Crop, "unit_label"> | null): s
       return "Planting Calendars";
     case "protocol-versions":
       return "Protocol Versions";
+    case "bed-work-orders":
+      return "Bed Work Orders";
+    case "block-changes":
+      return "Block Changes";
   }
 }
 

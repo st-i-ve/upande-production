@@ -10,9 +10,9 @@ import { FarmBlockFilter } from "@/components/flowers/FarmBlockFilter";
 import { EmptyNote, Panel } from "@/components/overview/Panel";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useCurrentCrop } from "@/lib/crops";
-import { classicDoc } from "@/lib/flowers-api";
+import { RecordLink, rowOpens } from "@/components/flowers/record/RecordLink";
 import { useFlowerData } from "@/lib/use-flower-data";
-import { ClassicLink } from "./ClassicLink";
+import { PageLink } from "./ClassicLink";
 import { unitWord } from "./unit-words";
 
 const AXIS = { fontSize: 11, fill: "var(--sd-muted)" };
@@ -88,7 +88,7 @@ export function FlowerOverview() {
       actions={
         <>
           <FarmBlockFilter />
-          <ClassicLink href="/desk/greenhouse" />
+          <PageLink href={`#/${encodeURIComponent(crop.crop_key)}/greenhouses`}>{word.plural === "Blocks" ? "Blocks & Beds" : word.plural}</PageLink>
           <RefreshButton onClick={() => void reload()} loading={loading} label="the blocks, beds and crop cycles" />
         </>
       }
@@ -141,8 +141,8 @@ export function FlowerOverview() {
               </TableHeader>
               <TableBody>
                 {d.rows.map((g) => (
-                  <TableRow key={g.name}>
-                    <TableCell><a className="font-medium text-[var(--sd-ink)] hover:underline" href={classicDoc(word.doctype, g.name)}>{g.label}</a></TableCell>
+                  <TableRow key={g.name} {...rowOpens(word.doctype, g.name)}>
+                    <TableCell><RecordLink doctype={word.doctype} name={g.name}>{g.label}</RecordLink></TableCell>
                     <TableCell>{g.farm || "—"}</TableCell>
                     <TableCell className="text-right tabular-nums">{n(g.beds)}</TableCell>
                     <TableCell className="text-right tabular-nums">{n(g.plants)}</TableCell>
