@@ -5,6 +5,7 @@ import { RefreshButton } from "@/components/RefreshButton";
 import { ScrollTable, STICKY_HEAD } from "@/components/ScrollTable";
 import { SearchInput } from "@/components/SearchInput";
 import { useToast } from "@/components/Toast";
+import { FarmBlockFilter } from "@/components/flowers/FarmBlockFilter";
 import { EmptyNote, Panel } from "@/components/overview/Panel";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useCurrentCrop } from "@/lib/crops";
@@ -34,6 +35,7 @@ export function Greenhouses() {
       description={`${word.plural} and their beds, with the plants standing in them.`}
       actions={
         <>
+          <FarmBlockFilter />
           <SearchInput value={q} onChange={setQ} placeholder={`Search ${word.plural.toLowerCase()}`} className="w-56" />
           <ClassicLink href={classicList(word.doctype)} />
           <RefreshButton onClick={() => void reload()} loading={loading} label={word.plural.toLowerCase()} />
@@ -96,6 +98,7 @@ export function FlowerCycles() {
       description={`Each cycle is one variety planted in one ${word.singular.toLowerCase()}'s bed range, from planting to uprooting.`}
       actions={
         <>
+          <FarmBlockFilter />
           <SearchInput value={q} onChange={setQ} placeholder="Search crop cycles" className="w-56" />
           <ClassicLink href={classicList("Crop Cycle")} />
           <RefreshButton onClick={() => void reload()} loading={loading} label="crop cycles" />

@@ -6,6 +6,7 @@ import { PageShell } from "@/components/PageShell";
 import { RefreshButton } from "@/components/RefreshButton";
 import { ScrollTable, STICKY_HEAD } from "@/components/ScrollTable";
 import { useToast } from "@/components/Toast";
+import { FarmBlockFilter } from "@/components/flowers/FarmBlockFilter";
 import { EmptyNote, Panel } from "@/components/overview/Panel";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useCurrentCrop } from "@/lib/crops";
@@ -86,6 +87,7 @@ export function FlowerOverview() {
       eyebrow={crop.name}
       actions={
         <>
+          <FarmBlockFilter />
           <ClassicLink href="/desk/greenhouse" />
           <RefreshButton onClick={() => void reload()} loading={loading} label="the blocks, beds and crop cycles" />
         </>

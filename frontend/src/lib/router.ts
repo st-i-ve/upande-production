@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { filterQuery } from "@/lib/use-farm-block-filter";
 
 /**
  * Hash routing, namespaced by crop: `#/<crop_key>/<view>`.
@@ -86,8 +87,8 @@ export function parseRoute(hash: string): Route {
   };
 }
 
-export function routeHash(crop: string, view: View = DEFAULT_VIEW): string {
-  return `#/${encodeURIComponent(crop)}/${view}`;
+export function routeHash(crop: string, view: View = DEFAULT_VIEW, query = ""): string {
+  return `#/${encodeURIComponent(crop)}/${view}${query ? `?${query}` : ""}`;
 }
 
 export function useRoute(): [Route, (crop: string, view?: View) => void] {
@@ -100,7 +101,9 @@ export function useRoute(): [Route, (crop: string, view?: View) => void] {
   }, []);
 
   const navigate = useCallback((crop: string, view: View = DEFAULT_VIEW) => {
-    const h = routeHash(crop, view);
+    // the Farm / Block filter is shared by the pages of one crop: carried along, dropped on a crop switch
+    const same = parseRoute(window.location.hash).crop === crop;
+    const h = routeHash(crop, view, same ? filterQuery() : "");
     if (window.location.hash !== h) window.location.hash = h;
   }, []);
 

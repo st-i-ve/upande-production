@@ -5,10 +5,12 @@ import { RefreshButton } from "@/components/RefreshButton";
 import { ScrollTable, STICKY_HEAD } from "@/components/ScrollTable";
 import { SearchInput } from "@/components/SearchInput";
 import { useToast } from "@/components/Toast";
+import { FarmBlockFilter } from "@/components/flowers/FarmBlockFilter";
 import { EmptyNote, Panel } from "@/components/overview/Panel";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useCurrentCrop } from "@/lib/crops";
 import { isError } from "@/lib/frappe";
+import { useFarmBlockFilter } from "@/lib/use-farm-block-filter";
 import { classicDoc, classicList, getList, itemNames, outOfDateProtocols, type Row, type StaleProtocol } from "@/lib/flowers-api";
 import { ClassicLink } from "./ClassicLink";
 
@@ -35,6 +37,9 @@ interface ListConfig {
   itemColumns?: string[];
   /** Flag rows whose stored derived values differ from a recompute (Crop Protocols). */
   staleCheck?: boolean;
+  /** The Farm / Block filter applies to this list through these link fields; none = no filter shown. */
+  farmField?: string;
+  blockField?: string;
 }
 
 const num = (v: unknown) => (v == null || v === "" ? "—" : Number(v).toLocaleString("en-US", { maximumFractionDigits: 1 }));
@@ -49,10 +54,16 @@ function FlowerList({ cfg }: { cfg: ListConfig }) {
   const [names, setNames] = useState<Record<string, string>>({});
   const [stale, setStale] = useState<Record<string, StaleProtocol>>({});
   const [open, setOpen] = useState<string | null>(null);
+  const { farm, block } = useFarmBlockFilter();
 
   const load = useCallback(async () => {
     setLoading(true);
-    const r = await getList(cfg.doctype, cfg.fields, { filters: cfg.filters, order_by: cfg.order_by });
+    const filters = [
+      ...(Array.isArray(cfg.filters) ? (cfg.filters as unknown[]) : []),
+      ...(cfg.farmField && farm ? [[cfg.doctype, cfg.farmField, "=", farm]] : []),
+      ...(cfg.blockField && block ? [[cfg.doctype, cfg.blockField, "=", block]] : []),
+    ];
+    const r = await getList(cfg.doctype, cfg.fields, { filters: filters.length ? filters : undefined, order_by: cfg.order_by });
     if (isError(r)) {
       setLoading(false);
       toast(r.error, "error");
@@ -66,7 +77,7 @@ function FlowerList({ cfg }: { cfg: ListConfig }) {
     }
     setLoading(false);
     setRows(r.rows);
-  }, [cfg, toast]);
+  }, [cfg, toast, farm, block]);
 
   useEffect(() => {
     void load();
@@ -86,6 +97,7 @@ function FlowerList({ cfg }: { cfg: ListConfig }) {
       description={cfg.description}
       actions={
         <>
+          {cfg.farmField && <FarmBlockFilter farmOnly={!cfg.blockField} />}
           <SearchInput value={q} onChange={setQ} placeholder={`Search ${cfg.title.toLowerCase()}`} className="w-56" />
           <ClassicLink href={cfg.classic ?? classicList(cfg.doctype)} />
           <RefreshButton onClick={() => void load()} loading={loading} label={cfg.title.toLowerCase()} />
@@ -179,6 +191,7 @@ const PROTOCOLS: ListConfig = {
   order_by: "name asc",
   itemColumns: ["variety_item"],
   staleCheck: true,
+  farmField: "farm",
   columns: [
     { key: "name", label: "Protocol" },
     { key: "variety_item", label: "Variety" },
@@ -245,6 +258,8 @@ const PLANTING_CALENDARS: ListConfig = {
   fields: ["name", "variety", "block", "farm", "calendar_status", "workflow_state", "planting_date", "actual_planting_date", "beds", "plants", "net_area_sqm", "expected_stems_life"],
   order_by: "planting_date desc",
   itemColumns: ["variety"],
+  farmField: "farm",
+  blockField: "block",
   columns: [
     { key: "name", label: "Calendar" },
     { key: "variety", label: "Variety" },
@@ -268,6 +283,7 @@ const PROTOCOL_VERSIONS: ListConfig = {
   fields: ["name", "variety", "farm", "version", "version_status", "workflow_state", "is_current", "effective_from", "plants_per_sqm_net", "total_weeks_in_ground", "total_stems_per_plant_life"],
   order_by: "modified desc",
   itemColumns: ["variety"],
+  farmField: "farm",
   columns: [
     { key: "name", label: "Version" },
     { key: "variety", label: "Variety" },

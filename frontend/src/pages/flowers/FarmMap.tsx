@@ -5,11 +5,13 @@ import { MapBase } from "@/components/map";
 import { PageShell } from "@/components/PageShell";
 import { RefreshButton } from "@/components/RefreshButton";
 import { useToast } from "@/components/Toast";
+import { FarmBlockFilter } from "@/components/flowers/FarmBlockFilter";
 import { useCurrentCrop } from "@/lib/crops";
 import { isError } from "@/lib/frappe";
 import { farmMap, type MapHouse, type MapPayload } from "@/lib/flowers-api";
 import { ClassicLink } from "./ClassicLink";
 import { useFlowerData } from "@/lib/use-flower-data";
+import { useFarmBlockFilter } from "@/lib/use-farm-block-filter";
 import { unitWord } from "./unit-words";
 
 const SRC = "farm-houses";
@@ -70,6 +72,7 @@ export function FarmMap() {
   const [map, setMap] = useState<maplibregl.Map | null>(null);
   const fitted = useRef(false);
   const fd = useFlowerData(crop.name);
+  const ff = useFarmBlockFilter();
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -86,14 +89,23 @@ export function FarmMap() {
     void load();
   }, [load]);
 
+  // With a Farm / Block filter on, only the houses among the filtered units are drawn.
+  const filtered = !!(ff.farm || ff.block);
+  const houses = useMemo(() => {
+    const all = data?.greenhouses ?? [];
+    if (!filtered || !fd.data) return all;
+    const keep = new Set(fd.data.units.flatMap((u) => [u.name, u.label]));
+    return all.filter((h) => keep.has(h.name) || keep.has(h.label));
+  }, [data, fd.data, filtered]);
+
   useEffect(() => {
     if (!map || !data) return;
-    draw(map, data.greenhouses, selected);
+    draw(map, houses, selected);
     if (!fitted.current && data.bounds) {
       fitted.current = true;
       map.fitBounds(data.bounds as never, { padding: 60, animate: false });
     }
-  }, [map, data, selected]);
+  }, [map, data, houses, selected]);
 
   useEffect(() => {
     if (!map) return;
@@ -110,7 +122,7 @@ export function FarmMap() {
     };
   }, [map]);
 
-  const house = useMemo(() => data?.greenhouses.find((h) => h.name === selected) ?? null, [data, selected]);
+  const house = useMemo(() => houses.find((h) => h.name === selected) ?? null, [houses, selected]);
   const hasGeo = !!data?.greenhouses.some((h) => h.polygons?.length);
   const waiting = firstLoad(loading || fd.loading, !!data && !!fd.data);
   const t = data?.totals;
@@ -126,6 +138,7 @@ export function FarmMap() {
       eyebrow={crop.name}
       actions={
         <>
+          <FarmBlockFilter />
           <ClassicLink href="/budget-forecast#map" />
           <RefreshButton onClick={() => void load()} loading={loading} label="the farm map" />
         </>
