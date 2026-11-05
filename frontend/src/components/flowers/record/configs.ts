@@ -59,7 +59,13 @@ export const CONFIGS: Record<string, RecordConfig> = {
   },
   "Crop Cycle": {
     statusFields: ["status", "custom_sf_cycle_status"],
-    headline: () => ["farm", "custom_block", "custom_planting_date", "planting_date", "custom_live_plant_count", "plants_standing", "custom_expected_stems_life"],
+    // one "Planted" and one plant count: summer-flower cycles carry custom_* copies of the standard fields
+    headline: (d) => [
+      "farm", "custom_block",
+      d.custom_planting_date ? "custom_planting_date" : "planting_date",
+      d.custom_live_plant_count ? "custom_live_plant_count" : "plants_standing",
+      "custom_expected_stems_life",
+    ],
     headlineLabels: { custom_live_plant_count: "Live plants", custom_expected_stems_life: "Stems over life", custom_block: "Block", custom_planting_date: "Planted", planting_date: "Planted", plants_standing: "Plants standing" },
   },
   Block: {

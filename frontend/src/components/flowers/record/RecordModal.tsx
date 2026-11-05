@@ -60,8 +60,12 @@ function chunksOf(s: Section, show: (f: FieldMeta) => boolean, replace: Record<s
 
 function Badges({ p, cfg }: { p: RecordPayload; cfg: ReturnType<typeof configFor> }) {
   const labels: string[] = [];
-  for (const k of cfg.statusFields ?? []) if (hasValue(p.doc[k]) && !labels.includes(String(p.doc[k]))) labels.push(String(p.doc[k]));
-  if (p.workflow?.state && !labels.includes(p.workflow.state)) labels.push(p.workflow.state);
+  const add = (v: unknown) => {
+    const l = String(v).trim();
+    if (l && !labels.some((x) => x.toLowerCase() === l.toLowerCase())) labels.push(l);
+  };
+  for (const k of cfg.statusFields ?? []) if (hasValue(p.doc[k])) add(p.doc[k]);
+  if (p.workflow?.state) add(p.workflow.state);
   if (p.meta.is_submittable) labels.push(p.doc.docstatus === 1 ? "Submitted" : p.doc.docstatus === 2 ? "Cancelled" : "Draft");
   if (p.doc.is_current) labels.push("Current");
   return (
