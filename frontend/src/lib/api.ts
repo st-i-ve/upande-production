@@ -299,19 +299,19 @@ export const recordTaskWork = (
     override_reason: overrideReason,
   });
 
-// -- Casual Labourers ------------------------------------------------------------
+// -- Value Adders ------------------------------------------------------------
 
-export interface CasualLabourer {
+export interface ValueAdder {
   name: string;
   employee_name: string;
   image: string | null;
 }
 
-export const listCasualLabourers = () => rpc<{ people: CasualLabourer[] }>("list_casual_labourers");
+export const listValueAdders = () => rpc<{ people: ValueAdder[] }>("list_value_adders");
 
 export type GroupBy = "employee" | "day" | "unit";
 
-export interface CasualLabourerSummaryRow {
+export interface ValueAdderSummaryRow {
   key: string;
   label: string;
   /** Quantity per unit of measure; never added across UOMs. */
@@ -321,13 +321,13 @@ export interface CasualLabourerSummaryRow {
   entries: number;
 }
 
-export const casualLabourerSummary = (
+export const valueAdderSummary = (
   crop: string,
   fromDate: string,
   toDate: string,
   groupBy: GroupBy,
 ) =>
-  rpc<{ rows: CasualLabourerSummaryRow[]; total_pay: Money; total_qty_by_uom: UomQty[] }>("casual_labourer_summary", {
+  rpc<{ rows: ValueAdderSummaryRow[]; total_pay: Money; total_qty_by_uom: UomQty[] }>("value_adder_summary", {
     crop,
     from_date: fromDate,
     to_date: toDate,

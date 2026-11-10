@@ -52,7 +52,7 @@ const ICONS: Record<View, IconType> = {
   approvals: ClipboardCheck,
   plan: CalendarCheck,
   map: MapIcon,
-  "casual-labourers": Users,
+  "value-adders": Users,
   blocks: LayoutGrid,
   cycles: Repeat,
   costs: Coins,
@@ -120,7 +120,7 @@ const NOT_FOR: Partial<Record<View, string[]>> = {
 
 const GROUPS: { label: string; views: View[] }[] = [
   { label: "Overview", views: ["overview", "approvals"] },
-  { label: "Field work", views: ["plan", "map", "casual-labourers"] },
+  { label: "Field work", views: ["plan", "map", "value-adders"] },
   {
     label: "Field logs",
     views: ["hive-inspections", "honey-harvest", "pond-batches", "water-quality", "feeding", "irrigation", "grading"],

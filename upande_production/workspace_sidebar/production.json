@@ -72,11 +72,11 @@
    "icon": "users",
    "indent": 0,
    "keep_closed": 0,
-   "label": "Casual Labourers",
+   "label": "Value Adders",
    "show_arrow": 0,
    "type": "Link",
    "link_type": "URL",
-   "url": "/production_app#/avocado/casual-labourers"
+   "url": "/production_app#/avocado/value-adders"
   },
   {
    "child": 0,
@@ -178,11 +178,11 @@
    "icon": "user-round-check",
    "indent": 0,
    "keep_closed": 0,
-   "label": "Casual Labour Work",
+   "label": "Value Adder Work",
    "show_arrow": 0,
    "type": "Link",
    "link_type": "DocType",
-   "link_to": "Casual Labour Work"
+   "link_to": "Value Adder Work"
   },
   {
    "child": 1,
