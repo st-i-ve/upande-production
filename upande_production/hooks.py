@@ -326,7 +326,7 @@ RENAMED_API_PATHS = {
 	"upande_production.api.production.value_adder_summary": "upande_production.api.production.casual_labourer_summary",
 	"upande_production.api.overview.value_adder_detail": "upande_production.api.overview.casual_labourer_detail",
 }
-override_whitelisted_methods = dict(RENAMED_API_PATHS)
+override_whitelisted_methods.update(RENAMED_API_PATHS)  # marginpar: extends the map above (a plain assignment would replace it)
 #
 # each overriding function accepts a `data` argument;
 # generated from the base implementation of the doctype dashboard,
