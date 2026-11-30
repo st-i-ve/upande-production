@@ -17,7 +17,7 @@ def _gate(crop=None):
 @frappe.whitelist(methods=["POST"])
 @run
 def add_cycle(data):
-	"""Create one cycle. data: unit, variety, protocol, start_date, area_ha, plant_count, cycle_type, and for a
+	"""Create one cycle. data: unit, variety, protocol, start_date, area_ha, plant_count, and for a
 	cycle already in production existing=1, planting_date, current_stage, last_flowering_date,
 	last_harvest_date, last_season_yield_kg. Returns {name, warnings}; a block over capacity warns, never fails."""
 	data = as_dict(data) or {}

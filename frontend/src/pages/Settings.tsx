@@ -31,6 +31,8 @@ import {
   newVersion,
   saveProtocolDraft,
   sendBackProtocol,
+  retireProtocol,
+  unretireProtocol,
   submitForApproval,
   type ProtocolFamily,
 } from "@/lib/protocols-api";
@@ -174,6 +176,8 @@ export function Settings() {
       submit: (v) => void run(submitForApproval(v.name), "Submitted for approval."),
       approve: (v) => void run(approveProtocol(v.name), "Approved. This version is now active."),
       sendBack: (v, note) => void run(sendBackProtocol(v.name, note), "Sent back to draft."),
+      retire: (v, reason) => void run(retireProtocol(v.name, reason), "Retired. New cycles and plans no longer use it."),
+      unretire: (v) => void run(unretireProtocol(v.name), "Un-retired. This version is active again."),
       saveDraft: (v, tables) => void run(saveProtocolDraft({ name: v.name, ...tables }), "Draft saved."),
     }),
     [run],

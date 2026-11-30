@@ -29,7 +29,7 @@ const version = (over: Partial<ProtocolVersion> = {}): ProtocolVersion => ({
 const family = (v: ProtocolVersion): ProtocolFamily => ({
   family: "Season", label: "Season", crop: "Avocado", item: null, active: null, has_pending: false, versions: [v],
 });
-const actions = (): ProtocolActions => ({ newVersion: vi.fn(), submit: vi.fn(), approve: vi.fn(), sendBack: vi.fn(), saveDraft: vi.fn() });
+const actions = (): ProtocolActions => ({ newVersion: vi.fn(), submit: vi.fn(), approve: vi.fn(), sendBack: vi.fn(), retire: vi.fn(), unretire: vi.fn(), saveDraft: vi.fn() });
 
 function open(v = version(), a = actions()) {
   render(<ProtocolsList families={[family(v)]} operations={operations} canPlan canManage actions={a} />);
@@ -38,6 +38,35 @@ function open(v = version(), a = actions()) {
 }
 
 describe("ProtocolsList", () => {
+  it("a manager retires the Active version with a required reason", () => {
+    const v = version({ version_status: "Active" });
+    const a = actions();
+    render(<ProtocolsList families={[{ ...family(v), active: v.name }]} operations={operations} canPlan canManage actions={a} />);
+    fireEvent.click(screen.getByRole("button", { name: /Season/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Retire Season v2" }));
+    const confirm = screen.getByRole("button", { name: "Retire" });
+    expect(confirm).toBeDisabled();
+    fireEvent.change(screen.getByLabelText("Reason for retiring"), { target: { value: "Replaced by drip programme" } });
+    fireEvent.click(confirm);
+    expect(a.retire).toHaveBeenCalledWith(v, "Replaced by drip programme");
+  });
+
+  it("no Retire while a version is in progress, and none for supervisors", () => {
+    const v = version({ version_status: "Active" });
+    const draft = version({ name: "Season v3", version: 3 });
+    render(<ProtocolsList families={[{ ...family(v), active: v.name, versions: [draft, v] }]} operations={operations} canPlan canManage actions={actions()} />);
+    fireEvent.click(screen.getByRole("button", { name: /Season/ }));
+    expect(screen.queryByRole("button", { name: /^Retire/ })).toBeNull();
+  });
+
+  it("a Retired version shows its reason and can be un-retired", () => {
+    const v = version({ version_status: "Retired", retire_reason: "Crop dropped" });
+    const a = open(v);
+    expect(screen.getByTestId("retire-reason")).toHaveTextContent("Crop dropped");
+    fireEvent.click(screen.getByRole("button", { name: "Un-retire Season v2" }));
+    expect(a.unretire).toHaveBeenCalledWith(v);
+  });
+
   it("shows the two sections, the key hint and the variety template", () => {
     open();
     for (const t of ["Key activities", "Cultural activities"]) expect(screen.getByRole("region", { name: t })).toBeInTheDocument();

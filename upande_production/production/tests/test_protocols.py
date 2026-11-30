@@ -125,6 +125,39 @@ class TestProtocols(IntegrationTestCase):
 		self.assertEqual(f["active"], v2)
 		self.assertEqual([v["version"] for v in f["versions"]], [2, 1])
 
+	def test_retire_and_unretire(self):
+		a = self._active("TPV Retire")
+		with self.assertRaises(frappe.ValidationError):  # a reason is required
+			P.retire(a.name, "  ")
+		frappe.set_user(self.sup)
+		with self.assertRaises(frappe.PermissionError):  # managers only
+			P.retire(a.name, "No longer used")
+		frappe.set_user("Administrator")
+		P.retire(a.name, "No longer used")
+		d = frappe.get_doc("Production Protocol", a.name)
+		self.assertEqual((d.version_status, d.retire_reason, d.retired_by), ("Retired", "No longer used", "Administrator"))
+		self.assertTrue(d.retired_at)
+		d.key_activities[0].planned_qty = 5
+		with self.assertRaises(frappe.ValidationError):  # Retired is read-only
+			d.save()
+		with self.assertRaises(frappe.ValidationError):  # no new version of a retired protocol
+			P.new_version(a.name)
+		fam = next(f for f in P.list_protocols(self.crop.name)["families"] if f["family"] == a.name)
+		self.assertIsNone(fam["active"])
+		self.assertEqual(fam["versions"][0]["retire_reason"], "No longer used")
+		with self.assertRaises(frappe.ValidationError):  # only a Retired version can be un-retired
+			P.unretire(_make("Production Protocol", protocol_name="TPV Retire Other", crop=self.crop.name).name)
+		P.unretire(a.name)
+		d.reload()
+		self.assertEqual((d.version_status, d.retire_reason, d.retired_by), ("Active", None, None))
+
+	def test_retire_refused_while_version_in_progress(self):
+		a, v2 = self._pending("TPV Retire Busy")
+		with self.assertRaises(frappe.ValidationError):
+			P.retire(a.name, "Changing it")
+		with self.assertRaises(frappe.ValidationError):  # a Pending version is not the Active one
+			P.retire(v2, "Changing it")
+
 	def test_send_back_needs_note(self):
 		a, v2 = self._pending("TPV SendBack")
 		with self.assertRaises(frappe.ValidationError):

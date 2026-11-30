@@ -12,6 +12,7 @@
   "field_crop",
   "sub_crop",
   "variety",
+  "harvest_pattern",
   "item",
   "cycle_type",
   "start_date",
@@ -94,7 +95,9 @@
    "fieldname": "cycle_type",
    "fieldtype": "Select",
    "label": "Cycle Type",
-   "options": "Season\nPlanting\nPond Cycle\nHive Season"
+   "options": "Season\nPlanting",
+   "hidden": 1,
+   "default": "Season"
   },
   {
    "fieldname": "start_date",
@@ -300,11 +303,19 @@
    "fieldname": "last_season_yield_kg",
    "fieldtype": "Float",
    "label": "Last Season Yield (kg per year)"
+  },
+  {
+   "fieldname": "harvest_pattern",
+   "fieldtype": "Data",
+   "label": "Harvest Pattern",
+   "fetch_from": "variety.harvest_pattern",
+   "read_only": 1,
+   "description": "From the variety: Once = seasonal, the cycle ends after harvest; Continuous = one cycle until the crop is removed; Interval = harvests repeat at set gaps."
   }
  ],
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-11-27 12:00:00.000000",
+ "modified": "2026-11-30 08:51:23.744249",
  "modified_by": "Administrator",
  "module": "Production",
  "name": "Production Crop Cycle",

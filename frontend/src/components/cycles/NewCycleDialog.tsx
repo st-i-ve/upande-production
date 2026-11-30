@@ -23,7 +23,6 @@ import { listVarieties, type Variety } from "@/lib/varieties-api";
 import { todayISO } from "@/lib/utils";
 
 /** Select options of the Crop Cycle doctype. */
-export const CYCLE_TYPES = ["Season", "Planting", "Pond Cycle", "Hive Season"];
 export const CYCLE_STATUSES = ["Planned", "Active", "Harvesting", "Closed"];
 
 export function NewCycleDialog({
@@ -44,7 +43,6 @@ export function NewCycleDialog({
   const toast = useToast();
   const [unit, setUnit] = useState(defaultUnit ?? "");
   const [item, setItem] = useState("");
-  const [type, setType] = useState(CYCLE_TYPES[0]);
   const [start, setStart] = useState(todayISO());
   const [hStart, setHStart] = useState("");
   const [hEnd, setHEnd] = useState("");
@@ -77,7 +75,7 @@ export function NewCycleDialog({
       live = false;
     };
   }, [open, crop.name, defaultUnit, toast]);
-  const draft = useDraftFields({ key: `new-cycle:${crop.name}:${defaultUnit ?? ""}`, open, fields: { unit: [unit, setUnit], item: [item, setItem], type: [type, setType], start: [start, setStart], hStart: [hStart, setHStart], hEnd: [hEnd, setHEnd], protocol: [protocol, setProtocol], fieldCrop: [fieldCrop, setFieldCrop], subCrop: [subCrop, setSubCrop], variety: [variety, setVariety] } });
+  const draft = useDraftFields({ key: `new-cycle:${crop.name}:${defaultUnit ?? ""}`, open, fields: { unit: [unit, setUnit], item: [item, setItem], start: [start, setStart], hStart: [hStart, setHStart], hEnd: [hEnd, setHEnd], protocol: [protocol, setProtocol], fieldCrop: [fieldCrop, setFieldCrop], subCrop: [subCrop, setSubCrop], variety: [variety, setVariety] } });
 
   const label = crop.unit_label;
   const withCrops = hasFieldCrops(crop);
@@ -94,7 +92,6 @@ export function NewCycleDialog({
       sub_crop: withCrops && cropSubs.length ? subCrop || null : undefined,
       variety: variety || null,
       item: variety ? undefined : item.trim() || null,
-      cycle_type: type,
       start_date: start,
       expected_harvest_start: hStart || null,
       expected_harvest_end: hEnd || null,
@@ -182,10 +179,6 @@ export function NewCycleDialog({
               <ItemField id="cy-item" value={item} onChange={setItem} />
             </div>
           )}
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="cy-type">Cycle type</Label>
-            <Picker id="cy-type" label="Cycle type" value={type} onChange={setType} options={CYCLE_TYPES} />
-          </div>
           <div className="flex flex-col gap-1.5">
             <Label>Start date</Label>
             <DatePicker value={start} onChange={setStart} aria-label="Start date" className="w-full" />

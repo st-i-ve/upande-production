@@ -202,6 +202,14 @@ export const getUnit = (name: string) => rpc<Unit>("get_unit", { name });
 
 // -- Cycles ------------------------------------------------------------------
 
+/** How a cycle runs, from its variety's harvest pattern (the old cycle type is no longer shown). */
+export function harvestPatternLabel(pattern?: string | null): string {
+  if (pattern === "Continuous") return "Continuous until removal";
+  if (pattern === "Interval") return "Interval";
+  if (pattern === "Once") return "Seasonal";
+  return "—";
+}
+
 export interface Cycle {
   name: string;
   title: string;

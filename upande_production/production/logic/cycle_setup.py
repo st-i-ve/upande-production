@@ -177,7 +177,7 @@ def build_values(data) -> dict:
 	area = flt(data.get("area_ha")) or flt(unit.area_ha)
 	trees = cint(data.get("plant_count")) or cint(unit.plant_count) or int(round(flt(v.plants_per_ha) * area))
 	vals = {"doctype": CYCLE_DT, "unit": unit.name, "crop": unit.crop, "variety": v.name, "area_ha": area,
-		"plant_count": trees, "cycle_type": data.get("cycle_type") or "Season", "protocol": data.get("protocol") or None,
+		"plant_count": trees, "cycle_type": "Season", "protocol": data.get("protocol") or None,
 		"field_crop": v.field_crop or chosen, "sub_crop": data.get("sub_crop") or None}
 	if not v.name:
 		if not frappe.db.exists("Item", data.get("item")):
@@ -205,7 +205,8 @@ def build_values(data) -> dict:
 	else:
 		start = getdate(data.get("start_date") or today())
 		vals.update(start_date=start, status="Active" if start <= getdate(today()) else "Planned")
-		if vals["cycle_type"] == "Planting":
+		# Seasonal and continuous crops start with planting; interval crops (avocado seasons) do not.
+		if v.name and frappe.db.get_value("Production Variety", v.name, "harvest_pattern") in ("Once", "Continuous"):
 			vals["planting_date"] = start
 	return vals
 

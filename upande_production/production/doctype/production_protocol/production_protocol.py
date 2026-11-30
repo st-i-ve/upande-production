@@ -8,7 +8,7 @@ from frappe.utils import cint
 
 from upande_production.production.logic import field_crops
 
-LOCKED = ("Active", "Superseded", "Pending Approval", "Rejected")
+LOCKED = ("Active", "Superseded", "Pending Approval", "Rejected", "Retired")
 
 
 def _row(r, key):

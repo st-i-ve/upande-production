@@ -2,7 +2,8 @@
  * Typed wrappers for `upande_production.api.protocols`.
  *
  * A protocol is a family of versions. Draft -> Pending Approval -> Active (the previous Active becomes
- * Superseded); a manager can send a version back to Draft with a note or reject it. Only Active
+ * Superseded); a manager can send a version back to Draft with a note or reject it, and can retire the
+ * Active version with a reason (Retired: out of use, history kept) or un-retire it. Only Active
  * versions plan work; running cycles keep the version they started with. Every function resolves to an
  * `Envelope<T>`; check `isError(r)` first.
  */
@@ -14,7 +15,7 @@ const PREFIX = "upande_production.api.protocols.";
 const rpc = <T>(name: string, args: Record<string, unknown> = {}): Promise<Envelope<T>> =>
   call<T>(PREFIX + name, args);
 
-export type VersionStatus = "Draft" | "Pending Approval" | "Active" | "Superseded" | "Rejected";
+export type VersionStatus = "Draft" | "Pending Approval" | "Active" | "Superseded" | "Rejected" | "Retired";
 
 export type ProtocolTable = "key_activities" | "cultural_activities";
 
@@ -80,6 +81,9 @@ export interface ProtocolVersion extends ProtocolTemplate, ProtocolTables {
   approved_by: string | null;
   approved_at: string | null;
   review_note: string | null;
+  retired_by?: string | null;
+  retired_at?: string | null;
+  retire_reason?: string | null;
   variety?: string | null;
 }
 
@@ -146,6 +150,10 @@ export const approveProtocol = (name: string) => rpc<{ name: string }>("approve"
 export const sendBackProtocol = (name: string, note: string) => rpc<{ name: string }>("send_back", { name, note });
 /** Managers only; the note is required. */
 export const rejectProtocol = (name: string, note: string) => rpc<{ name: string }>("reject", { name, note });
+/** Managers only; the reason is required. Takes the Active version out of use. */
+export const retireProtocol = (name: string, reason: string) => rpc<{ name: string }>("retire", { name, reason });
+/** Managers only. Puts a Retired version back to Active when no other version is Active. */
+export const unretireProtocol = (name: string) => rpc<{ name: string }>("unretire", { name });
 export const protocolDiff = (name: string) => rpc<ProtocolDiff>("diff", { name });
 /** A new protocol family at version 1 (Draft), optionally copying the activities of an existing version. */
 export const createProtocol = (a: {

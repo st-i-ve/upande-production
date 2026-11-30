@@ -25,7 +25,7 @@ import { EditCycleDialog } from "@/components/cycles/EditCycleDialog";
 import { CYCLE_STATUSES, NewCycleDialog } from "@/components/cycles/NewCycleDialog";
 import { Card, CardContent, CardDescription, CardHeaderRow, CardHeading, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { listCycles, listUnits, type Cycle, type UnitRow } from "@/lib/api";
+import { harvestPatternLabel, listCycles, listUnits, type Cycle, type UnitRow } from "@/lib/api";
 import { pluralise, useCurrentCrop, viewLabel } from "@/lib/crops";
 import { canAddCycle, canManageCycles, hasNewCycleTab } from "@/lib/cycle-setup-api";
 import { isError } from "@/lib/frappe";
@@ -322,7 +322,7 @@ function CycleTable({ cycles, unitLabel, accent, onSelect, onRecord, withCrops =
             <th className={TH}>{unitLabel}</th>
             <th className={TH}>Variety</th>
             <th className={TH}>Stage</th>
-            <th className={TH}>Type</th>
+            <th className={TH}>Harvest pattern</th>
             <th className={TH}>Started</th>
             <th className={TH}>Harvest window</th>
             <th className={THR}>Area (ha)</th>
@@ -369,7 +369,7 @@ function CycleTable({ cycles, unitLabel, accent, onSelect, onRecord, withCrops =
                   <button type="button" className="text-[var(--sd-quiet)] hover:underline" onClick={() => onSelect(c)}>—</button>
                 )}
               </td>
-              <td className={cn(TD, "text-[var(--sd-muted)]")}>{c.cycle_type}</td>
+              <td className={cn(TD, "text-[var(--sd-muted)]")}>{harvestPatternLabel(c.harvest_pattern)}</td>
               <td className={cn(TD, "tabular-nums")}>{shortDate(c.start_date)}</td>
               <td className={cn(TD, "tabular-nums text-[var(--sd-muted)]")}>
                 {c.expected_harvest_start ? `${shortDate(c.expected_harvest_start)} – ${shortDate(c.expected_harvest_end)}` : "—"}

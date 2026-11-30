@@ -57,6 +57,20 @@ def reject(name, note=""):
 
 @frappe.whitelist(methods=["POST"])
 @run
+def retire(name, reason=""):
+	"""Managers only; a reason is required. Takes the Active version out of use."""
+	return logic.retire(name, reason)
+
+
+@frappe.whitelist(methods=["POST"])
+@run
+def unretire(name):
+	"""Managers only. Puts a Retired version back to Active."""
+	return logic.unretire(name)
+
+
+@frappe.whitelist(methods=["POST"])
+@run
 def diff(name):
 	return logic.diff(name)
 

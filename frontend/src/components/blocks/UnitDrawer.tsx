@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { listVarieties } from "@/lib/varieties-api";
 import { BODY_ROW, TD, TDR, TH, THEAD_ROW, THR } from "@/components/blocks/tableStyles";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { getUnit, type OverviewBlock, type Row, type Unit } from "@/lib/api";
+import { getUnit, harvestPatternLabel, type OverviewBlock, type Row, type Unit } from "@/lib/api";
 import { isError } from "@/lib/frappe";
 import { ha, kes, qty, shortDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -176,7 +176,7 @@ export function UnitDrawer({
                         <tr key={c.name} className={BODY_ROW}>
                           <td className={TD}>
                             <div className="font-medium text-[var(--sd-ink)]">{withCrops && c.field_crop ? cropLabel(c.field_crop, c.variety, null, c.sub_crop) : c.item || c.title || c.name}</div>
-                            <div className="text-[11px] text-[var(--sd-quiet)]">{c.cycle_type}</div>
+                            <div className="text-[11px] text-[var(--sd-quiet)]">{harvestPatternLabel(c.harvest_pattern)}</div>
                           </td>
                           <td className={cn(TD, "tabular-nums")}>{shortDate(c.start_date)}</td>
                           <td className={cn(TD, "tabular-nums text-[var(--sd-muted)]")}>

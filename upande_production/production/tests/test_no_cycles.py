@@ -23,7 +23,7 @@ class TestNoCyclesForBeesAndFish(IntegrationTestCase):
 		self.assertTrue(cycles_logic.crop_uses_cycles(None))
 
 	def test_cycle_refused(self):
-		doc = frappe.get_doc({"doctype": "Production Crop Cycle", "unit": self.unit, "cycle_type": "Hive Season",
+		doc = frappe.get_doc({"doctype": "Production Crop Cycle", "unit": self.unit, "cycle_type": "Season",
 			"item": "Honey", "start_date": frappe.utils.today(), "status": "Active"})
 		self.assertRaises(frappe.ValidationError, doc.insert)
 

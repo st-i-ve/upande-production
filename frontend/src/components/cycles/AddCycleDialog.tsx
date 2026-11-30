@@ -20,8 +20,6 @@ import { cn, todayISO } from "@/lib/utils";
 import { cropPickerOptions, hasFieldCrops, subCropsOf } from "@/lib/field-crops";
 import { listVarieties, type Variety } from "@/lib/varieties-api";
 
-/** Cycle types an avocado block takes (a season of an established block, or a new planting). */
-const TYPES = ["Season", "Planting"];
 
 type Mode = "new" | "existing" | "import";
 const MODES: { id: Mode; label: string }[] = [
@@ -130,7 +128,6 @@ export function AddCycleDialog({
   const [varieties, setVarieties] = useState<Variety[]>([]);
   const [protocol, setProtocol] = useState("");
   const [protocols, setProtocols] = useState<ProtocolOption[]>([]);
-  const [type, setType] = useState(TYPES[0]);
   const [start, setStart] = useState(todayISO());
   const [planting, setPlanting] = useState("");
   const [stage, setStage] = useState("");
@@ -163,7 +160,7 @@ export function AddCycleDialog({
       live = false;
     };
   }, [open, crop.name, defaultUnit, firstMode]);
-  const draft = useDraftFields({ key: `add-cycle:${crop.name}:${defaultUnit ?? ""}`, open, fields: { mode: [mode, setMode], item: [item, setItem], harvesting: [harvesting, setHarvesting], unit: [unit, setUnit], fieldCrop: [fieldCrop, setFieldCrop], subCrop: [subCrop, setSubCrop], variety: [variety, setVariety], protocol: [protocol, setProtocol], type: [type, setType], start: [start, setStart], planting: [planting, setPlanting], stage: [stage, setStage], area: [area, setArea], trees: [trees, setTrees], lastFlower: [lastFlower, setLastFlower], lastHarvest: [lastHarvest, setLastHarvest], lastKg: [lastKg, setLastKg] } });
+  const draft = useDraftFields({ key: `add-cycle:${crop.name}:${defaultUnit ?? ""}`, open, fields: { mode: [mode, setMode], item: [item, setItem], harvesting: [harvesting, setHarvesting], unit: [unit, setUnit], fieldCrop: [fieldCrop, setFieldCrop], subCrop: [subCrop, setSubCrop], variety: [variety, setVariety], protocol: [protocol, setProtocol], start: [start, setStart], planting: [planting, setPlanting], stage: [stage, setStage], area: [area, setArea], trees: [trees, setTrees], lastFlower: [lastFlower, setLastFlower], lastHarvest: [lastHarvest, setLastHarvest], lastKg: [lastKg, setLastKg] } });
 
   const unitRow = units.find((u) => u.name === unit);
   // A section with named crops (Fruits & Vegetables): the crop is chosen first and the variety list follows it.
@@ -215,7 +212,6 @@ export function AddCycleDialog({
       item: !variety && existing ? item.trim() || null : null,
       already_harvesting: existing && !avocado ? harvesting && !stageIsHarvest : false,
       protocol: protocol || null,
-      cycle_type: existing ? "Season" : type,
       start_date: existing ? null : start,
       area_ha: areaN || null,
       plant_count: Number(trees) || null,
@@ -352,9 +348,6 @@ export function AddCycleDialog({
                 <>
                   <Field label="Start / planting date">
                     <DatePicker value={start} onChange={setStart} aria-label="Start date" className="w-full" />
-                  </Field>
-                  <Field label="Cycle type" htmlFor="ac-type">
-                    <Picker id="ac-type" label="Cycle type" value={type} onChange={setType} options={TYPES} />
                   </Field>
                   <Field label="Trees" htmlFor="ac-trees" hint={!trees && treesN ? `${qty(treesN)} from ${qty(v?.plants_per_ha ?? 0)} plants per ha` : undefined}>
                     <Input id="ac-trees" inputMode="numeric" className="tabular-nums" value={trees} onChange={(e) => setTrees(e.target.value)} />

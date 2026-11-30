@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { ChevronRight, Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Textarea } from "@/components/ui/textarea";
 import { Picker } from "@/components/ui/picker";
 import { SendBackDialog } from "@/components/approvals/SendBackDialog";
 import { qty } from "@/lib/format";
@@ -21,6 +23,7 @@ const CHIP: Record<VersionStatus, string> = {
   Active: "bg-[color-mix(in_srgb,var(--sd-data-green)_18%,transparent)] text-[var(--sd-data-green)]",
   Superseded: "bg-[var(--sd-bg-soft)] text-[var(--sd-quiet)]",
   Rejected: "bg-[color-mix(in_srgb,var(--sd-data-red)_16%,transparent)] text-[var(--sd-data-red)]",
+  Retired: "bg-[var(--sd-bg-soft)] text-[var(--sd-muted)] line-through decoration-[var(--sd-quiet)]",
 };
 
 export function StatusChip({ status }: { status: VersionStatus }) {
@@ -44,6 +47,8 @@ export interface ProtocolActions {
   submit: (v: ProtocolVersion) => void;
   approve: (v: ProtocolVersion) => void;
   sendBack: (v: ProtocolVersion, note: string) => void;
+  retire: (v: ProtocolVersion, reason: string) => void;
+  unretire: (v: ProtocolVersion) => void;
   saveDraft: (v: ProtocolVersion, tables: ProtocolTables) => void;
 }
 
@@ -302,6 +307,37 @@ function Activities({ v, operations, editable, onSave }: {
   );
 }
 
+/** Asks the manager why a protocol is being retired. The reason is required and kept on the version. */
+function RetireDialog({ open, label, onCancel, onConfirm }: {
+  open: boolean;
+  label: string;
+  onCancel: () => void;
+  onConfirm: (reason: string) => void;
+}) {
+  const [reason, setReason] = useState("");
+  useEffect(() => {
+    if (open) setReason("");
+  }, [open]);
+  return (
+    <Dialog open={open} onOpenChange={(o) => !o && onCancel()}>
+      <DialogContent className="max-w-md">
+        <DialogHeader>
+          <DialogTitle>Retire {label}</DialogTitle>
+          <DialogDescription>
+            New cycles and work plans stop using it. Cycles already on it keep their history. You can un-retire it later.
+          </DialogDescription>
+        </DialogHeader>
+        <Textarea aria-label="Reason for retiring" placeholder="Why is this protocol being retired?" value={reason}
+          onChange={(e) => setReason(e.target.value)} rows={3} autoFocus />
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="ghost" onClick={onCancel}>Cancel</Button>
+          <Button type="button" disabled={!reason.trim()} onClick={() => onConfirm(reason.trim())}>Retire</Button>
+        </div>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 function Version({ fam, v, operations, canPlan, canManage, actions }: {
   fam: ProtocolFamily;
   v: ProtocolVersion;
@@ -311,7 +347,9 @@ function Version({ fam, v, operations, canPlan, canManage, actions }: {
   actions: ProtocolActions;
 }) {
   const [asking, setAsking] = useState(false);
+  const [retiring, setRetiring] = useState(false);
   const label = `${fam.label} v${v.version}`;
+  const inProgress = fam.versions.some((x) => x.version_status === "Draft" || x.version_status === "Pending Approval");
   return (
     <div data-testid={`version-${v.name}`} className="rounded-[var(--sd-radius-lg)] bg-[var(--sd-bg-soft)] px-4 py-3 shadow-[var(--sd-shadow-inset)]">
       <div className="mb-2 flex flex-wrap items-center gap-2">
@@ -320,6 +358,12 @@ function Version({ fam, v, operations, canPlan, canManage, actions }: {
         <span className="flex-1" />
         {v.version_status === "Active" && canPlan && !fam.has_pending && !fam.versions.some((x) => x.version_status === "Draft") && (
           <Button type="button" size="sm" variant="ghost" aria-label={`New version of ${fam.label}`} onClick={() => actions.newVersion(v)}>New version</Button>
+        )}
+        {v.version_status === "Active" && canManage && !inProgress && (
+          <Button type="button" size="sm" variant="ghost" aria-label={`Retire ${label}`} onClick={() => setRetiring(true)}>Retire</Button>
+        )}
+        {v.version_status === "Retired" && canManage && !fam.active && (
+          <Button type="button" size="sm" variant="ghost" aria-label={`Un-retire ${label}`} onClick={() => actions.unretire(v)}>Un-retire</Button>
         )}
         {v.version_status === "Draft" && canPlan && (
           <Button type="button" size="sm" aria-label={`Submit ${label} for approval`} onClick={() => actions.submit(v)}>Submit for approval</Button>
@@ -336,8 +380,14 @@ function Version({ fam, v, operations, canPlan, canManage, actions }: {
           <span className="font-medium">Sent back:</span> {v.review_note}
         </p>
       )}
+      {v.version_status === "Retired" && v.retire_reason && (
+        <p data-testid="retire-reason" className="mb-2 rounded-[var(--sd-radius-lg)] bg-[var(--sd-card)] px-3 py-2 text-[12.5px] text-[var(--sd-ink)]">
+          <span className="font-medium">Retired:</span> {v.retire_reason}
+        </p>
+      )}
       <Activities key={tablesKey(v)} v={v} operations={operations} editable={v.version_status === "Draft" && canPlan} onSave={(t) => actions.saveDraft(v, t)} />
       <SendBackDialog open={asking} cards={1} busy={false} onCancel={() => setAsking(false)} onConfirm={(n) => { setAsking(false); actions.sendBack(v, n); }} />
+      <RetireDialog open={retiring} label={label} onCancel={() => setRetiring(false)} onConfirm={(r) => { setRetiring(false); actions.retire(v, r); }} />
     </div>
   );
 }

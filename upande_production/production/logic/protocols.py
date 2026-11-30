@@ -1,7 +1,9 @@
 """Protocol versions and manager approval.
 
 Draft -> Pending Approval -> Active (previous Active of the family becomes Superseded), or the manager
-sends it back (Draft, with a note) or rejects it outright (Rejected). Active protocols are never edited
+sends it back (Draft, with a note) or rejects it outright (Rejected). A manager can retire the Active
+version with a reason (Retired: never offered for new cycles or planned, running cycles keep their history)
+and un-retire it while no other version of the family is Active. Active protocols are never edited
 in place: `new_version` copies the Active one to a Draft with version + 1. Only Active protocols are
 offered for new cycles and plan generation; cycles keep the version they were started with.
 """
@@ -14,7 +16,7 @@ from upande_production.production.logic import rules
 from upande_production.production.logic.settings import crop_allowed, is_manager, is_supervisor
 
 DT = "Production Protocol"
-STATUSES = ("Draft", "Pending Approval", "Active", "Superseded", "Rejected")
+STATUSES = ("Draft", "Pending Approval", "Active", "Superseded", "Rejected", "Retired")
 KEY_FIELDS = ("operation", "week", "repeats", "planned_qty", "description")
 CULTURAL_FIELDS = ("operation", "schedule", "interval_weeks", "times_per_week", "establishment_period_weeks", "pre_harvest_interval_days",
 	"occurrences", "planned_qty", "description")
@@ -81,7 +83,8 @@ def _row(doc) -> dict:
 		"version": doc.version, "version_status": doc.version_status, "protocol_family": doc.protocol_family,
 		"previous_version": doc.previous_version, "submitted_by": doc.submitted_by,
 		"submitted_at": doc.submitted_at, "approved_by": doc.approved_by, "approved_at": doc.approved_at,
-		"review_note": doc.review_note, **_template(doc), **_tables(doc),
+		"review_note": doc.review_note, "retired_by": doc.get("retired_by"), "retired_at": doc.get("retired_at"),
+		"retire_reason": doc.get("retire_reason"), **_template(doc), **_tables(doc),
 	}
 
 
@@ -215,6 +218,36 @@ def reject(name, note) -> dict:
 	doc = _pending(name)
 	_move(doc, "Rejected", review_note=note)
 	return {"name": doc.name, "version_status": "Rejected"}
+
+
+def retire(name, reason) -> dict:
+	"""Take the Active version out of use. New cycles and plans no longer pick it; cycles already on it keep
+	their history."""
+	_need_manager()
+	reason = _note(reason)
+	doc = _doc(name)
+	if doc.version_status != "Active":
+		frappe.throw(_("Only the Active version can be retired; {0} is {1}.").format(name, doc.version_status),
+			frappe.ValidationError)
+	fam = doc.protocol_family or doc.name
+	if frappe.db.exists(DT, {"protocol_family": fam, "version_status": ("in", ["Draft", "Pending Approval"])}):
+		frappe.throw(_("This protocol has a version in progress. Reject or finish it before retiring."),
+			frappe.ValidationError)
+	_move(doc, "Retired", retired_by=frappe.session.user, retired_at=now_datetime(), retire_reason=reason)
+	return {"name": doc.name, "version_status": "Retired"}
+
+
+def unretire(name) -> dict:
+	"""Put a Retired version back in use, if no other version of its family is Active."""
+	_need_manager()
+	doc = _doc(name)
+	if doc.version_status != "Retired":
+		frappe.throw(_("{0} is {1}, not Retired.").format(name, doc.version_status), frappe.ValidationError)
+	fam = doc.protocol_family or doc.name
+	if frappe.db.exists(DT, {"protocol_family": fam, "version_status": "Active", "name": ("!=", doc.name)}):
+		frappe.throw(_("Another version of this protocol is Active."), frappe.ValidationError)
+	_move(doc, "Active", retired_by=None, retired_at=None, retire_reason=None)
+	return {"name": doc.name, "version_status": "Active"}
 
 
 def diff(name) -> dict:
