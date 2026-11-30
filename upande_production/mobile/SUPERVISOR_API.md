@@ -18,8 +18,8 @@ Backend for the mobile supervisor screens. All endpoints are in `upande_producti
   supervisor edits and resubmits.
 
 Task `status` is one of `Open`, `In Progress`, `Done`, `Partly Done`, `Skipped`. `deviation` is `null`,
-`Late`, `Partial` or `Skipped` (set once the task is ticked off). Crops without cycles (Apiary,
-Aquaculture) have no protocol steps; plans, tasks and tick-off work the same.
+`Late`, `Partial` or `Skipped` (set once the task is ticked off). Sections without crop cycles have no
+protocol steps; plans, tasks and tick-off work the same.
 
 ## Screens and the calls behind them
 
@@ -514,7 +514,7 @@ Step `status`:
 
 `totals` counts steps per status and gives `planned_qty_by_uom` / `done_qty_by_uom` (never summed across
 units of measure). Each block also has its own `counts`. A step is matched to its plan task by `protocol_ref`
-(`<cycle>:<step>:<repeat>`), wherever the task was planned. Crops without cycles (Apiary, Aquaculture), or
+(`<cycle>:<step>:<repeat>`), wherever the task was planned. Sections without crop cycles, or
 weeks with nothing due, return `blocks: []` with a human `reason`; never an error.
 
 ```json
@@ -613,7 +613,7 @@ Crop without cycles:
 
 ```json
 {
-  "crop": "Apiary",
+  "crop": "Nursery",
   "year": 2026,
   "week": 44,
   "week_start": "2026-10-26",

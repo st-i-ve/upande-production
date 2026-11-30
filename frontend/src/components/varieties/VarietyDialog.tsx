@@ -15,9 +15,9 @@ import { StageEditor, fromStageDrafts, stageProblem, toStageDrafts, type StageDr
 import { cropPickerOptions, subCropsOf } from "@/lib/field-crops";
 import { qty } from "@/lib/format";
 import { isError } from "@/lib/frappe";
-import { DRY_MATTER_PARTS, FLOWERING_PATTERNS, HARVEST_PATTERNS, MONTHS, WATER_PARAMETERS, firstHarvestWeeks, saveVariety, type FloweringPattern, type FloweringSeason, type DryMatterPart, type HarvestPattern, type StageAnchor, type Variety, type WaterBand } from "@/lib/varieties-api";
+import { DRY_MATTER_PARTS, FLOWERING_PATTERNS, HARVEST_PATTERNS, MONTHS, firstHarvestWeeks, saveVariety, type FloweringPattern, type FloweringSeason, type DryMatterPart, type HarvestPattern, type StageAnchor, type Variety } from "@/lib/varieties-api";
 
-const ANCHORS: StageAnchor[] = ["Planting", "Flowering", "Stocking"];
+const ANCHORS: StageAnchor[] = ["Planting", "Flowering"];
 
 const numOrNull = (s: string) => (s.trim() === "" ? null : Number(s));
 /** A season row as typed; numbers stay strings until saved. */
@@ -28,11 +28,6 @@ const toSeasonDrafts = (rows?: FloweringSeason[]): SeasonDraft[] =>
 /** Sum of the shares typed, or null when none is set. */
 export const seasonShareTotal = (rows: SeasonDraft[]): number | null =>
   rows.some((r) => r.share.trim() !== "") ? rows.reduce((a, r) => a + (Number(r.share) || 0), 0) : null;
-
-/** A water band row as typed; numbers stay strings until saved. */
-interface WaterDraft { parameter: string; min: string; max: string; unit: string }
-const toWaterDrafts = (rows?: WaterBand[]): WaterDraft[] =>
-  (rows ?? []).map((r) => ({ parameter: r.parameter, min: r.min ? String(r.min) : "", max: r.max ? String(r.max) : "", unit: r.unit ?? "" }));
 
 const text = (v: number | null | undefined) => (v == null ? "" : String(v));
 
@@ -105,14 +100,13 @@ export function VarietyDialog({
   const [enabled, setEnabled] = useState(variety ? !!Number(variety.enabled) : true);
   const [rows, setRows] = useState<StageDraft[]>(() => toStageDrafts(variety?.stages));
   const [irrigation, setIrrigation] = useState(text(variety?.irrigation_mm_week));
-  const [water, setWater] = useState<WaterDraft[]>(() => toWaterDrafts(variety?.water_bands));
   const [yieldModel, setYieldModel] = useState(() => toYieldModelDraft(variety));
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const draft = useDraftFields({
     key: `variety:${crop}:${variety?.name ?? "new"}`,
     open: true,
-    fields: { name: [name, setName], item: [item, setItem], section: [section, setSection], fieldCrop: [fieldCrop, setFieldCrop], subCrop: [subCrop, setSubCrop], days: [days, setDays], window: [window, setWindow], lifespan: [lifespan, setLifespan], pattern: [pattern, setPattern], interval: [interval, setInterval], flowering: [flowering, setFlowering], toFlower: [toFlower, setToFlower], toHarvest: [toHarvest, setToHarvest], maturity: [maturity, setMaturity], floweringPattern: [floweringPattern, setFloweringPattern], floweringInterval: [floweringInterval, setFloweringInterval], seasons: [seasons, setSeasons], perM2: [perM2, setPerM2], dryMatter: [dryMatter, setDryMatter], dmTesting: [dmTesting, setDmTesting], dmOn: [dmOn, setDmOn], dmFrom: [dmFrom, setDmFrom], yieldHa: [yieldHa, setYieldHa], yieldPlant: [yieldPlant, setYieldPlant], anchor: [anchor, setAnchor], enabled: [enabled, setEnabled], rows: [rows, setRows], irrigation: [irrigation, setIrrigation], water: [water, setWater], yieldModel: [yieldModel, setYieldModel] },
+    fields: { name: [name, setName], item: [item, setItem], section: [section, setSection], fieldCrop: [fieldCrop, setFieldCrop], subCrop: [subCrop, setSubCrop], days: [days, setDays], window: [window, setWindow], lifespan: [lifespan, setLifespan], pattern: [pattern, setPattern], interval: [interval, setInterval], flowering: [flowering, setFlowering], toFlower: [toFlower, setToFlower], toHarvest: [toHarvest, setToHarvest], maturity: [maturity, setMaturity], floweringPattern: [floweringPattern, setFloweringPattern], floweringInterval: [floweringInterval, setFloweringInterval], seasons: [seasons, setSeasons], perM2: [perM2, setPerM2], dryMatter: [dryMatter, setDryMatter], dmTesting: [dmTesting, setDmTesting], dmOn: [dmOn, setDmOn], dmFrom: [dmFrom, setDmFrom], yieldHa: [yieldHa, setYieldHa], yieldPlant: [yieldPlant, setYieldPlant], anchor: [anchor, setAnchor], enabled: [enabled, setEnabled], rows: [rows, setRows], irrigation: [irrigation, setIrrigation], yieldModel: [yieldModel, setYieldModel] },
   });
 
   useEffect(() => setFailure(null), [name, item, rows]);
@@ -167,7 +161,6 @@ export function VarietyDialog({
       stage_anchor: anchor as StageAnchor,
       enabled: enabled ? 1 : 0,
       irrigation_mm_week: numOrNull(irrigation),
-      water_bands: water.filter((w) => w.parameter).map((w) => ({ parameter: w.parameter, min: numOrNull(w.min), max: numOrNull(w.max), unit: w.unit.trim() || null })),
       ...(flowering ? yieldModelPayload(yieldModel) : {}),
       stages: fromStageDrafts(rows),
     });
@@ -351,27 +344,6 @@ export function VarietyDialog({
             <Switch checked={enabled} onCheckedChange={setEnabled} aria-label="Enabled" />
             Enabled
           </label>
-        </div>
-
-        <div className="flex flex-col gap-2" data-testid="water-bands-editor">
-          <Label>Safe water bands</Label>
-          <span className="text-[11.5px] text-[var(--sd-quiet)]">For fish: oxygen needs a minimum, pH and temperature a range, ammonia and nitrite a maximum. Empty uses the crop's bands.</span>
-          {water.map((w, i) => (
-            <div key={i} className="grid grid-cols-[1.2fr_0.8fr_0.8fr_0.8fr_auto] items-center gap-2">
-              <Picker label={`Water band ${i + 1} parameter`} value={w.parameter} onChange={(v) => setWater((rs) => rs.map((r, j) => (j === i ? { ...r, parameter: v } : r)))} options={[...WATER_PARAMETERS]} placeholder="Parameter" />
-              <Input aria-label={`Water band ${i + 1} min`} inputMode="decimal" className="tabular-nums" placeholder="Min" value={w.min} onChange={(e) => setWater((rs) => rs.map((r, j) => (j === i ? { ...r, min: e.target.value } : r)))} />
-              <Input aria-label={`Water band ${i + 1} max`} inputMode="decimal" className="tabular-nums" placeholder="Max" value={w.max} onChange={(e) => setWater((rs) => rs.map((r, j) => (j === i ? { ...r, max: e.target.value } : r)))} />
-              <Input aria-label={`Water band ${i + 1} unit`} placeholder="Unit" value={w.unit} onChange={(e) => setWater((rs) => rs.map((r, j) => (j === i ? { ...r, unit: e.target.value } : r)))} />
-              <Button type="button" variant="outline" aria-label={`Remove water band ${i + 1}`} onClick={() => setWater((rs) => rs.filter((_, j) => j !== i))}>
-                Remove
-              </Button>
-            </div>
-          ))}
-          <div>
-            <Button type="button" variant="outline" onClick={() => setWater((rs) => [...rs, { parameter: "", min: "", max: "", unit: "" }])}>
-              Add water band
-            </Button>
-          </div>
         </div>
 
         {flowering && <YieldModelEditor value={yieldModel} onChange={setYieldModel} />}

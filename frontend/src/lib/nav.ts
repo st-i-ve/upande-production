@@ -5,9 +5,6 @@ import {
   ClipboardCheck,
   Coins,
   Droplets,
-  Fish,
-  FlaskConical,
-  Hexagon,
   Home,
   Scissors,
   ScrollText,
@@ -17,8 +14,6 @@ import {
   Scale,
   Waves,
   Wheat,
-  Stethoscope,
-  Utensils,
   LayoutDashboard,
   LayoutGrid,
   LineChart,
@@ -73,11 +68,6 @@ const ICONS: Record<View, IconType> = {
   "dry-matter-monitoring": Droplets,
   "dry-matter-tests": Droplets,
   settings: SlidersHorizontal,
-  "hive-inspections": Stethoscope,
-  "honey-harvest": Hexagon,
-  "pond-batches": Fish,
-  "water-quality": FlaskConical,
-  feeding: Utensils,
   irrigation: Waves,
   grading: Scale,
   "flower-overview": LayoutDashboard,
@@ -118,26 +108,19 @@ const ONLY_FOR: Partial<Record<View, string[]>> = {
   "picking-plan": ["avocado"],
   "dry-matter": ["avocado"],
   "dry-matter-monitoring": ["avocado"],
-  "hive-inspections": ["apiary"],
-  "honey-harvest": ["apiary"],
-  "pond-batches": ["aquaculture"],
-  "water-quality": ["aquaculture"],
-  "feeding": ["aquaculture"],
   "irrigation": ["fruits-vegetables"],
   "grading": ["fruits-vegetables"],
 };
 
-/** Views some crops do not have: bees and fish run in colonies and batches, not crop cycles. */
-const NOT_FOR: Partial<Record<View, string[]>> = {
-  cycles: ["apiary", "aquaculture"],
-};
+/** Views some crops do not have, keyed by view. */
+const NOT_FOR: Partial<Record<View, string[]>> = {};
 
 const GROUPS: { label: string; views: View[] }[] = [
   { label: "Overview", views: ["overview", "approvals"] },
   { label: "Field work", views: ["plan", "map", "supervisors", "casual-labourers", "attendance", "silage"] },
   {
     label: "Field logs",
-    views: ["hive-inspections", "honey-harvest", "pond-batches", "water-quality", "feeding", "irrigation", "grading"],
+    views: ["irrigation", "grading"],
   },
   { label: "Blocks", views: ["blocks", "cycles", "costs", "establishment", "break-even"] },
   {

@@ -60,7 +60,7 @@ def subtree(unit_name: str) -> list[str]:
 
 
 # -- retired units -------------------------------------------------------------
-# A retired unit (a demo block, a decommissioned pond) stays in the database with its history
+# A retired unit (a demo block, a decommissioned greenhouse) stays in the database with its history
 # but never shows on a page, map, API or KPI. Every reader goes through these.
 
 def retired_units() -> set[str]:

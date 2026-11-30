@@ -3,7 +3,7 @@ import { screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Overview } from "@/pages/Overview";
 import * as api from "@/lib/api";
-import { AQUA, renderPage } from "./testkit";
+import { NO_CYCLES, renderPage } from "./testkit";
 
 vi.mock("@/lib/api", async (orig) => ({ ...(await orig<typeof api>()), getOverview: vi.fn(), cycleFlags: vi.fn() }));
 vi.mock("@/lib/overview-api", () => ({ getOverviewExtras: vi.fn().mockResolvedValue({ error: "no extras" }) }));
@@ -60,7 +60,7 @@ describe("Overview", () => {
   });
 
   it("shows a section with crops harvest by crop and never one mixed total", async () => {
-    const FV = { ...AQUA, name: "Fruits & Vegetables", crop_key: "fruits-vegetables", uses_crop_cycles: 1, unit_label: "Block", has_field_crops: 1, field_crops: [] };
+    const FV = { ...NO_CYCLES, name: "Fruits & Vegetables", crop_key: "fruits-vegetables", uses_crop_cycles: 1, unit_label: "Block", has_field_crops: 1, field_crops: [] };
     getOverview.mockResolvedValue({
       tiles,
       blocks: [{ unit: "P1-B3", unit_type: "Pivot Block", parent: "P1", area_ha: 2, cycle: "CYC-1", item: "Cabbage - Gloria F1", field_crop: "Cabbage", variety: "Gloria F1", tasks_open: 1, labour_cost_season: 0, harvest_qty_season: 1200 }],
@@ -80,7 +80,7 @@ describe("Overview", () => {
   });
 
   it("keeps the single-crop layout for a section whose one crop is listed (Avocado)", async () => {
-    const AV = { ...AQUA, name: "Avocado", crop_key: "avocado", uses_crop_cycles: 1, has_field_crops: 0, field_crops: [{ name: "Avocado", crop_name: "Avocado", harvest_uom: "Kg" }] };
+    const AV = { ...NO_CYCLES, name: "Avocado", crop_key: "avocado", uses_crop_cycles: 1, has_field_crops: 0, field_crops: [{ name: "Avocado", crop_name: "Avocado", harvest_uom: "Kg" }] };
     getOverview.mockResolvedValue({
       tiles,
       blocks: [{ unit: "B1", unit_type: "Block", parent: "P1", area_ha: 2, cycle: "CYC-1", item: "Avocado - Hass", field_crop: "Avocado", variety: "Hass", tasks_open: 1, labour_cost_season: 0, harvest_qty_season: 1200 }],
@@ -126,11 +126,11 @@ describe("Overview", () => {
     getOverview.mockResolvedValue({
       tiles,
       blocks: [
-        { unit: "Pond 1", unit_type: "Pond", parent: null, area_ha: 0.1, cycle: null, item: null, tasks_open: 2, labour_cost_season: 0, harvest_qty_season: 10 },
+        { unit: "Bed 1", unit_type: "Bed", parent: null, area_ha: 0.1, cycle: null, item: null, tasks_open: 2, labour_cost_season: 0, harvest_qty_season: 10 },
       ],
     });
-    renderPage(<Overview />, true, AQUA);
-    expect(await screen.findByText("Pond 1")).toBeTruthy();
+    renderPage(<Overview />, true, NO_CYCLES);
+    expect(await screen.findByText("Bed 1")).toBeTruthy();
     expect(screen.queryByText("Cycle")).toBeNull();
     expect(screen.queryByText("Stage")).toBeNull();
     expect(screen.queryByText(/No active cycle/i)).toBeNull();
@@ -157,7 +157,7 @@ describe("Overview", () => {
 
   it("rolls harvest up per crop group without adding Kg to Pieces", async () => {
     const FV = {
-      ...AQUA, name: "Fruits & Vegetables", crop_key: "fruits-vegetables", uses_crop_cycles: 1, unit_label: "Block", has_field_crops: 1,
+      ...NO_CYCLES, name: "Fruits & Vegetables", crop_key: "fruits-vegetables", uses_crop_cycles: 1, unit_label: "Block", has_field_crops: 1,
       field_crops: [
         { name: "Cabbage", crop_name: "Cabbage", crop_group: "Vegetable Crops", harvest_uom: "Pieces", product: null, color: null, enabled: 1 },
         { name: "Potato", crop_name: "Potato", crop_group: "Vegetable Crops", harvest_uom: "Kg", product: null, color: null, enabled: 1 },

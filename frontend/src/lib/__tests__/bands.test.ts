@@ -6,19 +6,19 @@ import { mmColor, mmLegend } from "@/components/fv/fv-format";
 
 describe("bands", () => {
   it("matches min inclusive, max exclusive, open end", () => {
-    expect(bandFor(BANDS, "Fish survival", 89.9)?.label).toBe("Low");
-    expect(bandFor(BANDS, "Fish survival", 90)?.label).toBe("On track");
-    expect(bandFor(BANDS, "Fish survival", null)).toBeNull();
-    expect(bandFor(undefined, "Fish survival", 50)).toBeNull();
+    expect(bandFor(BANDS, "Estimate accuracy", 89.9)?.label).toBe("Needs review");
+    expect(bandFor(BANDS, "Estimate accuracy", 90)?.label).toBe("Accurate");
+    expect(bandFor(BANDS, "Estimate accuracy", null)).toBeNull();
+    expect(bandFor(undefined, "Estimate accuracy", 50)).toBeNull();
     expect(bandFor(BANDS, "Nope", 50)).toBeNull();
   });
 
   it("tones follow the severity the server sent, so editing a band recolours", () => {
-    expect(bandTone(BANDS, "Queen status", 96)).toBe("good");
-    expect(bandTone(BANDS, "Queen status", 90)).toBe("warning");
-    expect(bandTone(BANDS, "Queen status", 70)).toBe("critical");
-    const edited: Bands = { ...BANDS, "Queen status": BANDS["Queen status"].map((b) => (b.label === "weak" ? { ...b, severity: "Critical" as const } : b)) };
-    expect(bandTone(edited, "Queen status", 90)).toBe("critical");
+    expect(bandTone(BANDS, "Forecast error", 5)).toBe("good");
+    expect(bandTone(BANDS, "Forecast error", 15)).toBe("warning");
+    expect(bandTone(BANDS, "Forecast error", 30)).toBe("critical");
+    const edited: Bands = { ...BANDS, "Forecast error": BANDS["Forecast error"].map((b) => (b.label === "Within 25%" ? { ...b, severity: "Critical" as const } : b)) };
+    expect(bandTone(edited, "Forecast error", 15)).toBe("critical");
   });
 
   it("forecast error tone and limits come from the bands", () => {

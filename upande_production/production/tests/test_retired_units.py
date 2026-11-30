@@ -213,7 +213,7 @@ class TestHarvestValue(IntegrationTestCase):
 		self.assertEqual(valuation_rate(None, crop.name), 7)
 		if not frappe.db.exists("Item Group", "All Item Groups"):
 			self.skipTest("no item group")
-		item = frappe.get_doc({"doctype": "Item", "item_code": "HV Honey", "item_name": "HV Honey",
+		item = frappe.get_doc({"doctype": "Item", "item_code": "HV Jam", "item_name": "HV Jam",
 			"item_group": "All Item Groups", "stock_uom": "Kg", "is_stock_item": 1, "valuation_rate": 12}).insert()
 		self.assertEqual(valuation_rate(item.name, crop.name), 12)
 		item.db_set("valuation_rate", 0)

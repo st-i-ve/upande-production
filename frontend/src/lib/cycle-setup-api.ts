@@ -223,7 +223,7 @@ export const canManageCycles = (crop: Pick<CurrentCrop, "boot">) => !!(crop.boot
 
 /**
  * The Add crop cycle dialog (existing cycles and bulk import, and new ones too for avocado) covers every crop that
- * runs in cycles. Flower crops keep their own greenhouse screens; bees and fish have no cycles.
+ * runs in cycles. Flower crops keep their own greenhouse screens.
  */
 export const canAddCycle = (crop: CropRef) => cropUsesCycles(crop) && !isFlowerCrop(crop) && canManageCycles(crop);
 

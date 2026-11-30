@@ -7,7 +7,7 @@ import {
   useMemo,
   useState,
 } from "react";
-import { Apple, Carrot, Fish, Hexagon, Leaf, Sprout } from "lucide-react";
+import { Apple, Carrot, Leaf, Sprout } from "lucide-react";
 import { getBootstrap, type Boot, type Crop } from "@/lib/api";
 import { isError } from "@/lib/frappe";
 import { useRoute, type View } from "@/lib/router";
@@ -19,8 +19,6 @@ export const CROP_ICONS: Record<string, IconType> = {
   avocado: Leaf,
   fruit: Apple,
   vegetables: Carrot,
-  fish: Fish,
-  hive: Hexagon,
 };
 export const FALLBACK_ICON: IconType = Sprout;
 
@@ -29,15 +27,12 @@ export function cropIcon(iconKey: string | null | undefined): IconType {
 }
 
 
-/** Crops that never have crop cycles, used only when the bootstrap lacks the flag. */
-const NO_CYCLE_KEYS = ["apiary", "aquaculture"];
-
-/** Does this crop run in crop cycles? Bees and fish do not. Reads the Production Section
- *  flag `uses_crop_cycles`, falling back to the crop key. */
+/** Does this crop run in crop cycles? Reads the Production Section flag `uses_crop_cycles`;
+ *  without it, yes. */
 export function cropUsesCycles(crop?: Pick<Crop, "crop_key" | "uses_crop_cycles"> | null): boolean {
   if (!crop) return true;
   if (crop.uses_crop_cycles != null) return !!crop.uses_crop_cycles;
-  return !NO_CYCLE_KEYS.includes(crop.crop_key);
+  return true;
 }
 
 /** Flower crops (roses and summer flowers) run on the Crop Production screens: greenhouses and beds,
@@ -108,16 +103,6 @@ export function viewLabel(view: View, crop?: Pick<Crop, "unit_label"> | null): s
       return "Dry matter monitoring";
     case "dry-matter-tests":
       return "Dry Matter Tests";
-    case "hive-inspections":
-      return "Hive Inspections";
-    case "honey-harvest":
-      return "Honey Harvest";
-    case "pond-batches":
-      return "Pond Batches";
-    case "water-quality":
-      return "Water Quality";
-    case "feeding":
-      return "Feeding & Mortality";
     case "irrigation":
       return "Pivot Irrigation";
     case "grading":

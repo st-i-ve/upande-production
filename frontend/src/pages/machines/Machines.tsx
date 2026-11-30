@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Pencil, Plus, Printer, ScanLine } from "lucide-react";
 import { BODY_ROW, TD, TH, THEAD_ROW } from "@/components/blocks/tableStyles";
-import { Chip, EmptyNote, TONE } from "@/components/apiary/ui";
+import { Chip, EmptyNote, TONE } from "@/components/StatusKit";
 import { KpiCard } from "@/components/KpiCard";
 import { firstLoad, TableRowsSkeleton } from "@/components/Loading";
 import { PageShell } from "@/components/PageShell";

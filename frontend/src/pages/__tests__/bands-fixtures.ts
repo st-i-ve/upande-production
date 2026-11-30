@@ -12,7 +12,4 @@ export const BANDS: Bands = {
     row("Irrigation % of target", "Under 50% of target", 0, 50, "Critical"), row("Irrigation % of target", "50-90%", 50, 90, "Watch"),
     row("Irrigation % of target", "On target (90-125%)", 90, 125, "Good"), row("Irrigation % of target", "Over 125%", 125, null, "Watch"),
   ],
-  "Fish survival": [row("Fish survival", "Low", 0, 90, "Critical"), row("Fish survival", "On track", 90, null, "Good")],
-  "Queen status": [row("Queen status", "queenless", 0, 80, "Critical"), row("Queen status", "weak", 80, 95, "Watch"), row("Queen status", "queenright", 95, null, "Good")],
-  "Grade A share": [row("Grade A share", "Low", 0, 60, "Watch"), row("Grade A share", "Healthy", 60, null, "Good")],
 };

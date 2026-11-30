@@ -6,7 +6,7 @@ bench --site mutara.local execute upande_production.production.demo.all.run
 import frappe
 
 from upande_production.production.demo import (
-	apiary_seed, aquaculture_seed, avocado_seed, blocks_seed, establishment_seed, fv_seed, harvest_seed, rules_seed, seed, stores_seed, varieties_seed,
+	avocado_seed, blocks_seed, establishment_seed, fv_seed, harvest_seed, rules_seed, seed, stores_seed, varieties_seed,
 )
 
 
@@ -16,13 +16,11 @@ def run():
 	# History is keyed in before any activity rule exists, and must not be refused by one on a re-run.
 	frappe.flags.skip_activity_rules = True
 	try:
-		for mod in (seed, varieties_seed, avocado_seed, harvest_seed, apiary_seed, aquaculture_seed, fv_seed):
+		for mod in (seed, varieties_seed, avocado_seed, harvest_seed, fv_seed):
 			mod.run()
 			print(f"[demo] {mod.__name__} done")
 	finally:
 		frappe.flags.skip_activity_rules = False
-	# the pond seed re-creates its stockings; they take their strain from the variety seed's map
-	varieties_seed._fix_ponds()
 	# activity rules last: they need the varieties (and their stages) of the crop seeds
 	rules_seed.run()
 	print(f"[demo] {rules_seed.__name__} done")

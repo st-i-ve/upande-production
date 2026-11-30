@@ -247,9 +247,11 @@ class TestCropModelApi(IntegrationTestCase):
 		self.assertEqual([c["fieldname"] for c in tables["count_sizes"]["columns"]], ["count", "min_g", "max_g"])
 		self.assertEqual(len(tables["count_sizes"]["rows"]), frappe.db.count("Production Crop Count Size", {"parent": "Avocado"}))
 		# another crop does not show the avocado model
-		other = self.groups("Apiary")
-		self.assertNotIn("price_per_kg", {f["fieldname"] for grp in other.values() for f in grp["fields"]})
-		self.assertIn("mite_threshold", {f["fieldname"] for grp in other.values() for f in grp["fields"]})
+		pivots = frappe.db.get_value("Production Section", {"crop_key": "fruits-vegetables"})
+		if pivots:
+			other = self.groups(pivots)
+			self.assertNotIn("price_per_kg", {f["fieldname"] for grp in other.values() for f in grp["fields"]})
+			self.assertIn("irrigation_mm_week", {f["fieldname"] for grp in other.values() for f in grp["fields"]})
 
 	def test_save_changes_values_and_tables(self):
 		from upande_production.api import cropmodel

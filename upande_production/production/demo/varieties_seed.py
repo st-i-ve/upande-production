@@ -5,7 +5,7 @@ bench --site mutara.local execute upande_production.production.demo.varieties_se
 Creates a stock Item per variety, the Production Variety with its stages, one Active v1 protocol per
 variety (copied from the product's Active protocol and adjusted), sets operation categories, then fixes
 the existing data: every Avocado / Fruits & Vegetables cycle gets a variety, its item and protocol and a
-computed current stage, pond stockings get a strain, and F&V harvest records / grading logs follow the
+computed current stage, and F&V harvest records / grading logs follow the
 cycle's variety item. Every invented figure is in DEMO below.
 """
 
@@ -22,7 +22,7 @@ DEMO = {
 		"Pruning": "Pruning", "Passion Pruning": "Pruning", "Fertiliser Application": "Fertilising",
 		"Top Dressing": "Fertilising", "Irrigation Check": "Irrigation", "Weeding": "Weeding",
 		"Spraying": "Spraying", "Harvest Picking": "Harvesting", "Harvest": "Harvesting",
-		"Honey Harvest": "Harvesting", "Feeding": "Feeding",
+		"Feeding": "Feeding",
 	},  # every other operation is "Other"
 	# crop -> list of varieties. `base_protocol` is the product protocol copied (None: keep/own);
 	# `timing` {operation: (day_offset, repeat_every, repeat_count)} replaces those steps' timing;
@@ -116,18 +116,6 @@ DEMO = {
 		 "timing": {"Fruit Count": (55, 0, 1), "Fertiliser Application": (14, 28, 5)}, "drop": [],
 		 "anchored": [("Fruit Count", "Fruit development", 30, 0, 1, 100, "Count fruit once the fruit has set")],
 		 "notes": "Earlier maturing, lower yielding; local and regional market."},
-		{"name": "GIFT", "crop": "Aquaculture", "product": "Tilapia", "item": "Tilapia - GIFT",
-		 "anchor": "Stocking", "first_harvest": 180, "window": 30, "yield_ha": 12000, "plants_ha": 30000, "yield_plant": 0.4,
-		 "stages": [("Fingerling", 0, 30), ("Juvenile", 30, 45), ("Grow-out", 75, 90), ("Harvest-ready", 165, 30, 1)],
-		 "base_protocol": "Pond Cycle", "timing": {"Harvest": (165, 0, 1)}, "drop": ["Harvest"],
-		 "anchored": [("Harvest", "Harvest-ready", 0, 0, 1, 500, "Harvest at 400-500 g")],
-		 "notes": "Genetically improved farmed tilapia, fast growing."},
-		{"name": "Nile (local)", "crop": "Aquaculture", "product": "Tilapia", "item": "Tilapia - Nile (local)",
-		 "anchor": "Stocking", "first_harvest": 210, "window": 30, "yield_ha": 7000, "plants_ha": 20000, "yield_plant": 0.35,
-		 "stages": [("Fingerling", 0, 35), ("Juvenile", 35, 55), ("Grow-out", 90, 105), ("Harvest-ready", 195, 30, 1)],
-		 "base_protocol": "Pond Cycle", "timing": {"Feeding": (0, 7, 30)}, "drop": ["Harvest"],
-		 "anchored": [("Harvest", "Harvest-ready", 0, 0, 1, 400, "Harvest at 350-400 g")],
-		 "notes": "Local Nile tilapia stock, slower growing."},
 	],
 	# open cycles -> variety: the real blocks' varieties come from config (avocado blocks and fv_cycles), see _cycle_varieties
 	# earlier (closed) cycles on a block: variety by the previous crop's product
@@ -157,14 +145,13 @@ DEMO = {
 		**{n: {"is_flowering": 0, "harvest_pattern": "Once", "weeks_to_first_harvest": 16, "plants_per_m2": 40}
 			for n in ("Red Creole", "Red Pinoy F1")},
 		"H513": {"is_flowering": 0, "harvest_pattern": "Once", "weeks_to_first_harvest": 16, "plants_per_m2": 5.3},
-		**{n: {"is_flowering": 0, "harvest_pattern": "Once", "weeks_to_first_harvest": 26} for n in ("GIFT", "Nile (local)")},
 	},
 	# crop-level default for dry matter testing: (test?, part, target %). Avocado keeps its own maturity test
 	# page (the figure is the export minimum). Fruits & Vegetables mixes tubers, bulbs, heads and fruit, so the
 	# crop default is off and each variety says whether, on which part, to what target and from which stage.
 	"crop_dry_matter": {"Avocado": (1, "Fruit", 24), "Fruits & Vegetables": (0, None, 0)},
 	# variety -> (test?, part, target %, sampling is due from this stage). Passion fruit is off: no dry matter
-	# figure is taken on it. Maize and fish follow the crop (off).
+	# figure is taken on it. Maize follows the crop (off).
 	"variety_dry_matter": {
 		"Hass": ("Yes", "Fruit", 24, "Maturity"), "Fuerte": ("Yes", "Fruit", 24, "Maturity"),
 		"Shangi": ("Yes", "Tuber", 20, "Tuber initiation"), "Dutch Robjin": ("Yes", "Tuber", 19, "Tuber initiation"),
@@ -173,7 +160,6 @@ DEMO = {
 		"Gloria F1": ("Yes", "Head", 8, "Head formation"), "Copenhagen Market": ("Yes", "Head", 8, "Head formation"),
 		"Purple": ("No", None, 0, None), "Sweet Yellow": ("No", None, 0, None),
 	},
-	"ponds": {"Pond 1": "GIFT", "Pond 2": "Nile (local)", "Pond 3": "GIFT", "Pond 4": "Nile (local)"},
 }
 
 
@@ -380,15 +366,6 @@ def _fix_cycles():
 	return fixed
 
 
-def _fix_ponds():
-	n = 0
-	for pond, strain in DEMO["ponds"].items():
-		for s in frappe.get_all("Pond Stocking", filters={"pond": pond, "strain": ("is", "not set")}, pluck="name"):
-			frappe.db.set_value("Pond Stocking", s, "strain", strain, update_modified=False)
-			n += 1
-	return n
-
-
 def _fix_harvest_items():
 	"""F&V harvest records and grading logs follow the item of the cycle they belong to."""
 	n = 0
@@ -420,7 +397,6 @@ def run():
 	made["avocado_model"] = _seed_avocado_model()
 	made["operation_categories"] = _set_categories()
 	made["cycles_fixed"] = _fix_cycles()
-	made["ponds_with_strain"] = _fix_ponds()
 	made["harvest_items_moved"] = _fix_harvest_items()
 	made["by_crop"] = crops
 	frappe.db.commit()

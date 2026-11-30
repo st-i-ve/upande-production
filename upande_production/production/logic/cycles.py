@@ -1,4 +1,4 @@
-"""Which crops run in crop cycles. Bees and fish do not: they run in hives and ponds."""
+"""Which sections run in crop cycles: a Production Section can switch them off (uses_crop_cycles)."""
 
 import frappe
 

@@ -418,7 +418,7 @@ CHECK_KEYS = ("done", "partial", "late", "skipped", "pending_approval", "open", 
 
 def protocol_check(crop, year, week, unit=None):
 	"""Protocol steps due in an ISO week for each cycle's pinned (Active or Superseded) protocol, with
-	their plan status. Crops without cycles (apiary, aquaculture) return no rows and a reason."""
+	their plan status. Sections without cycles return no rows and a reason."""
 	from upande_production.production.logic.weeks import iso_week_bounds
 
 	start, end = iso_week_bounds(year, week)

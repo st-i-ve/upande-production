@@ -40,7 +40,7 @@ class TestHarvest(IntegrationTestCase):
 			farm_type=[{"farm_type": "Has Blocks"}])
 		cls.crop = _make("Production Section", crop_name="HV Crop", crop_key="hv-crop", unit_label="Block",
 			yield_uom="Kg", enabled=1, harvests_in_crates=1, avg_kg_per_crate=10, uses_crop_cycles=1)
-		cls.flat_crop = _make("Production Section", crop_name="HV Flat", crop_key="hv-flat", unit_label="Pond",
+		cls.flat_crop = _make("Production Section", crop_name="HV Flat", crop_key="hv-flat", unit_label="Field",
 			yield_uom="Kg", enabled=1, uses_crop_cycles=0)
 		cls.item = _make("Item", item_code="HV Fruit", item_name="HV Fruit", item_group="All Item Groups",
 			stock_uom="Kg", is_stock_item=1, valuation_rate=8)
@@ -50,8 +50,8 @@ class TestHarvest(IntegrationTestCase):
 			unit_type="Orchard Block", company=cls.company)
 		cls.unit2 = _make("Production Unit", unit_name="HV Block 2", crop=cls.crop.name, farm=cls.farm.name,
 			unit_type="Orchard Block", company=cls.company)
-		cls.flat = _make("Production Unit", unit_name="HV Pond", crop=cls.flat_crop.name, farm=cls.farm.name,
-			unit_type="Pond", company=cls.company)
+		cls.flat = _make("Production Unit", unit_name="HV Field", crop=cls.flat_crop.name, farm=cls.farm.name,
+			unit_type="Field", company=cls.company)
 		for u, item in ((cls.unit, cls.item), (cls.unit2, cls.item2)):
 			_make("Production Crop Cycle", title=f"HV {u.name}", unit=u.name, crop=cls.crop.name, item=item.name,
 				cycle_type="Season", start_date=today(), status="Harvesting")

@@ -43,3 +43,4 @@ upande_production.patches.create_production_supervisors
 upande_production.patches.capital_costs_to_blocks
 upande_production.patches.unit_type_list
 upande_production.patches.cycle_harvest_pattern
+upande_production.patches.remove_apiary_aquaculture

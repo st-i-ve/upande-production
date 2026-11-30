@@ -21,25 +21,25 @@ describe("BandsPanel", () => {
   it("lists every band set from the server", async () => {
     view(true);
     for (const set of Object.keys(BANDS)) expect(await screen.findByTestId(`band-set-${set}`)).toBeInTheDocument();
-    expect(screen.getAllByLabelText("Queen status label").map((i) => (i as HTMLInputElement).value)).toEqual(["queenless", "weak", "queenright"]);
+    expect(screen.getAllByLabelText("Forecast error label").map((i) => (i as HTMLInputElement).value)).toEqual(["Within 10%", "Within 25%", "Beyond 25%"]);
   });
 
   it("saves edited rows, an empty upper limit as no limit", async () => {
     view(true);
-    const upTo = (await screen.findAllByLabelText("Fish survival up to"))[0];
+    const upTo = (await screen.findAllByLabelText("Estimate accuracy up to"))[0];
     fireEvent.change(upTo, { target: { value: "85" } });
     fireEvent.click(screen.getByRole("button", { name: "Save bands" }));
     await waitFor(() => expect(save).toHaveBeenCalled());
     const rows = save.mock.calls[0][0] as { band_set: string; max: number; min: number }[];
-    const fish = rows.filter((r) => r.band_set === "Fish survival");
-    expect(fish[0].max).toBe(85);
-    expect(fish[1].max).toBe(0);
+    const acc = rows.filter((r) => r.band_set === "Estimate accuracy");
+    expect(acc[0].max).toBe(85);
+    expect(acc[1].max).toBe(0);
     expect(rows).toHaveLength(Object.values(BANDS).flat().length);
   });
 
   it("is read-only for people who cannot manage", async () => {
     view(false);
-    expect((await screen.findAllByLabelText("Fish survival up to"))[0]).toBeDisabled();
+    expect((await screen.findAllByLabelText("Estimate accuracy up to"))[0]).toBeDisabled();
     expect(screen.queryByRole("button", { name: "Save bands" })).toBeNull();
   });
 });

@@ -208,18 +208,6 @@ def _cycle_for_unit(unit, on_date):
 	return rows[0].name if rows else None
 
 
-def _stocking_for_unit(unit, on_date):
-	"""The pond's stocking (batch) a date belongs to: the latest started, not yet harvested."""
-	if not (unit and _doc_exists("Pond Stocking")):
-		return None
-	fields = ["name", "stocking_date", "target_harvest_date", "status"]
-	if _has("Pond Stocking", "strain"):
-		fields.append("strain")
-	rows = frappe.get_all("Pond Stocking", filters={"pond": unit, "stocking_date": ("<=", getdate(on_date))},
-		fields=fields, order_by="stocking_date desc", limit=1)
-	return rows[0] if rows and rows[0].status != "Harvested" else None
-
-
 def _context(cycle, unit, on_date) -> dict:
 	"""crop, variety, stage, harvest_start and the unit for a cycle and/or unit on a date."""
 	ctx = {"crop": None, "variety": None, "stage": None, "harvest_start": None, "unit": unit, "cycle": cycle,
@@ -259,21 +247,6 @@ def _context(cycle, unit, on_date) -> dict:
 			pass
 	if unit and not ctx["crop"]:
 		ctx["crop"] = frappe.db.get_value("Production Unit", unit, "crop")
-	if not ctx["cycle"] and unit:
-		stk = _stocking_for_unit(unit, on_date)
-		if stk:
-			ctx["variety"] = stk.get("strain")
-			ctx["harvest_start"] = stk.target_harvest_date
-			st = _stages_mod()
-			if st and ctx["variety"]:  # stages anchored on the stocking date
-				try:
-					doc = frappe.get_doc("Pond Stocking", stk.name)
-					info = st.stage_on(doc, on_date)
-					ctx["stage"] = info.get("stage")
-					ctx["stage_known"] = bool(info.get("stage"))
-					ctx["harvest_start"] = st.harvest_start(doc) or ctx["harvest_start"]
-				except Exception:
-					pass
 	return ctx
 
 
@@ -310,8 +283,7 @@ def _others(unit, window_from, window_to, exclude_work=None, exclude_task=None) 
 
 def check(cycle=None, unit=None, operation=None, on_date=None, exclude_work=None, exclude_task=None) -> list:
 	"""Breaches `operation` would cause on `on_date` for a cycle and/or unit:
-	[{rule, rule_type, enforcement, message}]. Crops without cycles (ponds, hives) get the rules that need no
-	stage; ponds use their stocking's strain and target harvest date."""
+	[{rule, rule_type, enforcement, message}]. A unit without a cycle gets the rules that need no stage."""
 	if not operation or frappe.flags.get("skip_activity_rules"):
 		return []
 	on_date = getdate(on_date) if on_date else getdate()

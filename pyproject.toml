@@ -3,7 +3,7 @@ name = "upande_production"
 authors = [
     { name = "Upande", email = "teddy@upande.com"}
 ]
-description = "Multi-crop production planning, field tracking, block costing and forecasting (avocado, fruit & vegetables, aquaculture, apiary)"
+description = "Multi-crop production planning, field tracking, block costing and forecasting (avocado, fruit & vegetables)"
 requires-python = ">=3.14"
 readme = "README.md"
 dynamic = ["version"]

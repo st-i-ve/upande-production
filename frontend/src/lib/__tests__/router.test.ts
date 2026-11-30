@@ -16,7 +16,7 @@ describe("parseRoute", () => {
     expect(parseRoute("#/avocado/nonsense")).toEqual({ crop: "avocado", view: "overview" });
   });
   it("reads hyphenated views and ignores a query string", () => {
-    expect(parseRoute("#/fish/casual-labourers?x=1")).toEqual({ crop: "fish", view: "casual-labourers" });
+    expect(parseRoute("#/onion/casual-labourers?x=1")).toEqual({ crop: "onion", view: "casual-labourers" });
   });
   it("reads the labour pay views", () => {
     expect(parseRoute("#/avocado/attendance").view).toBe("attendance");
@@ -26,6 +26,6 @@ describe("parseRoute", () => {
     expect(parseRoute("#/avocado/value-adders")).toEqual({ crop: "avocado", view: "casual-labourers" });
   });
   it("round-trips with routeHash", () => {
-    expect(parseRoute(routeHash("hive", "costs"))).toEqual({ crop: "hive", view: "costs" });
+    expect(parseRoute(routeHash("onion", "costs"))).toEqual({ crop: "onion", view: "costs" });
   });
 });

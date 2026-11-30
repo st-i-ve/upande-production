@@ -52,7 +52,7 @@ inside it, as siblings of `MapBase` (which fills its parent).
 (check `isError`). Also exports `COVERAGE_STATE_COLOR`, `COVERAGE_STATE_LABEL`, `COVERAGE_STATES`
 (legend order) and `formatQty(qtyByUom)` ("120 Bed · 6 Hectare").
 
-Key fields: `units[]` (leaf blocks/slices/ponds: `name`, `parent`, `state`, `progress_pct`,
+Key fields: `units[]` (leaf blocks/slices/beds: `name`, `parent`, `state`, `progress_pct`,
 `remaining_qty` by UOM, `tasks[]`, `item`), `outlines[]` (pivot circles), `totals`
 (`blocks`, qty by UOM for `planned|done|remaining|pending`, `late` blocks, `by_state` counts),
 `operations[]` for the operation filter, `center`, `bounds` (null when nothing has geometry:

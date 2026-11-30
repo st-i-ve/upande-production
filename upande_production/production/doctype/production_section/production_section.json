@@ -40,14 +40,6 @@
   "dry_matter_testing",
   "dry_matter_on",
   "dry_matter_target_pct",
-  "apiary_section",
-  "mite_threshold",
-  "mite_watch",
-  "honey_moisture_limit",
-  "aquaculture_section",
-  "sample_stale_days",
-  "water_bands",
-  "feed_types",
   "fv_section",
   "irrigation_mm_week",
   "grades"
@@ -79,7 +71,7 @@
    "fieldname": "icon_key",
    "fieldtype": "Select",
    "label": "Icon",
-   "options": "\navocado\nfruit\nvegetables\nfish\nhive",
+   "options": "\navocado\nfruit\nvegetables",
    "description": "Picture on this crop's tile. Empty shows a sprout."
   },
   {
@@ -94,7 +86,7 @@
    "fieldtype": "Link",
    "options": "Production Unit Type",
    "label": "Block Called",
-   "description": "What one block of this crop is called on screen, e.g. Block, Greenhouse, Pond.",
+   "description": "What one block of this crop is called on screen, e.g. Block or Greenhouse.",
    "reqd": 1
   },
   {
@@ -115,7 +107,7 @@
    "fieldtype": "Check",
    "label": "Uses Crop Cycles",
    "default": "1",
-   "description": "Off for bees and fish: they run in hives and ponds, not crop cycles."
+   "description": "Off for a section whose blocks do not run in crop cycles."
   },
   {
    "fieldname": "default_cycle_type",
@@ -188,55 +180,6 @@
    "fieldtype": "Float",
    "label": "Dry Matter Target %",
    "depends_on": "dry_matter_testing"
-  },
-  {
-   "fieldname": "apiary_section",
-   "fieldtype": "Section Break",
-   "label": "Apiary limits",
-   "depends_on": "eval:doc.crop_key=='apiary'"
-  },
-  {
-   "fieldname": "mite_threshold",
-   "fieldtype": "Float",
-   "label": "Mite Threshold (per 100 bees)",
-   "description": "Colonies above this need treating."
-  },
-  {
-   "fieldname": "mite_watch",
-   "fieldtype": "Float",
-   "label": "Mite Watch (per 100 bees)",
-   "description": "A group is on watch from this load."
-  },
-  {
-   "fieldname": "honey_moisture_limit",
-   "fieldtype": "Float",
-   "label": "Honey Moisture Limit %",
-   "description": "Honey wetter than this may ferment."
-  },
-  {
-   "fieldname": "aquaculture_section",
-   "fieldtype": "Section Break",
-   "label": "Aquaculture",
-   "depends_on": "eval:doc.crop_key=='aquaculture'"
-  },
-  {
-   "fieldname": "sample_stale_days",
-   "fieldtype": "Int",
-   "label": "Weight Sample Stale Days",
-   "description": "A batch not weighed within this many days is flagged."
-  },
-  {
-   "fieldname": "water_bands",
-   "fieldtype": "Table",
-   "label": "Water Bands",
-   "options": "Production Water Band",
-   "description": "Safe water ranges; a variety can override them."
-  },
-  {
-   "fieldname": "feed_types",
-   "fieldtype": "Table",
-   "label": "Feed Types",
-   "options": "Production Feed Type"
   },
   {
    "fieldname": "fv_section",
@@ -345,7 +288,7 @@
   }
  ],
  "index_web_pages_for_search": 1,
- "description": "A part of the farm run as one unit, with its own blocks, team and pages (Phases, Pivots, Apiary, Aquaculture). It is not a crop: crops are Production Field Crop.",
+ "description": "A part of the farm run as one unit, with its own blocks, team and pages (Phases, Pivots). It is not a crop: crops are Production Field Crop.",
  "links": [],
  "modified": "2026-11-30 08:51:23.744249",
  "modified_by": "Administrator",

@@ -60,7 +60,7 @@ class TestFvDocs(IntegrationTestCase):
 		with self.assertRaises(frappe.ValidationError):
 			fv.build_run({**data, "end_time": "2026-10-20 05:00:00"}).insert()
 		with self.assertRaises(frappe.ValidationError):
-			fv.build_run({**data, "slices": ["Pond 1"]}).insert()
+			fv.build_run({**data, "slices": ["No Such Slice"]}).insert()
 		with self.assertRaises(frappe.ValidationError):
 			fv.build_run({"unit": self.pivot}).insert()
 

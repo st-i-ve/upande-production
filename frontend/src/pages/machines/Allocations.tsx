@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ScanLine } from "lucide-react";
 import { BODY_ROW, TD, TDR, TH, THEAD_ROW, THR } from "@/components/blocks/tableStyles";
-import { Chip, daysAgo, EmptyNote, TONE } from "@/components/apiary/ui";
+import { Chip, daysAgo, EmptyNote, TONE } from "@/components/StatusKit";
 import { ClearFiltersPill } from "@/components/ClearFiltersPill";
 import { DateRangePicker, type DateRange } from "@/components/DateRangePicker";
 import { FilterSelect } from "@/components/FilterSelect";

@@ -24,19 +24,6 @@ BANDS = {
 		("On target (90-125%)", "percent of period target", 90, 125, "Good"),
 		("Over 125%", "percent of period target", 125, 0, "Watch"),
 	],
-	"Fish survival": [
-		("Low", "percent of fingerlings", 0, 90, "Critical"),
-		("On track", "percent of fingerlings", 90, 0, "Good"),
-	],
-	"Queen status": [
-		("queenless", "percent of colonies queenright", 0, 80, "Critical"),
-		("weak", "percent of colonies queenright", 80, 95, "Watch"),
-		("queenright", "percent of colonies queenright", 95, 0, "Good"),
-	],
-	"Grade A share": [
-		("Low", "percent of honey by weight", 0, 60, "Watch"),
-		("Healthy", "percent of honey by weight", 60, 0, "Good"),
-	],
 }
 
 

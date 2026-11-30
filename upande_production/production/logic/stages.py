@@ -1,8 +1,7 @@
-"""Growth stages of a variety / strain, laid over a cycle (or a pond stocking) on the calendar.
+"""Growth stages of a variety, laid over a cycle on the calendar.
 
 A Production Variety lists stages as (start_day, length_days) from an anchor (`stage_anchor`:
-Planting / Flowering / Stocking). For a Production Crop Cycle the anchor is `start_date`; for a Pond
-Stocking it is `stocking_date` and the variety is the stocking's `strain`.
+Planting / Flowering). For a Production Crop Cycle the anchor is `start_date`.
 
 Stage actuals (Production Cycle Stage Actual rows on the cycle) record the date a stage really began:
 that stage, and every later stage, moves by the same delta. An actual on the first stage (day 0)
@@ -18,7 +17,6 @@ from frappe.utils import add_days, cint, flt, getdate, today
 from upande_production.production.logic.units import unit_filter
 
 CYCLE_DT = "Production Crop Cycle"
-STOCKING_DT = "Pond Stocking"
 OPEN_CYCLE_STATUSES = ("Planned", "Active", "Harvesting")
 
 
@@ -40,12 +38,8 @@ def _doc(obj, doctype=CYCLE_DT):
 	return doc
 
 
-def _is_stocking(doc) -> bool:
-	return getattr(doc, "doctype", None) == STOCKING_DT or bool(doc.get("stocking_date") and not doc.get("start_date"))
-
-
 def variety_of(doc):
-	return doc.get("strain") if _is_stocking(doc) else doc.get("variety")
+	return doc.get("variety")
 
 
 def stages_for(variety) -> list[dict]:
@@ -65,7 +59,7 @@ def stages_for(variety) -> list[dict]:
 
 
 def _base_date(doc):
-	d = doc.get("stocking_date") if _is_stocking(doc) else doc.get("start_date")
+	d = doc.get("start_date")
 	return getdate(d) if d else None
 
 
@@ -73,7 +67,7 @@ def _day0(doc):
 	"""Day 0 of the stages: the start date, except for a later cycle (cycle_no > 1) of a Flowering-anchored
 	variety, where the start is the previous harvest end and day 0 is the expected flowering date."""
 	base = _base_date(doc)
-	if _is_stocking(doc) or not base or cint(doc.get("cycle_no")) <= 1 or not doc.get("expected_flowering_date"):
+	if not base or cint(doc.get("cycle_no")) <= 1 or not doc.get("expected_flowering_date"):
 		return base
 	if frappe.db.get_value("Production Variety", doc.get("variety"), "stage_anchor") == "Flowering":
 		return getdate(doc.get("expected_flowering_date"))
@@ -91,7 +85,7 @@ def _actuals(doc) -> dict:
 def timeline(cycle) -> list[dict]:
 	"""Every stage of the cycle's variety with real dates: [{stage, start, end, last_day, is_harvest,
 	start_day, actual}] honouring stage actuals. Empty without a variety or a start date."""
-	doc = _doc(cycle, STOCKING_DT if _is_stocking_obj(cycle) else CYCLE_DT)
+	doc = _doc(cycle)
 	stages = stages_for(variety_of(doc))
 	base = _day0(doc)
 	if not stages or not base:
@@ -116,18 +110,10 @@ def timeline(cycle) -> list[dict]:
 	return out
 
 
-def _is_stocking_obj(obj) -> bool:
-	if getattr(obj, "doctype", None):
-		return obj.doctype == STOCKING_DT
-	if isinstance(obj, str):
-		return obj.startswith("PST-")
-	return _is_stocking(obj)
-
-
 def anchor_date(cycle):
-	"""The date day 0 of the variety's stages falls on: the cycle start (or stocking date), or the
+	"""The date day 0 of the variety's stages falls on: the cycle start, or the
 	recorded date of the first stage when that is an actual (avocado flowering)."""
-	doc = _doc(cycle, STOCKING_DT if _is_stocking_obj(cycle) else CYCLE_DT)
+	doc = _doc(cycle)
 	base = _day0(doc)
 	stages = stages_for(variety_of(doc))
 	if stages and stages[0]["start_day"] == 0:
@@ -164,8 +150,8 @@ def stage_start(cycle, stage):
 
 def harvest_start(cycle):
 	"""expected_harvest_start, else the start of the variety's harvest stage, else None."""
-	doc = _doc(cycle, STOCKING_DT if _is_stocking_obj(cycle) else CYCLE_DT)
-	explicit = doc.get("target_harvest_date") if _is_stocking(doc) else doc.get("expected_harvest_start")
+	doc = _doc(cycle)
+	explicit = doc.get("expected_harvest_start")
 	if explicit:
 		return getdate(explicit)
 	return next((s["start"] for s in timeline(doc) if s["is_harvest"]), None)
@@ -184,14 +170,14 @@ def step_due_date(cycle, step, k=0):
 
 
 def current_stage_name(cycle, on_date=None):
-	doc = _doc(cycle, STOCKING_DT if _is_stocking_obj(cycle) else CYCLE_DT)
+	doc = _doc(cycle)
 	if doc.get("status") == "Closed" or doc.get("status") == "Harvested":
 		return None
 	return stage_on(doc, on_date)["stage"]
 
 
 def refresh_current_stage(cycle) -> str | None:
-	"""Recompute and store `current_stage` (cycles only; a stocking shows its stage on demand)."""
+	"""Recompute and store the cycle's `current_stage`."""
 	doc = _doc(cycle) if not getattr(cycle, "doctype", None) else cycle
 	name = current_stage_name(doc)
 	if (doc.get("current_stage") or None) != name and doc.get("name"):
@@ -212,10 +198,6 @@ def refresh_all_open():
 		"update `tabProduction Crop Cycle` set current_stage = NULL where status = 'Closed' and current_stage is not null")
 	return n
 
-
-def stocking_stage(stocking, on_date=None) -> dict:
-	"""stage_on for a Pond Stocking (anchor = stocking date, stages of its strain)."""
-	return stage_on(frappe.get_doc(STOCKING_DT, stocking) if isinstance(stocking, str) else stocking, on_date)
 
 
 # ------------------------------------------------------------------ cycle defaults

@@ -151,7 +151,7 @@ def coverage_map(crop, year, week, farm=None, operation=None, status=None):
 
 	Returns {week_start, week_end, units, outlines, totals, operations, center, bounds}.
 	`operation` limits the tasks counted; `status` (one of STATES) keeps only units in that state.
-	Units are the leaf units (blocks, slices, ponds); group units (pivots) come back as `outlines`.
+	Units are the leaf units (blocks, slices, beds); group units (pivots) come back as `outlines`.
 	"""
 	frappe.has_permission("Production Work Plan", "read", throw=True)
 	frappe.has_permission("Production Unit", "read", throw=True)

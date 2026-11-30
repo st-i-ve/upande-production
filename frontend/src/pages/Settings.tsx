@@ -406,7 +406,7 @@ export function Settings() {
             <CardHeaderRow>
               <CardHeading>
                 <CardTitle>Bands</CardTitle>
-                <CardDescription>The thresholds that colour KPIs on every page: forecast error, estimate accuracy, irrigation, fish survival, queen status and grade A share.</CardDescription>
+                <CardDescription>The thresholds that colour KPIs on every page: forecast error, estimate accuracy and irrigation.</CardDescription>
               </CardHeading>
             </CardHeaderRow>
             <CardContent>

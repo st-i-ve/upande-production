@@ -8,11 +8,9 @@ DEMO = {
 	"crops": [
 		{"name": "Avocado", "key": "avocado", "accent": "#3f7d3a", "icon": "avocado", "parent": "", "unit": "Block", "sub": "Row", "uom": "Kg", "sort": 1, "cycle_type": "Season"},
 		{"name": "Fruits & Vegetables", "key": "fruits-vegetables", "accent": "#c0662b", "icon": "vegetables", "parent": "Pivot", "unit": "Block", "sub": "Bed", "uom": "Kg", "sort": 2, "cycle_type": "Planting"},
-		{"name": "Aquaculture", "key": "aquaculture", "accent": "#2b6f9e", "icon": "fish", "parent": "", "unit": "Pond", "sub": "", "uom": "Kg", "sort": 3, "cycle_type": "Pond Cycle", "cycles": 0},
-		{"name": "Apiary", "key": "apiary", "accent": "#c99a1b", "icon": "hive", "parent": "", "unit": "Hive Group", "sub": "Hive", "uom": "Kg", "sort": 4, "cycle_type": "Hive Season", "cycles": 0},
 	],
-	"uoms": ["Kg", "Hectare", "Tree", "Crate", "Bed", "Plant", "Pond", "Hive", "Fingerlings (x1000)"],
-	"items": ["Hass Avocado", "Fuerte Avocado", "Potatoes", "Cabbage", "Onion", "Passion Fruit", "Maize", "Tilapia", "Honey"],
+	"uoms": ["Kg", "Hectare", "Tree", "Crate", "Bed", "Plant"],
+	"items": ["Hass Avocado", "Fuerte Avocado", "Potatoes", "Cabbage", "Onion", "Passion Fruit", "Maize"],
 	# crop -> [(operation, work_uom, default_rate, category, is_harvest)]
 	"operations": {
 		"Avocado": [
@@ -26,14 +24,6 @@ DEMO = {
 			("Weeding", "Bed", 40, "Weeding", 0), ("Top Dressing", "Bed", 35, "Fertilising", 0),
 			("Spraying", "Hectare", 600, "Spraying", 0), ("Harvest", "Crate", 25, "Harvesting", 1),
 			("Passion Pruning", "Plant", 8, "Pruning", 0),
-		],
-		"Aquaculture": [
-			("Stocking", "Fingerlings (x1000)", 300, "Other", 0), ("Feeding", "Kg", 5, "Feeding", 0),
-			("Water Quality Check", "Pond", 100, "Other", 0), ("Harvest", "Kg", 10, "Harvesting", 1),
-		],
-		"Apiary": [
-			("Hive Inspection", "Hive", 20, "Other", 0), ("Treatment", "Hive", 30, "Other", 0),
-			("Honey Harvest", "Kg", 40, "Harvesting", 1),
 		],
 	},
 	# protocol -> (crop, item, [(operation, day_offset, repeat_every, repeat_count, planned_qty)])
@@ -55,11 +45,6 @@ DEMO = {
 		"Maize": ("Fruits & Vegetables", "Maize", [
 			("Land Preparation", -7, 0, 1, 6), ("Planting", 0, 0, 1, 120), ("Weeding", 21, 21, 2, 120),
 			("Top Dressing", 35, 0, 1, 120), ("Spraying", 21, 14, 4, 6), ("Harvest", 110, 0, 1, 400)]),
-		"Pond Cycle": ("Aquaculture", "Tilapia", [
-			("Stocking", 0, 0, 1, 20), ("Feeding", 0, 7, 26, 80), ("Water Quality Check", 0, 7, 26, 1),
-			("Harvest", 180, 0, 1, 500)]),
-		"Hive Season": ("Apiary", "Honey", [
-			("Hive Inspection", 0, 14, 12, 400), ("Treatment", 30, 0, 1, 400), ("Honey Harvest", 90, 0, 1, 200)]),
 	},
 	# The real avocado blocks come from the survey (Phase 1 / Phase 2); these are the farm's figures about them.
 	# `active` blocks are bearing and picking: cycles, plans, work, harvests, dry matter and counts.
@@ -101,13 +86,11 @@ DEMO = {
 		"P2-B9": ("Maize", 105, "Harvesting", "Onion", "H513"), "P2-B10": ("Potato", 48, "Active", "Cabbage", "Shangi"),
 		"P2-B11": ("Passion", 185, "Harvesting", None, "Purple"), "P2-B12": ("Onion", 100, "Active", "Potatoes", "Red Pinoy F1"),
 	},
-	"ponds": [("Pond 1", 60, "Active"), ("Pond 2", 45, "Active"), ("Pond 3", 176, "Harvesting"), ("Pond 4", 90, "Active")],
-	"hives": [("Hive Group North", 40, "Active"), ("Hive Group South", 55, "Harvesting")],
 	"prices": {"Hass Avocado": 120, "Fuerte Avocado": 120, "Potatoes": 45, "Cabbage": 30, "Onion": 70,
-		"Passion Fruit": 110, "Maize": 40, "Tilapia": 400, "Honey": 900},
+		"Passion Fruit": 110, "Maize": 40},
 	# weekly harvest per unit by item: kg per ha (or per tree / per unit)
 	"weekly_yield": {"Potatoes": 1500, "Cabbage": 1800, "Onion": 1200, "Passion Fruit": 380, "Maize": 900,
-		"Tilapia": 320, "Honey": 70, "Hass Avocado": 1.3, "Fuerte Avocado": 1.1},
+		"Hass Avocado": 1.3, "Fuerte Avocado": 1.1},
 	# item -> (basis, sample_size, sampled_yield per sample)
 	"samples": {"Potatoes": ("Square Metres", 10, 38), "Cabbage": ("Square Metres", 10, 29),
 		"Onion": ("Square Metres", 10, 31), "Passion Fruit": ("Plants", 20, 62), "Maize": ("Square Metres", 10, 12),
@@ -166,13 +149,7 @@ DEMO = {
 		("Gap filling", "Key activity", "Other", "Plant"), ("Bending", "Key activity", "Other", "Tree"),
 		("Earthing Up", "Key activity", "Other", "Bed"), ("Fruit Count", "Key activity", "Other", "Tree"),
 	],
-	"capital_other": {
-		"Apiary": [("Hive stands", "Capital", "Other", "Hive"), ("Hives", "Capital", "Other", "Hive"),
-			("Apiary fencing", "Capital", "Other", "Hive")],
-		"Aquaculture": [("Pond excavation", "Capital", "Other", "Pond"), ("Pond liner", "Capital", "Other", "Pond"),
-			("Inlet and outlet works", "Capital", "Other", "Pond"), ("Aerator installation", "Capital", "Other", "Pond")],
-	},
-	# crops that get the field activities and the capital list above (apiary / aquaculture only get theirs)
+	# crops that get the field activities and the capital list above
 	"activity_crops": ["Avocado", "Fruits & Vegetables"],
 	"activity_palette": ["#2F7D5B", "#C2410C", "#2563EB", "#9333EA", "#CA8A04", "#0E7490", "#BE185D", "#65A30D",
 		"#B45309", "#4F46E5", "#0F766E", "#DC2626", "#7C3AED", "#059669", "#D97706", "#0284C7", "#DB2777", "#84CC16",

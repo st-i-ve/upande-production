@@ -47,9 +47,6 @@ DEMO = {
 		{"crop": "Fruits & Vegetables", "product": "Potatoes", "operation": "Earthing Up", "type": ONLY_IN,
 		 "stage": "Vegetative", "enforcement": "Warn",
 		 "reason": "Earthing up is done while the plants are still growing leaves. Give a reason if you must do it later."},
-		# fish are not fed the day before they are harvested
-		{"crop": "Aquaculture", "category": "Feeding", "type": BEFORE, "days": 1, "enforcement": "Warn",
-		 "reason": "Do not feed the day before harvest: it fouls the water and the fish."},
 	],
 }
 

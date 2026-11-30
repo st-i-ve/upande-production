@@ -15,12 +15,13 @@ export const CROP: Crop = {
   yield_uom: "Kg",
 };
 
-export const AQUA: Crop = {
+/** A section whose blocks do not run in crop cycles. */
+export const NO_CYCLES: Crop = {
   ...CROP,
-  name: "Aquaculture",
-  crop_key: "aquaculture",
-  icon_key: "fish",
-  unit_label: "Pond",
+  name: "Nursery",
+  crop_key: "nursery",
+  icon_key: "",
+  unit_label: "Bed",
   parent_unit_label: "Farm",
   sub_unit_label: "",
   uses_crop_cycles: 0,

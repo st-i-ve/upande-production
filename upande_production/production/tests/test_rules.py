@@ -145,25 +145,6 @@ class TestRules(IntegrationTestCase):
 		frappe.db.set_value("Production Activity Rule", var_rule, "enabled", 0)
 		self.assertEqual({r["name"] for r in rules.rules_for(self.crop, self.variety, self.prune)}, {crop_rule, other})
 
-	def test_unit_without_cycle_uses_stocking(self):
-		fish = "Aquaculture"
-		if not frappe.db.exists("Production Section", fish):
-			_make("Production Section", crop_name=fish, crop_key="aquaculture", unit_label="Pond", yield_uom="Kg",
-				uses_crop_cycles=0)
-		feed = _make("Field Operation", crop=fish, operation_name="TR Feeding", category="Feeding",
-			work_uom="Kg", default_rate=1).name
-		# operation-specific, so it wins over any crop-wide feeding rule already seeded
-		r = _make("Production Activity Rule", crop=fish, operation=feed, rule_type=BEFORE, days=1,
-			enforcement="Warn", enabled=1).name
-		pond = _make("Production Unit", unit_name=frappe.generate_hash(length=6), crop=fish, farm=self.farm.name,
-			unit_type="Pond", company=self.company).name
-		self.assertEqual(rules.check(unit=pond, operation=feed, on_date=today()), [])  # no stocking, no harvest date
-		_make("Pond Stocking", pond=pond, species="Tilapia", stocking_date=add_days(today(), -90), status="Growing",
-			fingerlings_count=1000, avg_weight_g=5, target_harvest_date=add_days(today(), 1))
-		br = rules.check(unit=pond, operation=feed, on_date=today())
-		self.assertEqual([b["rule"] for b in br], [r])
-		self.assertEqual(rules.check(unit=pond, operation=feed, on_date=add_days(today(), -5)), [])
-
 	# -- enforcement --------------------------------------------------------------
 
 	@mock.patch.object(frappe.db, "rollback")  # the desk envelope rolls back refusals: keep the class fixtures

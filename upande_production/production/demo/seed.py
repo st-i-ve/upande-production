@@ -52,7 +52,7 @@ def _monday(d):
 
 def seed_core():
 	"""The masters every crop seed and test assumes: UOMs, the farm, the settings company and the demo
-	crops (Avocado, Apiary, Aquaculture, Fruits & Vegetables...). Idempotent and never commits, so a
+	crops (Avocado, Fruits & Vegetables...). Idempotent and never commits, so a
 	test class can build it inside its own transaction on a site that has none of the Mutara data."""
 	company = DEMO["company"]
 	if not frappe.db.exists("Company", company):  # a site that is not Mutara: build on whatever company it has
@@ -118,7 +118,6 @@ def seed_activities():
 	wanted = {}
 	for crop in DEMO["activity_crops"]:
 		wanted[crop] = DEMO["capital_avocado"] + DEMO["field_operations"]
-	wanted.update(DEMO["capital_other"])
 	palette = DEMO["activity_palette"]
 	for crop, acts in wanted.items():
 		if not frappe.db.exists("Production Section", crop):
@@ -249,12 +248,6 @@ def seed_units_and_cycles():
 			status, proto, harvest_off=harvest_off[proto], plant_count=plants, prev=prev)
 	frappe.db.commit()
 
-	for pond, ago, status in DEMO["ponds"]:
-		unit(pond, "Aquaculture", "Pond", area_ha=0.1)
-		# ponds and hives run without crop cycles
-	for grp, ago, status in DEMO["hives"]:
-		unit(grp, "Apiary", "Hive Group", plant_count=400)
-	frappe.db.commit()
 	cycles_logic.remove_cycles_for_cycleless_crops()
 
 
@@ -574,13 +567,6 @@ def seed_production_data():
 	prices = DEMO["prices"]
 	harvest_status = frappe.get_all("Production Crop Cycle", filters=unit_filter({"status": "Harvesting"}),
 		fields=["name", "unit", "item", "crop"])
-	# Ponds and hives have no cycles: their output hangs off the unit alone.
-	for unit_name, item in (
-		[(p[0], "Tilapia") for p in DEMO["ponds"] if p[2] == "Harvesting"]
-		+ [(h[0], "Honey") for h in DEMO["hives"] if h[2] == "Harvesting"]
-	):
-		if frappe.db.exists("Production Unit", unit_name):
-			harvest_status.append(frappe._dict(name=None, unit=unit_name, item=item, crop=None))
 	for cy in harvest_status:
 		if cy.crop == "Avocado":
 			# One source of truth: avocado_seed mirrors the Avocado Harvest Log / forecast into
@@ -589,11 +575,8 @@ def seed_production_data():
 		u = frappe.db.get_value("Production Unit", cy.unit, ["area_ha", "plant_count"], as_dict=True)
 		prod = product_item(cy.item)  # varieties keep their product's figures
 		y = DEMO["weekly_yield"][prod]
-		base = (u.plant_count or 0) * y if prod in ("Hass Avocado", "Fuerte Avocado") else (
-			y if prod in ("Tilapia", "Honey") else (u.area_ha or 1) * y)
-		# Honey and fish harvests are owned by apiary_seed / aquaculture_seed (from their own logs).
-		weeks_back = 0 if prod in ("Tilapia", "Honey") else 6
-		for k in range(weeks_back):
+		base = (u.plant_count or 0) * y if prod in ("Hass Avocado", "Fuerte Avocado") else (u.area_ha or 1) * y
+		for k in range(6):
 			d = mon - timedelta(weeks=k) + timedelta(days=2)
 			if d > td:
 				d = td

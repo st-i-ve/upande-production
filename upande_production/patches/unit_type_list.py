@@ -13,7 +13,7 @@ from upande_production.production.doctype.production_section.production_section 
 from upande_production.production.doctype.production_unit_type.production_unit_type import STANDARD
 
 LABELS = ("parent_unit_label", "unit_label", "sub_unit_label")
-ICONS = ("avocado", "fruit", "vegetables", "fish", "hive")
+ICONS = ("avocado", "fruit", "vegetables")
 
 
 def _ensure_type(name, description=None):

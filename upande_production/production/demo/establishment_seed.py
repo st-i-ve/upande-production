@@ -43,13 +43,6 @@ DEMO = {
 	"fixed": [
 		("Fruits & Vegetables", "irrigation", "Irrigation system installation", "2026-01-20", 2400000,
 			["Pivot 1", "Pivot 2"], "By area"),
-		("Aquaculture", "ponds", "Pond excavation", "2025-11-10", 720000, ["Pond 1", "Pond 2", "Pond 3", "Pond 4"], "By area"),
-		("Aquaculture", "ponds", "Pond liner", "2025-11-25", 380000, ["Pond 1", "Pond 2", "Pond 3", "Pond 4"], "By area"),
-		("Aquaculture", "ponds", "Inlet and outlet works", "2025-12-05", 160000, ["Pond 1", "Pond 2", "Pond 3", "Pond 4"], "By area"),
-		("Aquaculture", "ponds", "Aerator installation", "2025-12-18", 260000, ["Pond 1", "Pond 2", "Pond 3", "Pond 4"], "By area"),
-		("Apiary", "hives", "Hive stands", "2025-09-12", 90000, ["Hive Group North", "Hive Group South"], "Manual"),
-		("Apiary", "hives", "Hives", "2025-09-20", 420000, ["Hive Group North", "Hive Group South"], "Manual"),
-		("Apiary", "hives", "Apiary fencing", "2025-10-02", 70000, ["Hive Group North", "Hive Group South"], "Manual"),
 	],
 	# mature blocks: setup cost = their establishment costs, plus history to the as-of date
 	# (the opening balances are derived from the bearing avocado blocks: see seed_opening_balances)
@@ -98,9 +91,6 @@ DEMO = {
 		"Fruits & Vegetables": [("Bush clearing", 25000), ("Single ripping", 18000), ("Cross ripping", 15000),
 			("Disc harrowing", 9000), ("Marking of ridges", 4000), ("Ridge-line ripping", 12000), ("Ridging", 10000),
 			("Fertiliser application (basal)", 30000), ("Windbreak planting", 8000)],
-		"Apiary": [("Hive stands", None), ("Hives", None), ("Apiary fencing", None)],
-		"Aquaculture": [("Pond excavation", 1800000), ("Pond liner", 950000), ("Inlet and outlet works", 400000),
-			("Aerator installation", 650000)],
 	},
 	"planting_material": {"Hass Avocado": 120000, "Fuerte Avocado": 120000, "Potatoes": 90000, "Cabbage": 60000,
 		"Onion": 80000, "Passion Fruit": 110000, "Maize": 30000},

@@ -34,10 +34,10 @@ const unit = (over: Partial<api.UnitRow> = {}): api.UnitRow => ({
 
 describe("canAddCycle", () => {
   const boot = { can_manage: true, can_plan: true };
-  it("covers every crop that runs in cycles, for managers, but not bees, fish or flowers", () => {
+  it("covers every crop that runs in cycles, for managers, but not sections without cycles or flowers", () => {
     expect(setup.canAddCycle({ ...CROP, boot } as never)).toBe(true);
     expect(setup.canAddCycle({ ...CROP, crop_key: "fruits-vegetables", boot } as never)).toBe(true);
-    expect(setup.canAddCycle({ ...CROP, crop_key: "aquaculture", uses_crop_cycles: 0, boot } as never)).toBe(false);
+    expect(setup.canAddCycle({ ...CROP, crop_key: "nursery", uses_crop_cycles: 0, boot } as never)).toBe(false);
     expect(setup.canAddCycle({ ...CROP, desk_launcher: "Crop Production desk", boot } as never)).toBe(false);
     expect(setup.canAddCycle({ ...CROP, boot: { can_manage: false, can_plan: true } } as never)).toBe(false);
   });

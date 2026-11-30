@@ -7,10 +7,9 @@ import frappe
 from frappe.tests import IntegrationTestCase
 from frappe.utils import add_days, nowdate
 
-from upande_production.api import apiary, aquaculture, fv
+from upande_production.api import fv
 from upande_production.api import production as production_api
-from upande_production.production.demo import apiary_seed, aquaculture_seed, bands_seed, fv_seed, seed
-from upande_production.production.logic import aquaculture as aqua_logic
+from upande_production.production.demo import bands_seed, fv_seed, seed
 from upande_production.production.logic import bands
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -66,7 +65,7 @@ class TestBandSettings(Isolated):
 
 	def test_get_bands_endpoint_returns_every_set(self):
 		b = production_api.get_bands()
-		for s in ("Forecast error", "Estimate accuracy", "Irrigation % of target", "Fish survival", "Queen status", "Grade A share"):
+		for s in ("Forecast error", "Estimate accuracy", "Irrigation % of target"):
 			self.assertIn(s, b)
 		fe = b["Forecast error"]
 		self.assertEqual([(r["min"], r["max"], r["severity"]) for r in fe], [(0, 10, "Good"), (10, 25, "Watch"), (25, None, "Critical")])
@@ -80,115 +79,15 @@ class TestBandSettings(Isolated):
 		self.assertEqual(production_api.get_bands()["Forecast error"][0]["max"], 5)
 
 	def test_seed_does_not_overwrite_edited_sets(self):
-		before = bands.get_bands()["Queen status"]
+		before = bands.get_bands()["Estimate accuracy"]
 		self.assertEqual(bands_seed.run(commit=False), [])
-		self.assertEqual(bands.get_bands()["Queen status"], before)
+		self.assertEqual(bands.get_bands()["Estimate accuracy"], before)
 
 	def test_forecast_summary_carries_the_bands(self):
 		crop = frappe.db.get_value("Production Section", {"crop_key": "avocado"})
 		r = production_api.forecast_summary(crop)
 		self.assertNotIn("error", r)
 		self.assertIn("Forecast error", r["bands"])
-
-
-class TestApiaryLimits(Isolated):
-	@classmethod
-	def setUpClass(cls):
-		super().setUpClass()
-		frappe.set_user("Administrator")
-		seed.seed_core()
-		apiary_seed.run(commit=False)
-
-	def _rng(self):
-		return str(add_days(nowdate(), -400)), nowdate()
-
-	def test_limits_come_from_the_crop(self):
-		r = apiary.hive_inspections(*self._rng())
-		self.assertEqual((r["threshold"], r["watch"]), (3.0, 2.0))
-		self.assertEqual(apiary.honey_harvest(*self._rng())["form"]["moisture_limit"], 20.0)
-		frappe.db.set_value("Production Section", "Apiary", {"mite_threshold": 1.0, "mite_watch": 0.5, "honey_moisture_limit": 18.0})
-		r = apiary.hive_inspections(*self._rng())
-		self.assertEqual((r["threshold"], r["watch"]), (1.0, 0.5))
-		self.assertEqual({g["mite_status"] for g in r["groups"]}, {"high"})
-		self.assertEqual(r["form"]["threshold"], 1.0)
-		self.assertEqual(apiary.honey_harvest(*self._rng())["form"]["moisture_limit"], 18.0)
-
-	def test_queen_status_reads_the_bands(self):
-		self.assertEqual(apiary.queen_status(20, 19, bands.get_bands()), "queenright")  # 95
-		self.assertEqual(apiary.queen_status(10, 9, bands.get_bands()), "weak")  # 90: the old UI called this a warning too
-		self.assertEqual(apiary.queen_status(10, 7, bands.get_bands()), "queenless")
-		self.assertEqual(apiary.queen_status(0, 0, bands.get_bands()), "none")
-		self.assertEqual(apiary.queen_status(10, 9, {}), "none")
-
-	def test_payload_has_bands_and_kpi_queen_status(self):
-		r = apiary.hive_inspections(*self._rng())
-		self.assertIn("Queen status", r["bands"])
-		self.assertIn(r["kpis"]["queen_status"], ("queenright", "weak", "queenless"))
-		self.assertIn("Grade A share", apiary.honey_harvest(*self._rng())["bands"])
-
-	def test_removed_constants(self):
-		src = (ROOT / "api" / "apiary.py").read_text()
-		for name in ("MITE_THRESHOLD", "MITE_WATCH", '"moisture_limit": 20.0'):
-			self.assertNotIn(name, src)
-
-
-class TestAquacultureLimits(Isolated):
-	@classmethod
-	def setUpClass(cls):
-		super().setUpClass()
-		frappe.set_user("Administrator")
-		seed.seed_core()
-		aquaculture_seed.ensure_limits()
-
-	def test_reading_flags_use_the_bands_given_and_none_means_no_flags(self):
-		r = {"dissolved_oxygen_mg_l": 3.0, "ph": 9.0}
-		self.assertEqual(aqua_logic.reading_flags(r, None), [])
-		strict = {"do_min": 6.0, "ph_min": 7.0, "ph_max": 8.0}
-		self.assertEqual({f["metric"] for f in aqua_logic.reading_flags({"dissolved_oxygen_mg_l": 5.0}, strict)}, {"do"})
-		self.assertEqual(aqua_logic.reading_flags({"dissolved_oxygen_mg_l": 5.0}, {"do_min": 4.0}), [])
-
-	def test_bands_from_water_band_rows(self):
-		rows = [{"parameter": "DO", "min": 4, "max": 0, "unit": "mg/L"}, {"parameter": "pH", "min": 6.5, "max": 8.5, "unit": ""},
-				{"parameter": "Ammonia", "min": 0, "max": 0.5, "unit": "mg/L"}]
-		b = aqua_logic.bands_from_rows(rows)
-		self.assertEqual(b, {"do_min": 4.0, "ph_min": 6.5, "ph_max": 8.5, "ammonia_max": 0.5})
-
-	def test_seeded_bands_match_the_old_tilapia_figures(self):
-		crop = frappe.get_doc("Production Section", "Aquaculture")
-		b = aqua_logic.bands_from_rows([r.as_dict() for r in crop.water_bands])
-		self.assertEqual(b, {"do_min": 4.0, "ph_min": 6.5, "ph_max": 8.5, "temp_min": 25.0, "temp_max": 30.0,
-							 "ammonia_max": 0.5, "nitrite_max": 0.3})
-		self.assertEqual(crop.sample_stale_days, 10)
-		self.assertEqual([r.feed_type for r in crop.feed_types],
-						 ["Starter Crumble", "Grower Pellet 2mm", "Grower Pellet 4mm", "Finisher Pellet 6mm"])
-
-	def test_pond_uses_its_strain_bands_before_the_crop(self):
-		pond = frappe.db.get_value("Pond Stocking", {"status": "Growing", "strain": ("is", "set")}, "pond")
-		st = frappe.db.get_value("Pond Stocking", {"pond": pond, "status": "Growing", "strain": ("is", "set")}, "name")
-		if not st:
-			self.skipTest("no growing pond batch with a strain on this site")
-		strain = frappe.db.get_value("Pond Stocking", st, "strain")
-		self.assertEqual(aqua_logic.bands_for_pond(pond)["do_min"], 4.0)
-		v = frappe.get_doc("Production Variety", strain)
-		v.set("water_bands", [])
-		v.append("water_bands", {"parameter": "DO", "min": 7, "max": 0, "unit": "mg/L"})
-		v.save()
-		self.assertEqual(aqua_logic.bands_for_pond(pond)["do_min"], 7.0)
-		w = aquaculture.water_quality(unit=pond)
-		self.assertEqual(w["ponds"][0]["bands"]["do_min"], 7.0)
-
-	def test_payload_limits(self):
-		p = aquaculture.pond_batches()
-		self.assertEqual(p["sample_stale_days"], 10)
-		self.assertIn("Fish survival", p["bands"])
-		frappe.db.set_value("Production Section", "Aquaculture", "sample_stale_days", 4)
-		self.assertEqual(aquaculture.pond_batches()["sample_stale_days"], 4)
-		self.assertEqual(aquaculture.feeding_mortality()["form"]["feed_types"][0], "Starter Crumble")
-
-	def test_removed_constants(self):
-		self.assertNotIn("FEED_TYPES", (ROOT / "api" / "aquaculture.py").read_text())
-		src = (ROOT / "production" / "logic" / "aquaculture.py").read_text()
-		self.assertNotIn("\nBANDS = ", src)
 
 
 class TestFvLimits(Isolated):
@@ -255,21 +154,16 @@ class TestFvLimits(Isolated):
 
 
 class TestVarietyDialogApi(Isolated):
-	def test_water_bands_and_irrigation_round_trip(self):
+	def test_irrigation_round_trip(self):
 		from upande_production.api import varieties as vapi
 
 		seed.seed_core()
-		aquaculture_seed.ensure_limits()
-		strain = frappe.db.get_value("Production Variety", {"crop": "Aquaculture"}, "name")
-		if not strain:
-			self.skipTest("no aquaculture variety on this site")
-		listed = {v["name"]: v for v in vapi.list_varieties("Aquaculture")["varieties"]}
-		self.assertEqual({b["parameter"] for b in listed[strain]["water_bands"]}, {"DO", "pH", "Temperature", "Ammonia", "Nitrite"})
-		r = vapi.save_variety({"name": strain, "irrigation_mm_week": 18.5,
-							   "water_bands": [{"parameter": "DO", "min": 5.5, "max": 0, "unit": "mg/L"}]})
+		crop = _fv()
+		variety = frappe.db.get_value("Production Variety", {"crop": crop}, "name")
+		if not variety:
+			self.skipTest("no pivot variety on this site")
+		r = vapi.save_variety({"name": variety, "irrigation_mm_week": 18.5})
 		self.assertNotIn("error", r)
-		v = {x["name"]: x for x in vapi.list_varieties("Aquaculture")["varieties"]}[strain]
+		v = {x["name"]: x for x in vapi.list_varieties(crop)["varieties"]}[variety]
 		self.assertEqual(v["irrigation_mm_week"], 18.5)
-		self.assertEqual([(b["parameter"], b["min"]) for b in v["water_bands"]], [("DO", 5.5)])
-		self.assertEqual(aqua_logic.strain_bands(strain), {"do_min": 5.5})
-		self.assertIn("parameter", vapi.save_variety({"name": strain, "water_bands": [{"min": 1}]})["error"])
+		self.assertNotIn("water_bands", v)

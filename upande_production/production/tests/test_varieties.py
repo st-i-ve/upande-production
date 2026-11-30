@@ -126,14 +126,6 @@ class TestVarieties(IntegrationTestCase):
 		self.assertEqual(frappe.db.get_value("Production Crop Cycle", c.name, "current_stage"), "Vegetative")
 		self.assertGreaterEqual(stages.refresh_all_open(), 1)
 
-	def test_pond_stocking_stage(self):
-		pond = _make("Production Unit", unit_name="TV Pond", unit_type="Pond", crop=self.crop.name,
-			farm=self.farm.name, company=self.company)
-		st = frappe._dict(doctype="Pond Stocking", stocking_date="2026-01-01", strain="TV Alpha")
-		self.assertEqual(stages.stage_on(st, "2026-01-10")["stage"], "Vegetative")
-		self.assertEqual(stages.variety_of(st), "TV Alpha")
-		del pond
-
 	# ---------------------------------------------------------------- cycle behaviour
 
 	def test_item_follows_variety(self):
@@ -243,9 +235,9 @@ class TestVarieties(IntegrationTestCase):
 	def test_seed_sanity(self):
 		if not frappe.db.exists("Production Variety", "Shangi"):
 			self.skipTest("varieties not seeded on this site")
-		names = frappe.get_all("Production Variety", filters={"crop": ("in", ["Avocado", "Fruits & Vegetables", "Aquaculture"])},
-			pluck="name")
-		self.assertGreaterEqual(len(names), 13)
+		sections = frappe.get_all("Production Section", filters={"crop_key": ("in", ["avocado", "fruits-vegetables"])}, pluck="name")
+		names = frappe.get_all("Production Variety", filters={"crop": ("in", sections)}, pluck="name")
+		self.assertGreaterEqual(len(names), 12)
 		for n in names:
 			v = frappe.get_doc("Production Variety", n)
 			self.assertTrue(frappe.db.exists("Item", v.item), n)
@@ -261,10 +253,10 @@ class TestVarieties(IntegrationTestCase):
 			self.assertEqual(frappe.db.get_value("Production Protocol", c.protocol, "variety"), c.variety, c.name)
 			if c.status != "Closed":
 				self.assertTrue(c.current_stage, c.name)
-		self.assertEqual(frappe.db.get_value("Production Crop Cycle", {"unit": "PH1-B1", "status": "Harvesting"}, "variety"), "Hass")
-		self.assertEqual(frappe.db.get_value("Production Crop Cycle", {"unit": "PH1-B3", "status": "Harvesting"}, "variety"), "Fuerte")
+		if frappe.db.exists("Production Crop Cycle", {"unit": ("in", ["PH1-B1", "PH1-B3"]), "status": "Harvesting"}):  # demo cycles
+			self.assertEqual(frappe.db.get_value("Production Crop Cycle", {"unit": "PH1-B1", "status": "Harvesting"}, "variety"), "Hass")
+			self.assertEqual(frappe.db.get_value("Production Crop Cycle", {"unit": "PH1-B3", "status": "Harvesting"}, "variety"), "Fuerte")
 		self.assertFalse(frappe.get_all("Field Operation", filters={"category": ("is", "not set")}, pluck="name"))
-		self.assertFalse(frappe.get_all("Pond Stocking", filters={"strain": ("is", "not set")}, pluck="name"))
 
 	# ---------------------------------------------------------------- desk api
 

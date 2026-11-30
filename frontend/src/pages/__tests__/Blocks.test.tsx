@@ -3,7 +3,7 @@ import { fireEvent, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Blocks } from "@/pages/Blocks";
 import * as api from "@/lib/api";
-import { AQUA, renderPage } from "./testkit";
+import { NO_CYCLES, renderPage } from "./testkit";
 
 vi.mock("@/lib/api", async (orig) => ({
   ...(await orig<typeof api>()),
@@ -80,17 +80,17 @@ describe("Blocks", () => {
   });
 
   it("shows no cycle UI for a crop without cycles", async () => {
-    listUnits.mockResolvedValue({ units: [unit({ name: "Pond 1", unit_type: "Pond", area_ha: 0.1 })] });
+    listUnits.mockResolvedValue({ units: [unit({ name: "Bed 1", unit_type: "Bed", area_ha: 0.1 })] });
     getUnit.mockResolvedValue({
-      unit: { ...unit({ name: "Pond 1", unit_type: "Pond" }), geojson: null },
+      unit: { ...unit({ name: "Bed 1", unit_type: "Bed" }), geojson: null },
       cycles: [],
       recent_work: [],
     });
-    renderPage(<Blocks />, true, AQUA);
-    expect(await screen.findByText("Pond 1")).toBeTruthy();
+    renderPage(<Blocks />, true, NO_CYCLES);
+    expect(await screen.findByText("Bed 1")).toBeTruthy();
     expect(screen.queryByText("Current cycle")).toBeNull();
     expect(screen.queryByText(/With active cycle/i)).toBeNull();
-    fireEvent.click(screen.getByText("Pond 1"));
+    fireEvent.click(screen.getByText("Bed 1"));
     await screen.findByRole("dialog");
     expect(screen.queryByText("Rotation history")).toBeNull();
   });
@@ -115,7 +115,7 @@ describe("Blocks", () => {
 
   it("warns on a block with a link problem", async () => {
     listUnits.mockResolvedValue({ units: [unit({ name: "B" }), unit({ name: "C" })] });
-    renderPage(<Blocks />, true, AQUA);
+    renderPage(<Blocks />, true, NO_CYCLES);
     expect(await screen.findByTestId("link-warning-B")).toHaveAttribute("title", "No warehouse");
     expect(screen.queryByTestId("link-warning-C")).toBeNull();
   });

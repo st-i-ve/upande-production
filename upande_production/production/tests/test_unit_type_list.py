@@ -10,7 +10,7 @@ class TestUnitTypeList(IntegrationTestCase):
 
 	def test_slug(self):
 		self.assertEqual(slugify("Passion Fruit"), "passion-fruit")
-		for k in ("avocado", "fruits-vegetables", "apiary", "aquaculture"):
+		for k in ("avocado", "fruits-vegetables"):
 			self.assertEqual(slugify(k), k)
 		self.assertEqual(slugify("  Hello__World! "), "hello-world")
 		self.assertEqual(slugify(None), "")

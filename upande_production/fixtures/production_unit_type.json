@@ -58,27 +58,6 @@
  {
   "docstatus": 0,
   "doctype": "Production Unit Type",
-  "name": "Pond",
-  "unit_type_name": "Pond",
-  "description": "A fish pond."
- },
- {
-  "docstatus": 0,
-  "doctype": "Production Unit Type",
-  "name": "Hive Group",
-  "unit_type_name": "Hive Group",
-  "description": "A group of beehives at one site."
- },
- {
-  "docstatus": 0,
-  "doctype": "Production Unit Type",
-  "name": "Hive",
-  "unit_type_name": "Hive",
-  "description": "A single beehive."
- },
- {
-  "docstatus": 0,
-  "doctype": "Production Unit Type",
   "name": "Other",
   "unit_type_name": "Other",
   "description": "Anything that does not fit the other types."

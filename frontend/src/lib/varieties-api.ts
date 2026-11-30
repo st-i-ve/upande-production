@@ -21,7 +21,7 @@ export interface VarietyStage {
   description?: string | null;
 }
 
-export type StageAnchor = "Planting" | "Flowering" | "Stocking";
+export type StageAnchor = "Planting" | "Flowering";
 
 export type HarvestPattern = "Once" | "Continuous" | "Interval";
 export type DryMatterPart = "Fruit" | "Tuber" | "Bulb" | "Head" | "Leaf";
@@ -42,15 +42,6 @@ export interface FloweringSeason {
   start_month: string;
   weeks_flowering_to_harvest: number | null;
   crop_share_pct?: number | null;
-}
-
-/** Safe water range for one parameter of a pond; DO uses min, pH and Temperature both, Ammonia and Nitrite max. */
-export const WATER_PARAMETERS = ["DO", "pH", "Temperature", "Ammonia", "Nitrite"] as const;
-export interface WaterBand {
-  parameter: string;
-  min: number | null;
-  max: number | null;
-  unit: string | null;
 }
 
 /** One row of a variety's yield by tree age: kg per plant from this age until the next row. */
@@ -88,8 +79,6 @@ export interface Variety {
   weeks_to_maturity?: number | null;
   flowering_pattern?: FloweringPattern | null;
   flowering_seasons?: FloweringSeason[];
-  /** Species or strain water ranges; empty uses the crop's. */
-  water_bands?: WaterBand[];
   /** Yield model (kg per plant by age, biennial swing, late crop share). */
   yield_by_age?: YieldAge[];
   biennial_off_factor?: number | null;

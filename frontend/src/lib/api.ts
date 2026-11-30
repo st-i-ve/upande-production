@@ -31,7 +31,7 @@ export interface Crop {
   parent_unit_label: string;
   sub_unit_label: string;
   yield_uom: string;
-  /** 0 for bees and fish: they run in hives and ponds, not crop cycles. */
+  /** 0 for a section whose blocks do not run in crop cycles. */
   uses_crop_cycles?: number | boolean;
   /** "Production App" (default) or "Crop Production desk" (flower crops). */
   desk_launcher?: string | null;

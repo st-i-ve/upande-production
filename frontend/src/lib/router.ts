@@ -6,7 +6,7 @@ import { useCallback, useEffect, useState } from "react";
  * A hash router rather than a history one because the page is served by Frappe
  * at a single route (/production_app); a path router would need a server-side
  * catch-all that does not exist. The crop is a segment of the route (not app
- * state) so a link to "the fish plan" is a link, and the back button undoes a
+ * state) so a link to "the onion plan" is a link, and the back button undoes a
  * crop switch.
  */
 
@@ -41,11 +41,6 @@ export const VIEWS = [
   // Generic dry matter tests for crops with dry_matter_testing on (avocado keeps "dry-matter").
   "dry-matter-tests",
   // Crop-specific field logs.
-  "hive-inspections",
-  "honey-harvest",
-  "pond-batches",
-  "water-quality",
-  "feeding",
   "irrigation",
   "grading",
   // Flower crops (greenhouse -> bed), ported from the Crop Production desk screens and

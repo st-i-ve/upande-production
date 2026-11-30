@@ -30,7 +30,7 @@ TEAMS = [
 	("1", 0, slice(0, 6), "PH1-B1"),
 	("2", 1, slice(6, 12), "P2-B2"),
 ]
-CROP_PRICE = {"Apiary": 900, "Fruits & Vegetables": 45, "Aquaculture": 400}
+CROP_PRICE = {"Fruits & Vegetables": 45}
 # team number, block, [crates per scan call] -> closed after scanning; the last entry may stay open
 BATCHES = [
 	("1", "PH1-B1", 30, True),

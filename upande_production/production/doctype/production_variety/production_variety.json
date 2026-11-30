@@ -48,7 +48,6 @@
   "stages_section",
   "stages",
   "water_section",
-  "water_bands",
   "irrigation_mm_week",
   "notes"
  ],
@@ -102,7 +101,7 @@
    "fieldname": "stage_anchor",
    "fieldtype": "Select",
    "label": "Stage Anchor",
-   "options": "Planting\nFlowering\nStocking",
+   "options": "Planting\nFlowering",
    "default": "Planting"
   },
   {
@@ -267,13 +266,6 @@
    "fieldname": "water_section",
    "fieldtype": "Section Break",
    "label": "Water and Irrigation"
-  },
-  {
-   "fieldname": "water_bands",
-   "fieldtype": "Table",
-   "label": "Water Bands",
-   "options": "Production Water Band",
-   "description": "Safe water ranges for this species or strain; empty uses the crop's."
   },
   {
    "fieldname": "irrigation_mm_week",

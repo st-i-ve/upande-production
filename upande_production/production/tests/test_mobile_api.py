@@ -382,9 +382,12 @@ class TestMobileApi(IntegrationTestCase):
 		self.assertEqual(res["totals"]["pending_approval"], 1)
 
 	def test_protocol_check_cycleless_crop(self):
-		res = self._call(api.productionProtocolCheck, {"crop": "Apiary"}) if frappe.db.exists("Production Section", "Apiary") else None
-		if res is None:
-			self.skipTest("no Apiary crop")
+		frappe.db.set_value("Production Section", self.crop.name, "uses_crop_cycles", 0)
+		try:
+			res = self._call(api.productionProtocolCheck, {"crop": self.crop.name})
+		finally:
+			frappe.db.set_value("Production Section", self.crop.name, "uses_crop_cycles", 1)
+			frappe.db.commit()
 		self.assertEqual(res["blocks"], [])
 		self.assertTrue(res["reason"])
 

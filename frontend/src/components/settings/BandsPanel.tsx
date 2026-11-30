@@ -23,8 +23,7 @@ const toDraft = (b: Band): Draft => ({
 });
 
 /**
- * The colour bands every page uses (Forecast error, Estimate accuracy, Irrigation % of target, Fish survival,
- * Queen status, Grade A share). A row covers "from" up to but not including "up to"; leave "up to" empty for
+ * The colour bands every page uses (Forecast error, Estimate accuracy, Irrigation % of target). A row covers "from" up to but not including "up to"; leave "up to" empty for
  * no upper limit. Managers edit; everyone else reads.
  */
 export function BandsPanel({ canEdit }: { canEdit: boolean }) {
