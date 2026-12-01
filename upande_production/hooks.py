@@ -30,6 +30,9 @@ add_to_apps_screen = [
 app_include_js = [
 	"/assets/upande_production/js/production_desk.js",
 	"/assets/upande_production/js/upande_tile_logo.js",
+	# Summer flowers (ported from upande_summer_flowers): planting calendar and the form walkthrough
+	"/assets/upande_production/js/sf_calendar.js",
+	"/assets/upande_production/js/sf_walkthrough.js",
 ]
 
 # include js, css files in header of web template
@@ -47,8 +50,17 @@ app_include_js = [
 # page_js = {"page" : "public/js/file.js"}
 
 # include js in doctype views
-doctype_js = {"Production Section": "public/js/production_section.js"}
-# doctype_list_js = {"doctype" : "public/js/doctype_list.js"}
+doctype_js = {
+	"Production Section": "public/js/production_section.js",
+	"Crop Protocol": [
+		"public/js/crop_protocol_walkthrough.js",
+		"public/js/crop_protocol_ways.js",
+		"public/js/crop_protocol_flush_shares.js",
+		"public/js/crop_protocol_stale.js",
+	],
+	"Crop Cycle": "public/js/crop_cycle_planting.js",
+}
+doctype_list_js = {"Block": "public/js/block_list.js"}
 # doctype_tree_js = {"doctype" : "public/js/doctype_tree.js"}
 # doctype_calendar_js = {"doctype" : "public/js/doctype_calendar.js"}
 
@@ -89,20 +101,23 @@ doctype_js = {"Production Section": "public/js/production_section.js"}
 # Installation
 # ------------
 
-# before_install = "upande_production.install.before_install"
-# after_install = "upande_production.install.after_install"
+before_install = "upande_production.install.before_install"
 
 # Custom fields this app declares in code (not fixtures), rebuilt on every migrate and on install:
 # the Stock Entry links from a diesel issue back to its machine allocation, and from an input issue
 # or pit receipt to its silage cycle. ONE list each: a second assignment further down would replace
-# this one silently.
+# this one silently. install.after_install runs the take-over and rename patches on a fresh install.
 after_install = [
+	"upande_production.install.after_install",
 	"upande_production.production.setup.stock_entry_fields.after_migrate",
 	"upande_production.production.setup.silage_fields.ensure_silage_fields",
 ]
 after_migrate = [
 	"upande_production.production.setup.stock_entry_fields.after_migrate",
 	"upande_production.production.setup.silage_fields.ensure_silage_fields",
+	# summer flowers (Margin Par)
+	"upande_production.summer_flowers.protocol_merge.after_migrate",
+	"upande_production.summer_flowers.tours.sync_form_tours",
 ]
 
 # Uninstallation
@@ -194,6 +209,45 @@ doc_events = {
 	"Additional Salary": {
 		"on_cancel": "upande_production.production.logic.wm_bridge.on_additional_salary_cancel",
 	},
+	# Field execution (ported from upande_agriculture). The Stock Entry forecast refresh
+	# is hooked by upande_crop_material_planning, which owns forecasts.
+	"Crop Cycle": {
+		"on_update": "upande_production.controllers.crop_cycle_on_update",
+		"on_trash": "upande_production.controllers.crop_cycle_on_trash",
+	},
+	# Summer flowers (ported from upande_summer_flowers). The Crop Cycle class override below runs the lifecycle.
+	"Crop Protocol": {
+		"before_validate": "upande_production.summer_flowers.crop_protocol.before_validate",
+		"validate": "upande_production.summer_flowers.crop_protocol.validate",
+		"on_update": "upande_production.summer_flowers.crop_protocol.on_update",
+	},
+	"Block": {
+		"validate": "upande_production.summer_flowers.block.validate_block",
+		"autoname": "upande_production.summer_flowers.bed_naming.block_autoname",
+	},
+	"Bed": {
+		"validate": "upande_production.summer_flowers.bed.validate_bed",
+		"autoname": "upande_production.summer_flowers.bed_naming.bed_autoname",
+		"before_validate": "upande_production.summer_flowers.bed_naming.bed_farm_from_block",
+	},
+	"Greenhouse": {
+		"on_update": [
+			"upande_production.crop_production.doctype.greenhouse.greenhouse.sync_logs_to_crop_cycles",
+			"upande_production.crop_production.doctype.greenhouse.greenhouse.sync_bed_master",
+		],
+	},
+	"Production Plan Form": {
+		"before_save": "upande_production.controllers.production_plan_form_before_save",
+		"on_update": "upande_production.controllers.production_plan_form_on_update",
+		"on_trash": "upande_production.controllers.production_plan_form_on_trash",
+	},
+}
+
+before_migrate = "upande_production.summer_flowers.customization_check.before_migrate"
+# The summer flower lifecycle rides on Crop Cycle (gated on custom_is_summer_flower_cycle) and Bed.
+override_doctype_class = {
+	"Bed": "upande_production.summer_flowers.bed.SummerFlowerBed",
+	"Crop Cycle": "upande_production.summer_flowers.crop_cycle.SummerFlowerCropCycle",
 }
 
 # WM's screens move records along its approval chain with db.set_value (no document events): a write to them
@@ -212,12 +266,21 @@ fixtures = [
 	},
 	{
 		"doctype": "Role",
-		"filters": [["name", "in", ["Production Manager", "Production Supervisor", "Production Viewer", "Avocado Production Manager", "Production Plan Editor", "Production Assistant Manager"]]],
+		"filters": [["name", "in", ["Production Manager", "Production Supervisor", "Production Viewer", "Avocado Production Manager", "Production Plan Editor", "Production Assistant Manager", "Agriculture Manager", "Agriculture User"]]],
 	},
+	{"doctype": "Workspace", "filters": [["module", "=", "Crop Production"]]},
+	# Summer flowers approvals (ported from upande_summer_flowers)
+	{"doctype": "Workflow State", "filters": [["name", "in", ["Draft", "Pending Approval", "Approved", "Rejected", "Active", "Superseded", "Planted", "Uprooted", "Cancelled"]]]},
+	{"doctype": "Workflow Action Master", "filters": [["name", "in", ["Submit for Approval", "Approve", "Reject", "Reopen", "Revise", "Mark Planted", "Mark Uprooted", "Cancel Planting"]]]},
+	{"doctype": "Workflow", "filters": [["name", "in", ["Planting Calendar Approval", "Crop Protocol Approval"]]]},
+	# Per-farm scan-location routing createGradingStockEntry depends on for Standard Roses
+	# (Spray Roses are graded in place, no mapping needed). Master data, not code, but without
+	# a fixture it silently does not exist on a fresh deploy.
+	{"doctype": "Scan Location Mapping", "filters": [["name", "in", ["Simotwo-MAP", "Chepsito-MAP", "Kapkolia-MAP", "Karen-MAP", "Torongo-MAP", "Kaptumbo-MAP"]]]},
 	# The desk workspace's launcher (one section of app links per crop) and the
 	# desk-grid icon that opens that workspace.
 	{"dt": "Production Unit Type"},
-	{"doctype": "Custom HTML Block", "filters": [["name", "in", ["Production Navigation"]]]},
+	{"doctype": "Custom HTML Block", "filters": [["name", "in", ["Production Navigation", "Roses Production Navigation", "Agriculture Navigation", "Crop Cycle Dashboard"]]]},
 	{"doctype": "Desktop Icon", "filters": [["name", "in", ["Production"]]]},
 ]
 
@@ -232,8 +295,49 @@ scheduler_events = {
 	"daily": [
 		"upande_production.production.logic.stages.refresh_all_open",
 		"upande_production.production.logic.cycle_chain.refresh_flags_all",
+		"upande_production.scheduled.release_stale_buckets",
+		"upande_production.scheduled.rollup_plan_tasks",
 	],
 }
+
+override_doctype_dashboards = {
+	"Stock Entry": "upande_production.stock_entry_connections.get_dashboard_data",
+}
+
+# The roses mobile app and desk JS still call the old upande_agriculture paths; they resolve here.
+# Budget/projection/week-summary paths are mapped by upande_crop_material_planning and the
+# seedling-request/propagation/trial paths by upande_propagation.
+override_whitelisted_methods = {
+	"upande_agriculture.api.mark_cycle_harvestable": "upande_production.api.crop_production.mark_cycle_harvestable",
+	"upande_agriculture.api.submit_production_plan": "upande_production.api.crop_production.submit_production_plan",
+	"upande_agriculture.api.list_active_cycles": "upande_production.api.crop_production.list_active_cycles",
+	"upande_agriculture.plan.week_plan": "upande_production.plan.week_plan",
+	"upande_agriculture.plan.house_tasks": "upande_production.plan.house_tasks",
+	"upande_agriculture.plan.live_operations": "upande_production.plan.live_operations",
+	"upande_agriculture.plan.house_bed_load": "upande_production.plan.house_bed_load",
+	"upande_agriculture.plan.set_task_status": "upande_production.plan.set_task_status",
+	"upande_agriculture.plan.update_task": "upande_production.plan.update_task",
+	"upande_agriculture.plan.delete_task": "upande_production.plan.delete_task",
+	"upande_agriculture.plan.task_options": "upande_production.plan.task_options",
+	"upande_agriculture.plan.add_task": "upande_production.plan.add_task",
+	"upande_agriculture.farm_map.map_payload": "upande_production.farm_map.map_payload",
+	"upande_agriculture.farm_map.bed_geometry": "upande_production.farm_map.bed_geometry",
+	"upande_agriculture.farm_map.weather_now": "upande_production.farm_map.weather_now",
+}
+MOBILE_ENDPOINTS = (
+	"createGradingStockEntry", "createHarvestStockEntry", "fetchBucketContents", "getBucketStatus",
+	"amendHarvestEntry", "getGreenhouseData", "productionCreateCropCycle", "productionGetGreenhouseSpec",
+	"productionGetPlanForm", "productionHarvestReport", "productionGreenhouseVarietyBreakdown",
+	"productionListCropCycles", "productionListFarms", "productionListGreenhouseSpecs",
+	"productionListGreenhouses", "productionListPlanForms", "productionListRejectionReasons",
+	"productionListVarieties", "productionRecordReplant", "productionRecordUproot", "productionSavePlanForm",
+	"productionSetGreenhouseGrower", "productionUpdatePlanTask", "reportDeviceTelemetry", "submitFieldRejects",
+)
+override_whitelisted_methods.update({
+	f"upande_agriculture.mobile.api.{name}": f"upande_production.mobile.crop_production.{name}"
+	for name in MOBILE_ENDPOINTS
+})
+del MOBILE_ENDPOINTS
 
 # scheduler_events = {
 # 	"all": [
@@ -279,7 +383,7 @@ RENAMED_API_PATHS = {
 	"upande_production.api.production.value_adder_summary": "upande_production.api.production.casual_labourer_summary",
 	"upande_production.api.overview.value_adder_detail": "upande_production.api.overview.casual_labourer_detail",
 }
-override_whitelisted_methods = dict(RENAMED_API_PATHS)
+override_whitelisted_methods.update(RENAMED_API_PATHS)  # marginpar: extends the map above (a plain assignment would replace it)
 #
 # each overriding function accepts a `data` argument;
 # generated from the base implementation of the doctype dashboard,
@@ -351,3 +455,107 @@ ignore_links_on_delete = ["Production Cycle Change Request"]
 # List of apps whose translatable strings should be excluded from this app's translations.
 # ignore_translatable_strings_from = []
 
+# Old upande_summer_flowers paths keep working: every whitelisted method it had that production now owns.
+SUMMER_FLOWERS_OVERRIDES = {
+	"upande_summer_flowers.summer_flowers.sourcing.entry_options": "upande_production.summer_flowers.sourcing.entry_options",
+	"upande_summer_flowers.summer_flowers.sourcing.harvest_chain": "upande_production.summer_flowers.sourcing.harvest_chain",
+	"upande_summer_flowers.summer_flowers.sourcing.order_schedule": "upande_production.summer_flowers.sourcing.order_schedule",
+	"upande_summer_flowers.summer_flowers.sourcing.route_plan": "upande_production.summer_flowers.sourcing.route_plan",
+	"upande_summer_flowers.summer_flowers.tc_supply.batches_for": "upande_production.summer_flowers.tc_supply.batches_for",
+	"upande_summer_flowers.summer_flowers.tc_supply.tc_suppliers": "upande_production.summer_flowers.tc_supply.tc_suppliers",
+	"upande_summer_flowers.mobile.api.delivery_schedule": "upande_production.mobile.summer_flowers_api.delivery_schedule",
+	"upande_summer_flowers.mobile.api.draft_plant_receipt": "upande_production.mobile.summer_flowers_api.draft_plant_receipt",
+	"upande_summer_flowers.mobile.api.farm_plan": "upande_production.mobile.summer_flowers_api.farm_plan",
+	"upande_summer_flowers.mobile.api.motherstock_batches": "upande_production.mobile.summer_flowers_api.motherstock_batches",
+	"upande_summer_flowers.mobile.api.motherstock_line": "upande_production.mobile.summer_flowers_api.motherstock_line",
+	"upande_summer_flowers.mobile.api.motherstock_plan": "upande_production.mobile.summer_flowers_api.motherstock_plan",
+	"upande_summer_flowers.mobile.api.open_plant_orders": "upande_production.mobile.summer_flowers_api.open_plant_orders",
+	"upande_summer_flowers.mobile.api.production_plans": "upande_production.mobile.summer_flowers_api.production_plans",
+	"upande_summer_flowers.mobile.api.propagation_detail": "upande_production.mobile.summer_flowers_api.propagation_detail",
+	"upande_summer_flowers.mobile.api.propagation_plans": "upande_production.mobile.summer_flowers_api.propagation_plans",
+	"upande_summer_flowers.mobile.api.propagation_schedule": "upande_production.mobile.summer_flowers_api.propagation_schedule",
+	"upande_summer_flowers.mobile.api.propagation_units": "upande_production.mobile.summer_flowers_api.propagation_units",
+	"upande_summer_flowers.mobile.api.propagation_varieties": "upande_production.mobile.summer_flowers_api.propagation_varieties",
+	"upande_summer_flowers.mobile.api.protocol_detail": "upande_production.mobile.summer_flowers_api.protocol_detail",
+	"upande_summer_flowers.mobile.api.record_propagation_actual": "upande_production.mobile.summer_flowers_api.record_propagation_actual",
+	"upande_summer_flowers.mobile.api.save_protocol": "upande_production.mobile.summer_flowers_api.save_protocol",
+	"upande_summer_flowers.mobile.api.submit_protocol_for_approval": "upande_production.mobile.summer_flowers_api.submit_protocol_for_approval",
+	"upande_summer_flowers.mobile.api.tc_suppliers": "upande_production.mobile.summer_flowers_api.tc_suppliers",
+	"upande_summer_flowers.summer_flowers.api.block_coverage": "upande_production.summer_flowers.api.block_coverage",
+	"upande_summer_flowers.summer_flowers.api.filters": "upande_production.summer_flowers.api.filters",
+	"upande_summer_flowers.summer_flowers.api.monthly_series": "upande_production.summer_flowers.api.monthly_series",
+	"upande_summer_flowers.summer_flowers.api.on_ground": "upande_production.summer_flowers.api.on_ground",
+	"upande_summer_flowers.summer_flowers.api.overview": "upande_production.summer_flowers.api.overview",
+	"upande_summer_flowers.summer_flowers.api.protocol_comparison": "upande_production.summer_flowers.api.protocol_comparison",
+	"upande_summer_flowers.summer_flowers.bed.backfill_bed_area": "upande_production.summer_flowers.bed.backfill_bed_area",
+	"upande_summer_flowers.summer_flowers.block.beds_for_range": "upande_production.summer_flowers.block.beds_for_range",
+	"upande_summer_flowers.summer_flowers.block.create_from_beds": "upande_production.summer_flowers.block.create_from_beds",
+	"upande_summer_flowers.summer_flowers.block.link_beds_to_block": "upande_production.summer_flowers.block.link_beds_to_block",
+	"upande_summer_flowers.summer_flowers.block.revise_area": "upande_production.summer_flowers.block.revise_area",
+	"upande_summer_flowers.summer_flowers.crop_cycle_api.bed_work": "upande_production.summer_flowers.crop_cycle_api.bed_work",
+	"upande_summer_flowers.summer_flowers.crop_cycle_api.biological_assets": "upande_production.summer_flowers.crop_cycle_api.biological_assets",
+	"upande_summer_flowers.summer_flowers.crop_cycle_api.cycle": "upande_production.summer_flowers.crop_cycle_api.cycle",
+	"upande_summer_flowers.summer_flowers.crop_cycle_api.cycles": "upande_production.summer_flowers.crop_cycle_api.cycles",
+	"upande_summer_flowers.summer_flowers.crop_cycle_api.scope": "upande_production.summer_flowers.crop_cycle_api.scope",
+	"upande_summer_flowers.summer_flowers.crop_cycle_ops.bed_work_action": "upande_production.summer_flowers.crop_cycle_ops.bed_work_action",
+	"upande_summer_flowers.summer_flowers.crop_cycle_ops.create_bed_work": "upande_production.summer_flowers.crop_cycle_ops.create_bed_work",
+	"upande_summer_flowers.summer_flowers.crop_cycle_ops.log_bed_progress": "upande_production.summer_flowers.crop_cycle_ops.log_bed_progress",
+	"upande_summer_flowers.summer_flowers.crop_cycle_ops.set_biological_asset": "upande_production.summer_flowers.crop_cycle_ops.set_biological_asset",
+	"upande_summer_flowers.summer_flowers.crop_cycle_ops.set_cycle_scope": "upande_production.summer_flowers.crop_cycle_ops.set_cycle_scope",
+	"upande_summer_flowers.summer_flowers.crop_protocol.active_versions": "upande_production.summer_flowers.crop_protocol.active_versions",
+	"upande_summer_flowers.summer_flowers.crop_protocol.submit_for_approval": "upande_production.summer_flowers.crop_protocol.submit_for_approval",
+	"upande_summer_flowers.summer_flowers.crop_routes.classify": "upande_production.summer_flowers.crop_routes.classify",
+	"upande_summer_flowers.summer_flowers.crop_routes.provision": "upande_production.summer_flowers.crop_routes.provision",
+	"upande_summer_flowers.summer_flowers.crop_routes.spread_season": "upande_production.summer_flowers.crop_routes.spread_season",
+	"upande_summer_flowers.summer_flowers.delivery_confirmation.confirm": "upande_production.summer_flowers.delivery_confirmation.confirm",
+	"upande_summer_flowers.summer_flowers.delivery_confirmation.confirm_and_raise": "upande_production.summer_flowers.delivery_confirmation.confirm_and_raise",
+	"upande_summer_flowers.summer_flowers.delivery_confirmation.save_requirements": "upande_production.summer_flowers.delivery_confirmation.save_requirements",
+	"upande_summer_flowers.summer_flowers.delivery_confirmation.save_schedule": "upande_production.summer_flowers.delivery_confirmation.save_schedule",
+	"upande_summer_flowers.summer_flowers.delivery_confirmation.schedule_for": "upande_production.summer_flowers.delivery_confirmation.schedule_for",
+	"upande_summer_flowers.summer_flowers.doctype.crop_protocol_version.crop_protocol_version.current_version": "upande_production.crop_production.doctype.crop_protocol_version.crop_protocol_version.current_version",
+	"upande_summer_flowers.summer_flowers.doctype.crop_protocol_version.crop_protocol_version.resolve_version": "upande_production.crop_production.doctype.crop_protocol_version.crop_protocol_version.resolve_version",
+	"upande_summer_flowers.summer_flowers.doctype.planting_calendar.planting_calendar.calendar_events": "upande_production.crop_production.doctype.planting_calendar.planting_calendar.calendar_events",
+	"upande_summer_flowers.summer_flowers.operations_api.act": "upande_production.summer_flowers.operations_api.act",
+	"upande_summer_flowers.summer_flowers.operations_api.add_demand_weeks": "upande_production.summer_flowers.operations_api.add_demand_weeks",
+	"upande_summer_flowers.summer_flowers.operations_api.agree_motherstock_line": "upande_production.summer_flowers.operations_api.agree_motherstock_line",
+	"upande_summer_flowers.summer_flowers.operations_api.assign_all_blocks": "upande_production.summer_flowers.operations_api.assign_all_blocks",
+	"upande_summer_flowers.summer_flowers.operations_api.block_options": "upande_production.summer_flowers.operations_api.block_options",
+	"upande_summer_flowers.summer_flowers.operations_api.budget_detail": "upande_production.summer_flowers.operations_api.budget_detail",
+	"upande_summer_flowers.summer_flowers.operations_api.chain_status": "upande_production.summer_flowers.operations_api.chain_status",
+	"upande_summer_flowers.summer_flowers.operations_api.create_production_plan": "upande_production.summer_flowers.operations_api.create_production_plan",
+	"upande_summer_flowers.summer_flowers.operations_api.create_propagation_plan": "upande_production.summer_flowers.operations_api.create_propagation_plan",
+	"upande_summer_flowers.summer_flowers.operations_api.crop_cycle_detail": "upande_production.summer_flowers.operations_api.crop_cycle_detail",
+	"upande_summer_flowers.summer_flowers.operations_api.crop_cycles": "upande_production.summer_flowers.operations_api.crop_cycles",
+	"upande_summer_flowers.summer_flowers.operations_api.end_cycle_on": "upande_production.summer_flowers.operations_api.end_cycle_on",
+	"upande_summer_flowers.summer_flowers.operations_api.motherstock_commitment": "upande_production.summer_flowers.operations_api.motherstock_commitment",
+	"upande_summer_flowers.summer_flowers.operations_api.plan_action": "upande_production.summer_flowers.operations_api.plan_action",
+	"upande_summer_flowers.summer_flowers.operations_api.plan_preview": "upande_production.summer_flowers.operations_api.plan_preview",
+	"upande_summer_flowers.summer_flowers.operations_api.plan_transitions": "upande_production.summer_flowers.operations_api.plan_transitions",
+	"upande_summer_flowers.summer_flowers.operations_api.process_overview": "upande_production.summer_flowers.operations_api.process_overview",
+	"upande_summer_flowers.summer_flowers.operations_api.propose_horizon": "upande_production.summer_flowers.operations_api.propose_horizon",
+	"upande_summer_flowers.summer_flowers.operations_api.record_cuttings_on": "upande_production.summer_flowers.operations_api.record_cuttings_on",
+	"upande_summer_flowers.summer_flowers.operations_api.record_harvest": "upande_production.summer_flowers.operations_api.record_harvest",
+	"upande_summer_flowers.summer_flowers.operations_api.reset_targets": "upande_production.summer_flowers.operations_api.reset_targets",
+	"upande_summer_flowers.summer_flowers.operations_api.review_queue": "upande_production.summer_flowers.operations_api.review_queue",
+	"upande_summer_flowers.summer_flowers.operations_api.set_actual_pinch": "upande_production.summer_flowers.operations_api.set_actual_pinch",
+	"upande_summer_flowers.summer_flowers.operations_api.set_block": "upande_production.summer_flowers.operations_api.set_block",
+	"upande_summer_flowers.summer_flowers.operations_api.set_weekly_target": "upande_production.summer_flowers.operations_api.set_weekly_target",
+	"upande_summer_flowers.summer_flowers.protocol_split.move": "upande_production.summer_flowers.protocol_split.move",
+	"upande_summer_flowers.summer_flowers.protocol_split.move_back": "upande_production.summer_flowers.protocol_split.move_back",
+	"upande_summer_flowers.summer_flowers.root_line.agree_material_plan": "upande_production.summer_flowers.root_line.agree_material_plan",
+	"upande_summer_flowers.summer_flowers.root_line.arrivals_for": "upande_production.summer_flowers.root_line.arrivals_for",
+	"upande_summer_flowers.summer_flowers.root_line.how_it_is_raised": "upande_production.summer_flowers.root_line.how_it_is_raised",
+	"upande_summer_flowers.summer_flowers.root_line.plan_for": "upande_production.summer_flowers.root_line.plan_for",
+	"upande_summer_flowers.summer_flowers.root_line.propagation_overview": "upande_production.summer_flowers.root_line.propagation_overview",
+	"upande_summer_flowers.summer_flowers.root_line.propagation_units": "upande_production.summer_flowers.root_line.propagation_units",
+	"upande_summer_flowers.summer_flowers.root_line.raising_choices": "upande_production.summer_flowers.root_line.raising_choices",
+	"upande_summer_flowers.summer_flowers.root_line.selling_choices": "upande_production.summer_flowers.root_line.selling_choices",
+	"upande_summer_flowers.summer_flowers.root_line.set_propagation_unit": "upande_production.summer_flowers.root_line.set_propagation_unit",
+	"upande_summer_flowers.summer_flowers.root_line.set_raising": "upande_production.summer_flowers.root_line.set_raising",
+	"upande_summer_flowers.summer_flowers.root_line.set_selling": "upande_production.summer_flowers.root_line.set_selling",
+	"upande_summer_flowers.summer_flowers.root_line.ways_for": "upande_production.summer_flowers.root_line.ways_for",
+	"upande_summer_flowers.summer_flowers.route_methods.apply_catalogue": "upande_production.summer_flowers.route_methods.apply_catalogue",
+	"upande_summer_flowers.summer_flowers.route_ways.route_info": "upande_production.summer_flowers.route_ways.route_info",
+	"upande_summer_flowers.summer_flowers.route_ways.route_stages": "upande_production.summer_flowers.route_ways.route_stages",
+}
+override_whitelisted_methods.update(SUMMER_FLOWERS_OVERRIDES)

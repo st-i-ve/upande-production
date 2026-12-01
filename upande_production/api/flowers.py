@@ -64,9 +64,66 @@ def _empty():
 		"units": 0, "beds": 0, "plants": 0, "area_planted": 0, "gross_area": 0, "cycles": 0, "active": 0, "varieties": 0}}
 
 
+def _summary(mode, units, cycles):
+	"""The {mode, units, cycles, farms, totals} payload for these units and cycles."""
+	farms = {}
+	for u in units:
+		f = farms.setdefault(u["farm"] or "(no farm)", {"farm": u["farm"] or "(no farm)", "units": 0, "beds": 0, "plants": 0, "area": 0.0})
+		f["units"] += 1
+		f["beds"] += u["beds"]
+		f["plants"] += u["plants"]
+		f["area"] += u["area_planted"]
+	return {
+		"mode": mode,
+		"units": units, "cycles": cycles, "farms": sorted(farms.values(), key=lambda f: -f["plants"]),
+		"totals": {
+			"units": len(units), "beds": sum(u["beds"] for u in units), "plants": sum(u["plants"] for u in units),
+			"area_planted": sum(u["area_planted"] for u in units), "gross_area": sum(u["gross_area"] for u in units),
+			"cycles": len(cycles), "active": len([c for c in cycles if c["status"] == "Active"]),
+			"varieties": len({c["variety"] for c in cycles if c["variety"]}),
+		},
+	}
+
+
+def _filtered(out, farm=None, block=None):
+	"""`out` narrowed to one farm and/or one block (greenhouse in greenhouse mode). KPIs follow the filter."""
+	farm, block = (farm or "").strip(), (block or "").strip()
+	if not farm and not block:
+		return out
+	units, cycles = out["units"], out["cycles"]
+	if farm:
+		units = [u for u in units if (u["farm"] or "(no farm)") == farm]
+		cycles = [c for c in cycles if (c["farm"] or "(no farm)") == farm]
+	if block:
+		units = [u for u in units if u["name"] == block]
+		cycles = [c for c in cycles if c["unit"] == block]
+	return _summary(out["mode"], units, cycles)
+
+
 @frappe.whitelist()
-def flower_data(crop):
-	"""{mode, units, cycles, farms, totals} for one flower Production Section."""
+def flower_data(crop, farm=None, block=None):
+	"""{mode, units, cycles, farms, totals} for one flower Production Section, optionally for one farm and/or block."""
+	return _filtered(_flower_data(crop), farm, block)
+
+
+@frappe.whitelist()
+def farms_and_blocks(crop):
+	"""{mode, farms: [{farm, blocks: [{name, label, beds, cycles}]}]}: the farms of this crop and, under each, the
+	blocks (greenhouses in greenhouse mode) that really have beds or cycles. Feeds the Farm and Block filters."""
+	out = _flower_data(crop)
+	farms = {}
+	for u in out["units"]:
+		if not (u["beds"] or u["cycles"]):
+			continue
+		farms.setdefault(u["farm"] or "(no farm)", []).append(
+			{"name": u["name"], "label": u["label"], "beds": u["beds"], "cycles": u["cycles"]})
+	return {
+		"mode": out["mode"],
+		"farms": [{"farm": f, "blocks": sorted(b, key=lambda x: x["label"])} for f, b in sorted(farms.items())],
+	}
+
+
+def _flower_data(crop):
 	if not frappe.db.exists("DocType", "Crop Cycle"):  # the Crop Production module is not on this site
 		return _empty()
 	frappe.has_permission("Crop Cycle", "read", throw=True)
@@ -150,23 +207,7 @@ def flower_data(crop):
 				"gross_area": float(g.get("gross_area") or 0), "varieties": int(g.get("varieties") or 0), "cycles": len(cs),
 			})
 
-	farms = {}
-	for u in units:
-		f = farms.setdefault(u["farm"] or "(no farm)", {"farm": u["farm"] or "(no farm)", "units": 0, "beds": 0, "plants": 0, "area": 0.0})
-		f["units"] += 1
-		f["beds"] += u["beds"]
-		f["plants"] += u["plants"]
-		f["area"] += u["area_planted"]
-	return {
-		"mode": "block" if block_mode else "greenhouse",
-		"units": units, "cycles": cycles, "farms": sorted(farms.values(), key=lambda f: -f["plants"]),
-		"totals": {
-			"units": len(units), "beds": sum(u["beds"] for u in units), "plants": sum(u["plants"] for u in units),
-			"area_planted": sum(u["area_planted"] for u in units), "gross_area": sum(u["gross_area"] for u in units),
-			"cycles": len(cycles), "active": len([c for c in cycles if c["status"] == "Active"]),
-			"varieties": len({c["variety"] for c in cycles if c["variety"]}),
-		},
-	}
+	return _summary("block" if block_mode else "greenhouse", units, cycles)
 
 
 @frappe.whitelist()

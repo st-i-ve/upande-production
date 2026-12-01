@@ -1,15 +1,19 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import { firstLoad, TableRowsSkeleton } from "@/components/Loading";
 import { PageShell } from "@/components/PageShell";
 import { RefreshButton } from "@/components/RefreshButton";
 import { ScrollTable, STICKY_HEAD } from "@/components/ScrollTable";
 import { SearchInput } from "@/components/SearchInput";
 import { useToast } from "@/components/Toast";
+import { FarmBlockFilter } from "@/components/flowers/FarmBlockFilter";
 import { EmptyNote, Panel } from "@/components/overview/Panel";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useCurrentCrop } from "@/lib/crops";
 import { isError } from "@/lib/frappe";
-import { classicDoc, classicList, getList, itemNames, type Row } from "@/lib/flowers-api";
+import { useFarmBlockFilter } from "@/lib/use-farm-block-filter";
+import { classicList, getList, itemNames, type Row } from "@/lib/flowers-api";
+import { RecordLink, rowOpens } from "@/components/flowers/record/RecordLink";
+import { useRecordChanged } from "@/lib/open-record";
 import { ClassicLink } from "./ClassicLink";
 
 interface Column {
@@ -33,6 +37,9 @@ interface ListConfig {
   link?: boolean;
   /** Columns holding item codes: shown by item_name, the code kept in the tooltip. */
   itemColumns?: string[];
+  /** The Farm / Block filter applies to this list through these link fields; none = no filter shown. */
+  farmField?: string;
+  blockField?: string;
 }
 
 const num = (v: unknown) => (v == null || v === "" ? "—" : Number(v).toLocaleString("en-US", { maximumFractionDigits: 1 }));
@@ -45,10 +52,16 @@ function FlowerList({ cfg }: { cfg: ListConfig }) {
   const [loading, setLoading] = useState(true);
   const [q, setQ] = useState("");
   const [names, setNames] = useState<Record<string, string>>({});
+  const { farm, block } = useFarmBlockFilter();
 
   const load = useCallback(async () => {
     setLoading(true);
-    const r = await getList(cfg.doctype, cfg.fields, { filters: cfg.filters, order_by: cfg.order_by });
+    const filters = [
+      ...(Array.isArray(cfg.filters) ? (cfg.filters as unknown[]) : []),
+      ...(cfg.farmField && farm ? [[cfg.doctype, cfg.farmField, "=", farm]] : []),
+      ...(cfg.blockField && block ? [[cfg.doctype, cfg.blockField, "=", block]] : []),
+    ];
+    const r = await getList(cfg.doctype, cfg.fields, { filters: filters.length ? filters : undefined, order_by: cfg.order_by });
     if (isError(r)) {
       setLoading(false);
       toast(r.error, "error");
@@ -58,11 +71,13 @@ function FlowerList({ cfg }: { cfg: ListConfig }) {
     setNames(await itemNames(codes));
     setLoading(false);
     setRows(r.rows);
-  }, [cfg, toast]);
+  }, [cfg, toast, farm, block]);
 
   useEffect(() => {
     void load();
   }, [load]);
+  // The modal saved or ran something: refresh the rows under it.
+  useRecordChanged(useCallback((dt: string) => { if (dt === cfg.doctype) void load(); }, [cfg.doctype, load]));
 
   const shown = useMemo(() => {
     const needle = q.trim().toLowerCase();
@@ -78,6 +93,7 @@ function FlowerList({ cfg }: { cfg: ListConfig }) {
       description={cfg.description}
       actions={
         <>
+          {cfg.farmField && <FarmBlockFilter farmOnly={!cfg.blockField} />}
           <SearchInput value={q} onChange={setQ} placeholder={`Search ${cfg.title.toLowerCase()}`} className="w-56" />
           <ClassicLink href={cfg.classic ?? classicList(cfg.doctype)} />
           <RefreshButton onClick={() => void load()} loading={loading} label={cfg.title.toLowerCase()} />
@@ -101,7 +117,8 @@ function FlowerList({ cfg }: { cfg: ListConfig }) {
               </TableHeader>
               <TableBody>
                 {shown.map((r) => (
-                  <TableRow key={String(r.name)}>
+                  <Fragment key={String(r.name)}>
+                  <TableRow {...rowOpens(cfg.doctype, String(r.name))}>
                     {cfg.columns.map((c, i) => {
                       const v = r[c.key];
                       const isItem = cfg.itemColumns?.includes(c.key) && v;
@@ -111,9 +128,9 @@ function FlowerList({ cfg }: { cfg: ListConfig }) {
                       return (
                         <TableCell key={c.key} className={c.num ? "text-right tabular-nums" : ""}>
                           {i === 0 && cfg.link !== false ? (
-                            <a className="font-medium text-[var(--sd-ink)] hover:underline" href={classicDoc(cfg.doctype, String(r.name))}>
+                            <RecordLink doctype={cfg.doctype} name={String(r.name)}>
                               {cell}
-                            </a>
+                            </RecordLink>
                           ) : (
                             cell
                           )}
@@ -121,6 +138,7 @@ function FlowerList({ cfg }: { cfg: ListConfig }) {
                       );
                     })}
                   </TableRow>
+                  </Fragment>
                 ))}
               </TableBody>
             </Table>
@@ -132,25 +150,6 @@ function FlowerList({ cfg }: { cfg: ListConfig }) {
 }
 
 const date = (v: unknown) => (v ? String(v).slice(0, 10) : "—");
-
-const PROTOCOLS: ListConfig = {
-  title: "Crop Protocols",
-  doctype: "Crop Protocol",
-  description: "What a variety should produce: density, weeks to bending, flushes and stems per plant.",
-  fields: ["name", "variety_item", "crop_type", "plants_per_sqm", "weeks_to_first_bending", "productive_life_weeks", "weeks_between_cuts", "total_stems_per_plant_life"],
-  order_by: "name asc",
-  itemColumns: ["variety_item"],
-  columns: [
-    { key: "name", label: "Protocol" },
-    { key: "variety_item", label: "Variety" },
-    { key: "crop_type", label: "Crop type" },
-    { key: "plants_per_sqm", label: "Plants /m²", num: true },
-    { key: "weeks_to_first_bending", label: "Weeks to 1st bend", num: true },
-    { key: "productive_life_weeks", label: "Life (weeks)", num: true },
-    { key: "weeks_between_cuts", label: "Weeks between cuts", num: true },
-    { key: "total_stems_per_plant_life", label: "Stems /plant life", num: true },
-  ],
-};
 
 const CUT_STAGES: ListConfig = {
   title: "Cut Stages",
@@ -206,6 +205,8 @@ const PLANTING_CALENDARS: ListConfig = {
   fields: ["name", "variety", "block", "farm", "calendar_status", "workflow_state", "planting_date", "actual_planting_date", "beds", "plants", "net_area_sqm", "expected_stems_life"],
   order_by: "planting_date desc",
   itemColumns: ["variety"],
+  farmField: "farm",
+  blockField: "block",
   columns: [
     { key: "name", label: "Calendar" },
     { key: "variety", label: "Variety" },
@@ -222,30 +223,50 @@ const PLANTING_CALENDARS: ListConfig = {
   ],
 };
 
-const PROTOCOL_VERSIONS: ListConfig = {
-  title: "Protocol Versions",
-  doctype: "Crop Protocol Version",
-  description: "Every approved snapshot of a crop protocol; the current one is what plans and cycles run on.",
-  fields: ["name", "variety", "farm", "version", "version_status", "workflow_state", "is_current", "effective_from", "plants_per_sqm_net", "total_weeks_in_ground", "total_stems_per_plant_life"],
+const BED_WORK_ORDERS: ListConfig = {
+  title: "Bed Work Orders",
+  doctype: "Bed Work Order",
+  description: "Uprooting and replanting jobs over a run of beds, with the progress logged against each.",
+  fields: ["name", "work_type", "crop_cycle", "block", "farm", "from_bed", "to_bed", "total_beds", "beds_done", "pct_complete", "status"],
   order_by: "modified desc",
-  itemColumns: ["variety"],
+  farmField: "farm",
+  blockField: "block",
   columns: [
-    { key: "name", label: "Version" },
-    { key: "variety", label: "Variety" },
+    { key: "name", label: "Job" },
+    { key: "work_type", label: "Work" },
+    { key: "crop_cycle", label: "Crop cycle" },
+    { key: "block", label: "Block" },
     { key: "farm", label: "Farm" },
-    { key: "version", label: "No.", num: true },
-    { key: "version_status", label: "Status" },
-    { key: "is_current", label: "Current", fmt: (v) => (v ? "Yes" : "") },
-    { key: "effective_from", label: "From", fmt: date },
-    { key: "plants_per_sqm_net", label: "Plants /m²", num: true },
-    { key: "total_weeks_in_ground", label: "Weeks in ground", num: true },
-    { key: "total_stems_per_plant_life", label: "Stems /plant life", num: true },
+    { key: "from_bed", label: "From bed", num: true },
+    { key: "to_bed", label: "To bed", num: true },
+    { key: "total_beds", label: "Beds", num: true },
+    { key: "beds_done", label: "Done", num: true },
+    { key: "pct_complete", label: "Complete %", num: true },
+    { key: "status", label: "Status" },
+  ],
+};
+
+const BLOCK_CHANGES: ListConfig = {
+  title: "Block Changes",
+  doctype: "Block Change Request",
+  description: "Requests to split a block or recombine blocks: justified, approved by a manager, then executed.",
+  fields: ["name", "request_type", "farm", "effective_date", "source_area_ha", "result_area_ha", "status"],
+  order_by: "modified desc",
+  farmField: "farm",
+  columns: [
+    { key: "name", label: "Request" },
+    { key: "request_type", label: "Type" },
+    { key: "farm", label: "Farm" },
+    { key: "effective_date", label: "Effective", fmt: date },
+    { key: "source_area_ha", label: "From (ha)", num: true },
+    { key: "result_area_ha", label: "To (ha)", num: true },
+    { key: "status", label: "Status" },
   ],
 };
 
 export const PlantingCalendars = () => <FlowerList cfg={PLANTING_CALENDARS} />;
-export const ProtocolVersions = () => <FlowerList cfg={PROTOCOL_VERSIONS} />;
-export const Protocols = () => <FlowerList cfg={PROTOCOLS} />;
 export const CutStages = () => <FlowerList cfg={CUT_STAGES} />;
 export const PlanForm = () => <FlowerList cfg={PLAN_FORMS} />;
 export const Harvesting = () => <FlowerList cfg={HARVESTING} />;
+export const BedWorkOrders = () => <FlowerList cfg={BED_WORK_ORDERS} />;
+export const BlockChanges = () => <FlowerList cfg={BLOCK_CHANGES} />;

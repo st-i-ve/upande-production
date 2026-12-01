@@ -7,6 +7,8 @@ import {
   Droplets,
   Home,
   Scissors,
+  Shovel,
+  GitMerge,
   ScrollText,
   PackageCheck,
   Landmark,
@@ -84,6 +86,8 @@ const ICONS: Record<View, IconType> = {
   allocations: RouteIcon,
   scan: ScanLine,
   silage: Wheat,
+  "bed-work-orders": Shovel,
+  "block-changes": GitMerge,
 };
 
 /** Machines are farm-wide: every crop's sidebar has them, flower crops included. */
@@ -92,7 +96,7 @@ export const MACHINE_VIEWS: View[] = ["machines", "allocations", "scan"];
 /** The screens a flower crop has (and only those): the Crop Production ones, ported. */
 export const FLOWER_VIEWS: View[] = [
   "flower-overview", "greenhouses", "flower-cycles", "protocols", "cut-stages", "plan-form", "harvesting", "farm-map",
-  "planting-calendars", "protocol-versions",
+  "planting-calendars", "bed-work-orders", "block-changes",
 ];
 
 /** The view a crop opens on. */
@@ -133,8 +137,8 @@ const GROUPS: { label: string; views: View[] }[] = [
 
 const FLOWER_GROUPS: { label: string; views: View[] }[] = [
   { label: "Overview", views: ["flower-overview"] },
-  { label: "Crop setup", views: ["protocols", "protocol-versions", "cut-stages"] },
-  { label: "Planting and beds", views: ["greenhouses", "flower-cycles", "farm-map"] },
+  { label: "Crop setup", views: ["protocols", "approvals", "cut-stages"] },
+  { label: "Planting and beds", views: ["greenhouses", "flower-cycles", "bed-work-orders", "block-changes", "farm-map"] },
   { label: "Planning and harvest", views: ["planting-calendars", "plan-form", "harvesting"] },
   { label: "Machines", views: MACHINE_VIEWS },
 ];
@@ -147,6 +151,8 @@ export function viewAllowed(
   // Flower crops have their own screens and none of the others; nobody else has theirs.
   if (MACHINE_VIEWS.includes(view)) return true;
   const flower = isFlowerCrop(crop as Parameters<typeof isFlowerCrop>[0]);
+  // Protocol versions waiting for a manager arrive on Approvals for every crop, flowers included.
+  if (view === "approvals") return true;
   if (FLOWER_VIEWS.includes(view)) return flower;
   if (flower) return false;
   // Dry matter tests follow the crop's setting; avocado keeps its own Dry Matter page.

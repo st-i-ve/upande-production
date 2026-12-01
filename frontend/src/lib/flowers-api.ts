@@ -108,7 +108,13 @@ export interface FlowerData {
   };
 }
 
-export const flowerData = (crop: string) => call<FlowerData>("upande_production.api.flowers.flower_data", { crop });
+/** `farm` / `block` (greenhouse in greenhouse mode) narrow the units, cycles and totals on the server. */
+export const flowerData = (crop: string, filter: { farm?: string; block?: string } = {}) =>
+  call<FlowerData>("upande_production.api.flowers.flower_data", {
+    crop,
+    ...(filter.farm ? { farm: filter.farm } : {}),
+    ...(filter.block ? { block: filter.block } : {}),
+  });
 
 /** {item code: item_name}: the lists that carry only codes (protocols) show the names. */
 export async function itemNames(codes: string[]): Promise<Record<string, string>> {

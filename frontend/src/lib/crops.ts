@@ -114,7 +114,7 @@ export function viewLabel(view: View, crop?: Pick<Crop, "unit_label"> | null): s
     case "flower-cycles":
       return "Crop Cycles";
     case "protocols":
-      return "Crop Protocols";
+      return "Protocols";
     case "cut-stages":
       return "Cut Stages";
     case "plan-form":
@@ -135,6 +135,10 @@ export function viewLabel(view: View, crop?: Pick<Crop, "unit_label"> | null): s
       return "Scan a machine";
     case "silage":
       return "Silage";
+    case "bed-work-orders":
+      return "Bed Work Orders";
+    case "block-changes":
+      return "Block Changes";
   }
 }
 

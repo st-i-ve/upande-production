@@ -5,10 +5,12 @@ import { RefreshButton } from "@/components/RefreshButton";
 import { ScrollTable, STICKY_HEAD } from "@/components/ScrollTable";
 import { SearchInput } from "@/components/SearchInput";
 import { useToast } from "@/components/Toast";
+import { FarmBlockFilter } from "@/components/flowers/FarmBlockFilter";
 import { EmptyNote, Panel } from "@/components/overview/Panel";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useCurrentCrop } from "@/lib/crops";
-import { classicDoc, classicList } from "@/lib/flowers-api";
+import { classicList } from "@/lib/flowers-api";
+import { RecordLink, rowOpens } from "@/components/flowers/record/RecordLink";
 import { useFlowerData } from "@/lib/use-flower-data";
 import { ClassicLink } from "./ClassicLink";
 import { unitWord } from "./unit-words";
@@ -34,6 +36,7 @@ export function Greenhouses() {
       description={`${word.plural} and their beds, with the plants standing in them.`}
       actions={
         <>
+          <FarmBlockFilter />
           <SearchInput value={q} onChange={setQ} placeholder={`Search ${word.plural.toLowerCase()}`} className="w-56" />
           <ClassicLink href={classicList(word.doctype)} />
           <RefreshButton onClick={() => void reload()} loading={loading} label={word.plural.toLowerCase()} />
@@ -57,8 +60,8 @@ export function Greenhouses() {
               </TableHeader>
               <TableBody>
                 {rows.map((u) => (
-                  <TableRow key={u.name}>
-                    <TableCell><a className="font-medium text-[var(--sd-ink)] hover:underline" href={classicDoc(word.doctype, u.name)}>{u.label}</a></TableCell>
+                  <TableRow key={u.name} {...rowOpens(word.doctype, u.name)}>
+                    <TableCell><RecordLink doctype={word.doctype} name={u.name}>{u.label}</RecordLink></TableCell>
                     <TableCell>{u.farm || "—"}</TableCell>
                     <TableCell className="text-right tabular-nums">{n(u.beds)}</TableCell>
                     <TableCell className="text-right tabular-nums">{n(u.plants)}</TableCell>
@@ -82,7 +85,8 @@ export function FlowerCycles() {
   const crop = useCurrentCrop();
   const toast = useToast();
   const { data, loading, reload } = useFlowerData(crop.name, (m) => toast(m, "error"));
-  const [q, setQ] = useState("");
+  // `?q=` seeds the search (the protocol modal links here with its variety's name).
+  const [q, setQ] = useState(() => new URLSearchParams(window.location.hash.split("?")[1] ?? "").get("q") ?? "");
   const word = unitWord(data?.mode);
   const rows = useMemo(
     () => (data?.cycles ?? []).filter((c) => match(q, c.name, c.variety_name, c.variety, c.unit, c.farm, c.product)),
@@ -96,6 +100,7 @@ export function FlowerCycles() {
       description={`Each cycle is one variety planted in one ${word.singular.toLowerCase()}'s bed range, from planting to uprooting.`}
       actions={
         <>
+          <FarmBlockFilter />
           <SearchInput value={q} onChange={setQ} placeholder="Search crop cycles" className="w-56" />
           <ClassicLink href={classicList("Crop Cycle")} />
           <RefreshButton onClick={() => void reload()} loading={loading} label="crop cycles" />
@@ -119,11 +124,11 @@ export function FlowerCycles() {
               </TableHeader>
               <TableBody>
                 {rows.map((c) => (
-                  <TableRow key={c.name}>
-                    <TableCell><a className="font-medium text-[var(--sd-ink)] hover:underline" href={classicDoc("Crop Cycle", c.name)}>{c.name}</a></TableCell>
+                  <TableRow key={c.name} {...rowOpens("Crop Cycle", c.name)}>
+                    <TableCell><RecordLink doctype="Crop Cycle" name={c.name} /></TableCell>
                     <TableCell title={c.variety ? `Item ${c.variety}` : undefined}>{c.variety_name || "—"}</TableCell>
                     <TableCell>{c.product || "—"}</TableCell>
-                    <TableCell>{c.unit || "—"}</TableCell>
+                    <TableCell>{c.unit ? <RecordLink doctype={c.unit_kind === "block" ? "Block" : "Greenhouse"} name={c.unit} /> : "—"}</TableCell>
                     <TableCell>{c.farm || "—"}</TableCell>
                     <TableCell>{c.status || "—"}</TableCell>
                     <TableCell>{c.planting_date || "—"}</TableCell>

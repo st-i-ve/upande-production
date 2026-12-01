@@ -1,0 +1,92 @@
+[
+ {
+  "app": "upande_production",
+  "charts": [],
+  "content": "[{\"id\": \"nav_0\", \"type\": \"custom_block\", \"data\": {\"custom_block_name\": \"Production Navigation\", \"col\": 12}}, {\"id\": \"nav_1\", \"type\": \"custom_block\", \"data\": {\"custom_block_name\": \"Agriculture Navigation\", \"col\": 12}}]",
+  "custom_blocks": [
+   {
+    "custom_block_name": "Production Navigation",
+    "label": "Production Navigation"
+   },
+   {
+    "custom_block_name": "Agriculture Navigation",
+    "label": "Agriculture Navigation"
+   }
+  ],
+  "docstatus": 0,
+  "doctype": "Workspace",
+  "external_link": null,
+  "for_user": "",
+  "hide_custom": 0,
+  "icon": "leaf",
+  "indicator_color": null,
+  "is_hidden": 0,
+  "label": "Agriculture",
+  "link_to": null,
+  "link_type": null,
+  "links": [],
+  "modified": "2026-06-20 23:58:35.538556",
+  "module": "Crop Production",
+  "name": "Agriculture",
+  "number_cards": [],
+  "parent_page": null,
+  "public": 1,
+  "quick_lists": [],
+  "restrict_to_domain": null,
+  "roles": [],
+  "sequence_id": 0.0,
+  "shortcuts": [],
+  "title": "Agriculture",
+  "type": "Workspace"
+ },
+ {
+  "app": "upande_production",
+  "charts": [],
+  "content": "[{\"id\": \"nav_0\", \"type\": \"custom_block\", \"data\": {\"custom_block_name\": \"Production Navigation\", \"col\": 12}}, {\"id\": \"nav_1\", \"type\": \"custom_block\", \"data\": {\"custom_block_name\": \"Roses Production Navigation\", \"col\": 12}}]",
+  "custom_blocks": [
+   {
+    "custom_block_name": "Production Navigation",
+    "label": "Production Navigation"
+   },
+   {
+    "custom_block_name": "Roses Production Navigation",
+    "label": "Roses Production Navigation"
+   }
+  ],
+  "docstatus": 0,
+  "doctype": "Workspace",
+  "external_link": null,
+  "for_user": null,
+  "hide_custom": 0,
+  "icon": "flower",
+  "indicator_color": "pink",
+  "is_hidden": 0,
+  "label": "Roses Production",
+  "link_to": null,
+  "link_type": "DocType",
+  "links": [],
+  "modified": "2026-08-20 13:13:14.514540",
+  "module": "Crop Production",
+  "name": "Roses Production",
+  "number_cards": [],
+  "parent_page": null,
+  "public": 1,
+  "quick_lists": [],
+  "restrict_to_domain": null,
+  "roles": [
+   {
+    "role": "Agriculture User"
+   },
+   {
+    "role": "Agriculture Manager"
+   },
+   {
+    "role": "System Manager"
+   }
+  ],
+  "sequence_id": 1.0,
+  "shortcuts": [],
+  "title": "Roses Production",
+  "type": "Workspace"
+ }
+]
