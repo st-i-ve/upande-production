@@ -8,6 +8,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { isError } from "@/lib/frappe";
 import { getSupervisor, type SupervisorDetail } from "@/lib/supervisors-api";
 import { cn } from "@/lib/utils";
+import { labourLabel, labourWords } from "../../lib/labour-term";
 
 /** One supervisor in a modal: this week's blocks and activities, task counts and the casual labourers they run. */
 export function SupervisorDialog({
@@ -102,11 +103,11 @@ export function SupervisorDialog({
             </section>
 
             <section>
-              <h3 className="mb-2 text-[13px] font-semibold text-[var(--sd-ink)]">Casual labourers ({data.crew_hidden ? data.crew_count : data.labourers.length})</h3>
+              <h3 className="mb-2 text-[13px] font-semibold text-[var(--sd-ink)]">{labourLabel().plural} ({data.crew_hidden ? data.crew_count : data.labourers.length})</h3>
               {data.crew_hidden ? (
                 <p className="text-[13px] text-[var(--sd-muted)]">The crew list is only shown to managers and to the supervisor themself.</p>
               ) : data.labourers.length === 0 ? (
-                <p className="text-[13px] text-[var(--sd-muted)]">No casual labourers are assigned to this supervisor.</p>
+                <p className="text-[13px] text-[var(--sd-muted)]">No {labourWords().plural} are assigned to this supervisor.</p>
               ) : (
                 <ul className="grid gap-2 sm:grid-cols-2">
                   {data.labourers.map((l) => (

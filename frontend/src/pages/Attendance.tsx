@@ -20,6 +20,7 @@ import {
 } from "@/lib/labourpay-api";
 import { useLabourMode } from "@/lib/use-labour-mode";
 import { cn, matchesQuery, todayISO } from "@/lib/utils";
+import { labourWords } from "../lib/labour-term";
 
 type Marks = Record<string, AttendanceStatus | "">;
 
@@ -172,7 +173,7 @@ export function Attendance() {
           </div>
         ) : !waiting && !shown.length ? (
           <div className="px-5">
-            <EmptyNote>{people?.length ? "Nobody matches this search." : "No active casual labourers on the roster."}</EmptyNote>
+            <EmptyNote>{people?.length ? "Nobody matches this search." : `No active ${labourWords().plural} on the roster.`}</EmptyNote>
           </div>
         ) : (
           <div className="overflow-x-auto">

@@ -175,7 +175,19 @@ def get_bootstrap():
 		"is_assistant_manager": is_assistant_manager(),
 		"assistant_step": assistant_step_on(),
 		"can_read_cycle_requests": bool(frappe.has_permission("Production Cycle Change Request", "read")),
+		"labour_term": labour_term(),
 	}
+
+
+# the farm's word for its casual workers (Production Settings > Labour Term), singular and plural
+LABOUR_TERMS = {"Casual Labourers": "Casual Labourer", "Value Adders": "Value Adder"}
+
+
+def labour_term():
+	plural = frappe.db.get_single_value("Production Settings", "labour_term") or "Casual Labourers"
+	if plural not in LABOUR_TERMS:
+		plural = "Casual Labourers"
+	return {"plural": plural, "singular": LABOUR_TERMS[plural]}
 
 
 # -- overview, units, cycles -------------------------------------------------

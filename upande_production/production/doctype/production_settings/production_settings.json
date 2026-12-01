@@ -27,6 +27,7 @@
   "silage_column",
   "silage_labour_day_rate",
   "labour_section",
+  "labour_term",
   "labour_mode",
   "pay_period",
   "pay_week_starts_on",
@@ -174,6 +175,14 @@
    "label": "Labour & Pay"
   },
   {
+   "fieldname": "labour_term",
+   "fieldtype": "Select",
+   "label": "Labour Term",
+   "options": "Casual Labourers\nValue Adders",
+   "default": "Casual Labourers",
+   "description": "The word this farm uses for its casual workers. Every screen, heading and the default designation follow it (Mutara: Casual Labourers; Margin Par: Value Adders)."
+  },
+  {
    "fieldname": "labour_mode",
    "fieldtype": "Select",
    "label": "Labour Mode",
@@ -263,7 +272,7 @@
  ],
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-11-16 09:00:00.000000",
+ "modified": "2026-12-01 10:13:55.675550",
  "modified_by": "Administrator",
  "module": "Production",
  "name": "Production Settings",

@@ -10,6 +10,7 @@ import type { ApprovalGroup, ResubmitEdit } from "@/lib/approvals-api";
 import { TargetBadge } from "@/components/casuallabourers/TargetBadge";
 import { kes, shortDate, trimQty } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { labourLabel } from "../../lib/labour-term";
 
 const PILL = "inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-[12px] font-medium transition-colors disabled:opacity-50";
 
@@ -121,7 +122,7 @@ export function ApprovalCard({
         <table className="w-full min-w-[420px] text-[12.5px]">
           <thead>
             <tr className="text-left text-[10.5px] uppercase tracking-wider text-[var(--sd-quiet)]">
-              <th className="pb-1.5 pr-3 font-medium">Casual labourer</th>
+              <th className="pb-1.5 pr-3 font-medium">{labourLabel().singular}</th>
               <th className="pb-1.5 pr-3 text-right font-medium">Qty{g.uom ? ` (${g.uom})` : ""}</th>
               <th className="pb-1.5 pr-3 text-right font-medium">Day vs target</th>
               {showPay && <th className="pb-1.5 pr-3 text-right font-medium">Rate</th>}

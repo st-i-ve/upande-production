@@ -23,6 +23,7 @@ import { isError } from "@/lib/frappe";
 import { fmt, lastFourWeeks } from "@/lib/people";
 import { labourerPeople, type LabourerPeople, type LabourerPerson } from "@/lib/people-api";
 import { todayISO } from "@/lib/utils";
+import { labourTerm, labourWords } from "../lib/labour-term";
 
 const defaultRange = (): DateRange => lastFourWeeks();
 
@@ -172,7 +173,7 @@ export function CasualLabourers() {
         <Download className="h-4 w-4" strokeWidth={1.75} />
         Export CSV
       </ToolbarButton>
-      <RefreshButton onClick={reload} loading={loading} label="casual labourers" />
+      <RefreshButton onClick={reload} loading={loading} label={labourWords().plural} />
     </>
   );
 
@@ -180,10 +181,10 @@ export function CasualLabourers() {
   const uom = selected?.output_uom ?? "";
   return (
     <PageShell
-      title="Casual Labourers"
+      title={labourTerm().plural}
       eyebrow={crop.name}
       actions={actions}
-      description="Each casual labourer's days, output and returns over the period, against the farm median."
+      description={`Each ${labourWords().singular}'s days, output and returns over the period, against the farm median.`}
     >
       {error ? (
         <div className="flex flex-col items-start gap-3 text-[13px] text-[var(--sd-muted)]">
@@ -198,7 +199,7 @@ export function CasualLabourers() {
                 <PersonList items={items} selectedId={selected?.employee ?? null} onSelect={setSelectedId} label="Find a labourer" noun="labourers" loading={waiting} />
                 {!waiting && !items.length && (
                   <p className="mt-2 text-[12.5px] text-[var(--sd-muted)]">
-                    {data?.people.length ? "No labourers match these filters." : "No casual labourers on the roster yet. Use Add labourers to choose them from the Employee list."}
+                    {data?.people.length ? "No labourers match these filters." : `No ${labourWords().plural} on the roster yet. Use Add labourers to choose them from the Employee list.`}
                   </p>
                 )}
               </CardContent>

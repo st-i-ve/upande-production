@@ -13,6 +13,7 @@ import { getUnit, harvestPatternLabel, type OverviewBlock, type Row, type Unit }
 import { isError } from "@/lib/frappe";
 import { ha, kes, qty, shortDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
+import { labourLabel } from "../../lib/labour-term";
 
 const str = (v: unknown) => (v == null || v === "" ? "—" : String(v));
 
@@ -206,7 +207,7 @@ export function UnitDrawer({
                     <thead>
                       <tr className={THEAD_ROW}>
                         <th className={TH}>Date</th>
-                        <th className={TH}>Casual labourer</th>
+                        <th className={TH}>{labourLabel().singular}</th>
                         <th className={TH}>Operation</th>
                         <th className={THR}>Qty</th>
                         {canSeePay && <th className={THR}>Pay</th>}

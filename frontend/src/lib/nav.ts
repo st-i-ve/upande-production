@@ -81,7 +81,6 @@ const ICONS: Record<View, IconType> = {
   harvesting: PackageCheck,
   "farm-map": MapIcon,
   "planting-calendars": CalendarRange,
-  "protocol-versions": ScrollText,
   machines: Tractor,
   allocations: RouteIcon,
   scan: ScanLine,

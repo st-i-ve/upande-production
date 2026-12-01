@@ -24,6 +24,7 @@ import { recordTaskWork, type PlanTask, type CasualLabourer } from "@/lib/api";
 import { isError } from "@/lib/frappe";
 import { money, q as fmtQty, rowDate as shortDate } from "@/components/plan/fmt";
 import { cn, num } from "@/lib/utils";
+import { labourLabel, labourWords } from "../../lib/labour-term";
 
 interface EntryRow {
   key: number;
@@ -171,7 +172,7 @@ export function TickOffDialog({
         )}
 
         <div className="flex flex-col gap-2">
-          <Label>Add casual labourers</Label>
+          <Label>Add {labourWords().plural}</Label>
           {rows.map((r) => {
             const line = rate == null ? null : num(r.qty) * rate;
             return (
@@ -182,7 +183,7 @@ export function TickOffDialog({
                     options={options}
                     onChange={(v) => patch(r.key, { employee: v })}
                     placeholder="Choose a person"
-                    label="Casual labourer"
+                    label={labourLabel().singular}
                   />
                 </div>
                 <Input
@@ -225,7 +226,7 @@ export function TickOffDialog({
               size="sm"
               onClick={() => setRows((all) => [...all, { key: Date.now() + ++seq.current, employee: "", qty: "" }])}
             >
-              <Plus className="h-3.5 w-3.5" /> Add casual labourer
+              <Plus className="h-3.5 w-3.5" /> Add {labourWords().singular}
             </Button>
             {preview != null && filled.length > 0 && (
               <span className="text-[13px] tabular-nums text-[var(--sd-muted)]">

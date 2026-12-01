@@ -11,6 +11,7 @@ import { Apple, Carrot, Leaf, Sprout } from "lucide-react";
 import { getBootstrap, type Boot, type Crop } from "@/lib/api";
 import { isError } from "@/lib/frappe";
 import { useRoute, type View } from "@/lib/router";
+import { labourTerm, setLabourTerm } from "./labour-term";
 
 type IconType = React.ComponentType<{ className?: string; style?: React.CSSProperties }>;
 
@@ -70,7 +71,7 @@ export function viewLabel(view: View, crop?: Pick<Crop, "unit_label"> | null): s
     case "plan":
       return "Weekly Plan";
     case "casual-labourers":
-      return "Casual Labourers";
+      return labourTerm().plural;
     case "supervisors":
       return "Supervisors";
     case "attendance":
@@ -125,8 +126,6 @@ export function viewLabel(view: View, crop?: Pick<Crop, "unit_label"> | null): s
       return "Farm Map";
     case "planting-calendars":
       return "Planting Calendars";
-    case "protocol-versions":
-      return "Protocol Versions";
     case "machines":
       return "Machines";
     case "allocations":
@@ -151,6 +150,7 @@ export function loadBootstrap(force = false) {
   if (!cache || force) {
     cache = getBootstrap().then((r) => {
       if (isError(r)) cache = null;
+      else setLabourTerm((r as Boot).labour_term);
       return r as Boot | { error: string };
     });
   }

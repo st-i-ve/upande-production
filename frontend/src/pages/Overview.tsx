@@ -25,6 +25,7 @@ import { kes, qty } from "@/lib/format";
 import { getOverviewExtras, type BlockExtra, type OverviewExtras } from "@/lib/overview-api";
 import { routeHash } from "@/lib/router";
 import { matchesQuery } from "@/lib/utils";
+import { labourWords } from "../lib/labour-term";
 
 /** The crop at a glance: this week's work, the season's harvest, the next
  *  four weeks of forecast, and where each unit stands. */
@@ -133,7 +134,7 @@ export function Overview() {
           <KpiCard
             label="Labour this month"
             value={t ? kes(t.labour_cost_mtd) : "—"}
-            hint="casual labourer pay, month to date"
+            hint={`${labourWords().singular} pay, month to date`}
             series={trend?.some((w) => w.labour != null) ? series((w) => w.labour ?? 0) : undefined}
             loading={waiting}
           />

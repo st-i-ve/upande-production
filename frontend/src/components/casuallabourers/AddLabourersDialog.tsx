@@ -12,11 +12,13 @@ import { SearchInput } from "@/components/SearchInput";
 import { isError } from "@/lib/frappe";
 import { addLabourers, candidateEmployees, getSupervisorOptions, type Candidate } from "@/lib/labourers-api";
 import { cn } from "@/lib/utils";
+import { labourTerm, labourWords } from "../../lib/labour-term";
 
-const DEFAULT_DESIGNATION = "Casual Labourer";
+/** The designation the list starts on: the farm's word, singular ("Casual Labourer", "Value Adder"). */
+const defaultDesignation = () => labourTerm().singular;
 
 /** Pick any number of existing Employees to put on the casual labour roster. The list is filtered
- *  by department and designation (default: Casual Labourer) and searchable; people already on the
+ *  by department and designation (default: the farm's labour term, e.g. Casual Labourer) and searchable; people already on the
  *  roster are not offered. */
 export function AddLabourersDialog({
   open,
@@ -32,7 +34,7 @@ export function AddLabourersDialog({
   const [departments, setDepartments] = useState<string[]>([]);
   const [designations, setDesignations] = useState<string[]>([]);
   const [department, setDepartment] = useState("");
-  const [designation, setDesignation] = useState(DEFAULT_DESIGNATION);
+  const [designation, setDesignation] = useState(defaultDesignation);
   const [search, setSearch] = useState("");
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [supervisor, setSupervisor] = useState("");
@@ -121,7 +123,7 @@ export function AddLabourersDialog({
     <Dialog open={open} onOpenChange={(o) => !busy && onOpenChange(o)}>
       <DialogContent className="max-w-3xl">
         <DialogHeader>
-          <DialogTitle>Add casual labourers</DialogTitle>
+          <DialogTitle>Add {labourWords().plural}</DialogTitle>
           <DialogDescription>
             Choose people from the Employee list. Filter by department or designation, then tick as many as you need.
           </DialogDescription>

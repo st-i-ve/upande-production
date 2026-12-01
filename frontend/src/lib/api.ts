@@ -12,6 +12,7 @@
 import type { Bands } from "@/lib/bands";
 import { call, type Envelope } from "@/lib/frappe";
 import type { UomQty } from "@/lib/format";
+import type { LabourTerm } from "./labour-term";
 
 const PREFIX = "upande_production.api.production.";
 const rpc = <T>(name: string, args: Record<string, unknown> = {}): Promise<Envelope<T>> =>
@@ -85,6 +86,8 @@ export interface Boot {
   assistant_step?: boolean;
   /** May read cycle change requests (hidden Approvals tab otherwise). */
   can_read_cycle_requests?: boolean;
+  /** The farm's word for its casual workers (Production Settings > Labour Term). */
+  labour_term?: LabourTerm;
 }
 
 export const getBootstrap = () => rpc<Boot>("get_bootstrap");

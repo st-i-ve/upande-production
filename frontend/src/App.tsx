@@ -154,7 +154,6 @@ const PAGES: Record<View, React.ComponentType> = {
   harvesting: Harvesting,
   "farm-map": FarmMap,
   "planting-calendars": PlantingCalendars,
-  "protocol-versions": ProtocolVersions,
   machines: Machines,
   allocations: Allocations,
   scan: ScanMachine,

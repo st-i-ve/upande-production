@@ -20,8 +20,7 @@ import {
   saveProtocolDraft,
   sendBackProtocol,
   submitForApproval,
-  type ProtocolFamily,
-} from "@/lib/protocols-api";
+  type ProtocolFamily, retireProtocol, unretireProtocol } from "@/lib/protocols-api";
 import { APPROVALS_CHANGED } from "@/pages/Approvals";
 import { useCurrentCrop, viewLabel } from "@/lib/crops";
 import { isError } from "@/lib/frappe";
@@ -98,6 +97,8 @@ export function FlowerProtocols() {
       approve: (v) => void run(approveProtocol(v.name), "Approved. This version is now active."),
       sendBack: (v, note) => void run(sendBackProtocol(v.name, note), "Sent back to draft."),
       saveDraft: (v, tables) => void run(saveProtocolDraft({ name: v.name, ...tables }), "Draft saved."),
+      retire: (v, reason) => void run(retireProtocol(v.name, reason), "Retired. New cycles and plans no longer use it."),
+      unretire: (v) => void run(unretireProtocol(v.name), "Un-retired. This version is active again."),
     }),
     [run],
   );
