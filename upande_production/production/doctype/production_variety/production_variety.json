@@ -49,7 +49,19 @@
   "stages",
   "water_section",
   "irrigation_mm_week",
-  "notes"
+  "notes",
+  "planning_section",
+  "growing_cycle_type",
+  "weeks_in_ground",
+  "establishment_weeks",
+  "total_flushes",
+  "planning_column",
+  "stems_per_plant_life",
+  "stems_per_cut",
+  "field_losses_pct",
+  "harvest_weeks_per_year",
+  "flushes",
+  "grade_mix"
  ],
  "fields": [
   {
@@ -153,6 +165,74 @@
    "fieldname": "notes",
    "fieldtype": "Small Text",
    "label": "Notes"
+  },
+  {
+   "fieldname": "planning_section",
+   "fieldtype": "Section Break",
+   "label": "Flushes, yield and grades",
+   "collapsible": 1,
+   "description": "What the variety does over its life: the plan and the stem forecast are built from these. Flowers mostly; other crops may leave them blank."
+  },
+  {
+   "fieldname": "growing_cycle_type",
+   "fieldtype": "Select",
+   "label": "Growing cycle type",
+   "options": "\nSingle harvest\nMulti-flush (cutback between flushes)\nPerennial - distinct flushes\nPerennial - continuous"
+  },
+  {
+   "fieldname": "weeks_in_ground",
+   "fieldtype": "Int",
+   "label": "Weeks in ground",
+   "description": "Planting to uprooting."
+  },
+  {
+   "fieldname": "establishment_weeks",
+   "fieldtype": "Int",
+   "label": "Establishment period (weeks)",
+   "description": "Weeks from planting until the crop is established and the cultural activities begin."
+  },
+  {
+   "fieldname": "total_flushes",
+   "fieldtype": "Int",
+   "label": "Flushes per planting"
+  },
+  {
+   "fieldname": "planning_column",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "stems_per_plant_life",
+   "fieldtype": "Float",
+   "label": "Stems per plant (whole life)",
+   "precision": "2"
+  },
+  {
+   "fieldname": "stems_per_cut",
+   "fieldtype": "Float",
+   "label": "Stems per cut",
+   "precision": "2"
+  },
+  {
+   "fieldname": "field_losses_pct",
+   "fieldtype": "Percent",
+   "label": "Field losses / rejects"
+  },
+  {
+   "fieldname": "harvest_weeks_per_year",
+   "fieldtype": "Int",
+   "label": "Harvest weeks per year"
+  },
+  {
+   "fieldname": "flushes",
+   "fieldtype": "Table",
+   "label": "Flush schedule (yield curve)",
+   "options": "Production Variety Flush"
+  },
+  {
+   "fieldname": "grade_mix",
+   "fieldtype": "Table",
+   "label": "Grade mix",
+   "options": "Production Variety Grade"
   },
   {
    "fieldname": "template_section",
@@ -327,7 +407,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-11-27 12:00:00.000000",
+ "modified": "2026-12-01 11:45:41.659497",
  "modified_by": "Administrator",
  "module": "Production",
  "name": "Production Variety",

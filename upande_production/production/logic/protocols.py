@@ -21,9 +21,17 @@ KEY_FIELDS = ("operation", "week", "repeats", "planned_qty", "description")
 CULTURAL_FIELDS = ("operation", "schedule", "interval_weeks", "times_per_week", "establishment_period_weeks", "pre_harvest_interval_days",
 	"occurrences", "planned_qty", "description")
 TABLES = {"key_activities": KEY_FIELDS, "cultural_activities": CULTURAL_FIELDS}
+# How a farm grows the variety (beds, lighting, harvest split, feeding): copied into every new version like the
+# activities, edited on a Draft, compared between versions. What the variety itself does is on Production Variety.
+PRACTICE_FIELDS = ("farm", "net_bed_m2", "plants_per_bed", "lighting_hours_wet", "lighting_hours_dry", "lighting_window",
+	"crop_height_lights_on_cm", "crop_height_lights_off")
+FEEDING_FIELDS = ("cycle", "week_from", "week_to", "stage", "ec", "ph", "irrigation_dry", "irrigation_wet", "irrigation_unit",
+	"base_feeding", "foliar", "drench_spray", "pre_harvest_interval_days")
+PRACTICE_TABLES = {"harvest_split": ("week", "share_pct"), "feeding_programme": FEEDING_FIELDS}
 TEMPLATE_FIELDS = ("lifespan_years", "harvest_pattern", "harvest_interval_weeks", "is_flowering",
 	"weeks_to_first_flowering", "weeks_flowering_to_harvest", "weeks_to_reflower_after_harvest", "plants_per_m2",
-	"weeks_to_maturity", "flowering_pattern", "flowering_interval_weeks")
+	"weeks_to_maturity", "flowering_pattern", "flowering_interval_weeks", "growing_cycle_type", "weeks_in_ground",
+	"establishment_weeks", "total_flushes", "stems_per_plant_life", "stems_per_cut", "field_losses_pct", "harvest_weeks_per_year")
 TEXT_FIELDS = ("operation", "description", "schedule", "repeats")
 HEAD_FIELDS = ("protocol_name", "item", "variety")
 
@@ -59,6 +67,14 @@ def _tables(doc, with_name=True):
 	return {t: _rows(doc, t, with_name) for t in TABLES}
 
 
+def _practice(doc, with_name=True):
+	"""The protocol's farm practice: its fields and the harvest split and feeding tables."""
+	out = {f: doc.get(f) for f in PRACTICE_FIELDS}
+	for table, fields in PRACTICE_TABLES.items():
+		out[table] = [{**({"name": r.name} if with_name else {}), **{k: r.get(k) for k in fields}} for r in doc.get(table) or []]
+	return out
+
+
 def _template(doc):
 	vals = frappe.db.get_value("Production Variety", doc.variety, list(TEMPLATE_FIELDS),
 		as_dict=True) if doc.variety else None
@@ -66,6 +82,10 @@ def _template(doc):
 	out["flowering_seasons"] = frappe.get_all("Production Variety Flowering Season", filters={
 		"parent": doc.variety, "parenttype": "Production Variety"}, fields=["season_name", "start_month"],
 		order_by="idx asc") if doc.variety and out.get("flowering_pattern") == "Seasonal" else []
+	for table, child, fields in (("flushes", "Production Variety Flush", ["flush_number", "weeks_after_first_flush", "stems_per_plant"]),
+			("grade_mix", "Production Variety Grade", ["grade", "share_pct"])):
+		out[table] = frappe.get_all(child, filters={"parent": doc.variety, "parenttype": "Production Variety", "parentfield": table},
+			fields=fields, order_by="idx asc") if doc.variety else []
 	return out
 
 
@@ -84,7 +104,7 @@ def _row(doc) -> dict:
 		"previous_version": doc.previous_version, "submitted_by": doc.submitted_by,
 		"submitted_at": doc.submitted_at, "approved_by": doc.approved_by, "approved_at": doc.approved_at,
 		"review_note": doc.review_note, "retired_by": doc.get("retired_by"), "retired_at": doc.get("retired_at"),
-		"retire_reason": doc.get("retire_reason"), **_template(doc), **_tables(doc),
+		"retire_reason": doc.get("retire_reason"), **_template(doc), **_tables(doc), **_practice(doc),
 	}
 
 
@@ -124,7 +144,7 @@ def new_version(name) -> dict:
 	doc = frappe.get_doc({
 		"doctype": DT, "protocol_name": f"{base} v{top + 1}", "crop": src.crop, "item": src.item, "variety": src.variety,
 		"version": top + 1, "version_status": "Draft", "protocol_family": fam, "previous_version": src.name,
-		**_tables(src, with_name=False),
+		**_tables(src, with_name=False), **_practice(src, with_name=False),
 	})
 	doc.insert(ignore_permissions=True)
 	return {"name": doc.name, "version": doc.version}
@@ -156,7 +176,7 @@ def create_protocol(crop, protocol_name, variety=None, item=None, copy_from=None
 		src = _doc(copy_from)
 		if src.crop != crop:
 			frappe.throw(_("{0} belongs to another crop and cannot be copied.").format(copy_from), frappe.ValidationError)
-		tables = _tables(src, with_name=False)
+		tables = {**_tables(src, with_name=False), **_practice(src, with_name=False)}
 		item = item or src.item
 		variety = variety or src.variety
 	doc = frappe.get_doc({
@@ -267,12 +287,16 @@ def diff(name) -> dict:
 			out["steps"] += [{"table": table, "change": "added", "operation": r["operation"],
 				"operation_name": label(r["operation"]), "after": r} for r in _rows(doc, table, False)]
 		return out
-	for f in HEAD_FIELDS:
+	for f in HEAD_FIELDS + PRACTICE_FIELDS:
 		a, b = prev.get(f), doc.get(f)
 		if f == "protocol_name":
 			continue  # versions are named v1, v2, ... on purpose
 		if (a or None) != (b or None):
 			out["fields"].append({"field": f, "before": a, "after": b})
+	for table, fields in PRACTICE_TABLES.items():  # whole-table changes: these rows have no operation to key on
+		a, b = _practice(prev, False)[table], _practice(doc, False)[table]
+		if a != b:
+			out["fields"].append({"field": table, "before": len(a), "after": len(b)})
 
 	def keyed(p, table):
 		seen, m = {}, {}
@@ -325,8 +349,9 @@ def pending_counts() -> dict:
 
 
 def save_draft(data) -> dict:
-	"""Edit a Draft's item and its key and cultural tables (row names are ignored). Anything not a
-	Draft is refused."""
+	"""Edit a Draft's item, its key and cultural tables, and its farm practice (PRACTICE_FIELDS and the harvest
+	split and feeding tables). Only what `data` carries is changed; row names are ignored. Anything not a Draft
+	is refused."""
 	import json
 
 	_need_supervisor()
@@ -339,8 +364,11 @@ def save_draft(data) -> dict:
 		frappe.throw(_("A protocol holds no capital activities; budget capital costs on the block."), frappe.ValidationError)
 	if "item" in data:
 		doc.item = data["item"] or None
-	for table, fields in TABLES.items():
+	for table, fields in {**TABLES, **PRACTICE_TABLES}.items():
 		if table in data:
 			doc.set(table, [{k: r.get(k) for k in fields} for r in data[table] or []])
+	for f in PRACTICE_FIELDS:
+		if f in data:
+			doc.set(f, data[f] if data[f] not in ("",) else None)
 	doc.save(ignore_permissions=True)
 	return {"name": doc.name}

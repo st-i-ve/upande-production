@@ -508,3 +508,65 @@ class TestConvertSteps(IntegrationTestCase):
 		self.assertGreaterEqual(backfill_occurrences(), 1)
 		doc.reload()
 		self.assertEqual(doc.cultural_activities[0].occurrences, 4)
+
+
+class TestProtocolPractice(IntegrationTestCase):
+	"""Farm practice on a protocol (beds, lighting, harvest split, feeding): step 4 of the standardisation."""
+
+	@classmethod
+	def setUpClass(cls):
+		super().setUpClass()
+		cls.farm = frappe._dict(name=frappe.db.get_value("Farm", {}, "name"))
+		if not cls.farm.name:
+			raise cls.skipTest(cls, "needs a Farm")
+		cls.sup = _user("tp_supervisor@example.com", "Production Supervisor")
+
+	def setUp(self):
+		self.crop = _make("Production Section", crop_name="TPP Crop", crop_key="tpp-crop", unit_label="Block")
+		self.op = _make("Field Operation", crop=self.crop.name, operation_name="TPP Weeding", category="Other")
+
+	def tearDown(self):
+		frappe.set_user("Administrator")
+		frappe.db.rollback()
+
+	def _with_practice(self, name):
+		return _make("Production Protocol", protocol_name=name, crop=self.crop.name, version_status="Active",
+			key_activities=[{"operation": self.op.name, "week": 2, "planned_qty": 10}],
+			farm=self.farm.name, net_bed_m2=30, plants_per_bed=480, lighting_hours_wet=4, lighting_window="22:00-02:00",
+			harvest_split=[{"week": 15, "share_pct": 40}, {"week": 16, "share_pct": 60}],
+			feeding_programme=[{"cycle": "First cycle", "week_from": 1, "week_to": 6, "ec": 1.6, "ph": 6, "irrigation_dry": 30,
+				"irrigation_wet": 15, "irrigation_unit": "m3 per block", "base_feeding": "CAN 2 kg"}])
+
+	def test_practice_is_copied_into_a_new_version_and_listed(self):
+		a = self._with_practice("TP Practice Copy")
+		v2 = frappe.get_doc("Production Protocol", P.new_version(a.name)["name"])
+		self.assertEqual((v2.farm, v2.net_bed_m2, v2.plants_per_bed, v2.lighting_hours_wet, v2.lighting_window),
+			(self.farm.name, 30, 480, 4, "22:00-02:00"))
+		self.assertEqual([(r.week, r.share_pct) for r in v2.harvest_split], [(15, 40), (16, 60)])
+		self.assertEqual([(r.week_from, r.week_to, r.ec, r.irrigation_unit) for r in v2.feeding_programme], [(1, 6, 1.6, "m3 per block")])
+		row = next(v for f in P.list_protocols(self.crop.name)["families"] for v in f["versions"] if v["name"] == v2.name)
+		self.assertEqual(row["lighting_hours_wet"], 4)
+		self.assertEqual(len(row["feeding_programme"]), 1)
+
+	def test_save_draft_changes_only_the_practice_it_is_sent(self):
+		a = self._with_practice("TP Practice Edit")
+		v2 = P.new_version(a.name)["name"]
+		frappe.set_user(self.sup)
+		P.save_draft({"name": v2, "lighting_hours_dry": 3, "feeding_programme": [{"cycle": "Later cycles", "week_from": 2, "ec": 1.8}]})
+		frappe.set_user("Administrator")
+		d = frappe.get_doc("Production Protocol", v2)
+		self.assertEqual((d.lighting_hours_dry, d.lighting_hours_wet), (3, 4))
+		self.assertEqual([(r.cycle, r.ec) for r in d.feeding_programme], [("Later cycles", 1.8)])
+		self.assertEqual(len(d.harvest_split), 2)  # not sent: untouched
+		changed = {f["field"] for f in P.diff(v2)["fields"]}
+		self.assertTrue({"lighting_hours_dry", "feeding_programme"} <= changed)
+		self.assertNotIn("harvest_split", changed)
+
+	def test_practice_checks(self):
+		bad_split = frappe.get_doc({"doctype": "Production Protocol", "protocol_name": "TP Bad Split", "crop": self.crop.name,
+			"key_activities": [{"operation": self.op.name, "week": 2}], "harvest_split": [{"week": 15, "share_pct": 70}, {"week": 16, "share_pct": 60}]})
+		self.assertRaises(frappe.ValidationError, bad_split.insert)
+		for row in ({"week_from": 5, "week_to": 3}, {"week_from": 1, "ph": 15}, {"week_from": 1, "ec": -1}):
+			doc = frappe.get_doc({"doctype": "Production Protocol", "protocol_name": "TP Bad Feed", "crop": self.crop.name,
+				"key_activities": [{"operation": self.op.name, "week": 2}], "feeding_programme": [row]})
+			self.assertRaises(frappe.ValidationError, doc.insert)

@@ -59,6 +59,48 @@ export interface ProtocolTemplate {
   flowering_pattern?: "Seasonal" | "Interval" | string | null;
   flowering_interval_weeks?: number | null;
   flowering_seasons?: { season_name: string; start_month: string }[];
+  /** What the variety does over its life (Production Variety: flushes, yield and grades). */
+  growing_cycle_type?: string | null;
+  weeks_in_ground?: number | null;
+  establishment_weeks?: number | null;
+  total_flushes?: number | null;
+  stems_per_plant_life?: number | null;
+  stems_per_cut?: number | null;
+  field_losses_pct?: number | null;
+  harvest_weeks_per_year?: number | null;
+  flushes?: { flush_number: number; weeks_after_first_flush: number | null; stems_per_plant: number | null }[];
+  grade_mix?: { grade: string; share_pct: number }[];
+}
+
+/** One week (or week range, or stage) of the feeding and irrigation programme. */
+export interface FeedingRow {
+  cycle: "First cycle" | "Later cycles" | string;
+  week_from: number | null;
+  week_to: number | null;
+  stage: string | null;
+  ec: number | null;
+  ph: number | null;
+  irrigation_dry: number | null;
+  irrigation_wet: number | null;
+  irrigation_unit: string | null;
+  base_feeding: string | null;
+  foliar: string | null;
+  drench_spray: string | null;
+  pre_harvest_interval_days: number | null;
+}
+
+/** How a farm grows the variety: beds, lighting, harvest split and feeding (copied into every new version). */
+export interface ProtocolPractice {
+  farm?: string | null;
+  net_bed_m2?: number | null;
+  plants_per_bed?: number | null;
+  lighting_hours_wet?: number | null;
+  lighting_hours_dry?: number | null;
+  lighting_window?: string | null;
+  crop_height_lights_on_cm?: number | null;
+  crop_height_lights_off?: string | null;
+  harvest_split?: { week: number; share_pct: number }[];
+  feeding_programme?: FeedingRow[];
 }
 
 export interface ProtocolTables {
@@ -66,7 +108,7 @@ export interface ProtocolTables {
   cultural_activities: CulturalActivity[];
 }
 
-export interface ProtocolVersion extends ProtocolTemplate, ProtocolTables {
+export interface ProtocolVersion extends ProtocolTemplate, ProtocolTables, ProtocolPractice {
   /** Document name; pass to every action. */
   name: string;
   protocol_name: string;

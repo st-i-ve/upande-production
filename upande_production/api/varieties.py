@@ -15,7 +15,11 @@ TEMPLATE_FIELDS = [
 	"dry_matter_testing", "dry_matter_on", "dry_matter_from_stage",
 	"is_flowering", "weeks_to_first_flowering", "weeks_flowering_to_harvest", "weeks_to_reflower_after_harvest",
 	"weeks_to_first_harvest", "harvest_window_weeks", "weeks_to_maturity", "flowering_pattern", "flowering_interval_weeks",
+	"growing_cycle_type", "weeks_in_ground", "establishment_weeks", "total_flushes", "stems_per_plant_life", "stems_per_cut",
+	"field_losses_pct", "harvest_weeks_per_year",
 ]
+FLUSH_FIELDS = ["flush_number", "weeks_after_first_flush", "stems_per_plant"]
+GRADE_FIELDS = ["grade", "share_pct"]
 YIELD_AGE_FIELDS = ["age_years", "kg_per_plant"]
 SEASON_FIELDS = ["season_name", "start_month", "weeks_flowering_to_harvest", "crop_share_pct"]
 VARIETY_FIELDS = [
@@ -48,6 +52,9 @@ def list_varieties(crop):
 			filters={"parent": r.name, "parenttype": "Production Variety"}, fields=SEASON_FIELDS, order_by="idx asc")
 		r["yield_by_age"] = frappe.get_all("Production Variety Yield Age",
 			filters={"parent": r.name, "parenttype": "Production Variety"}, fields=YIELD_AGE_FIELDS, order_by="age_years asc")
+		for table, child, fields in (("flushes", "Production Variety Flush", FLUSH_FIELDS), ("grade_mix", "Production Variety Grade", GRADE_FIELDS)):
+			r[table] = frappe.get_all(child, filters={"parent": r.name, "parenttype": "Production Variety", "parentfield": table},
+				fields=fields, order_by="idx asc")
 	return {"varieties": rows}
 
 
@@ -65,6 +72,9 @@ def save_variety(data):
 			frappe.throw(_("Stage {0} needs a length in days.").format(r["stage"]), frappe.ValidationError)
 	if "flowering_seasons" in data:
 		data["flowering_seasons"] = [{k: s.get(k) for k in SEASON_FIELDS if k in s} for s in (data["flowering_seasons"] or [])]
+	for table, fields in (("flushes", FLUSH_FIELDS), ("grade_mix", GRADE_FIELDS)):
+		if table in data:
+			data[table] = [{k: r.get(k) for k in fields if k in r} for r in (data[table] or [])]
 	if "yield_by_age" in data:
 		data["yield_by_age"] = [{k: b.get(k) for k in YIELD_AGE_FIELDS if k in b} for b in (data["yield_by_age"] or [])]
 	return {"name": _save("Production Variety", data, protected=("variety_name",) if data.get("name") else ()).name}

@@ -353,3 +353,33 @@ class TestFloweringPatternDerive(IntegrationTestCase):
 		flowering_pattern_from_reflower.execute()
 		v = frappe.db.get_value("Production Variety", name, ["flowering_pattern", "flowering_interval_weeks"], as_dict=True)
 		self.assertEqual((v.flowering_pattern, v.flowering_interval_weeks), ("Interval", 36))
+
+
+class TestVarietyPlanning(IntegrationTestCase):
+	"""Flushes, yield and grades on a Production Variety (step 4 of the standardisation)."""
+
+	def setUp(self):
+		self.crop = frappe.db.get_value("Production Section", {}, "name")
+		self.item = frappe.db.get_value("Item", {"disabled": 0}, "name")
+		if not (self.crop and self.item):
+			self.skipTest("needs a section and an item")
+
+	def tearDown(self):
+		frappe.db.rollback()
+
+	def _variety(self, **kw):
+		return frappe.get_doc({"doctype": "Production Variety", "variety_name": "TVP Variety", "crop": self.crop, "item": self.item, **kw})
+
+	def test_flushes_and_grades_save_and_are_listed(self):
+		from upande_production.api.varieties import list_varieties
+		v = self._variety(growing_cycle_type="Perennial - distinct flushes", total_flushes=2, stems_per_plant_life=7.5,
+			flushes=[{"flush_number": 1, "weeks_after_first_flush": 0, "stems_per_plant": 3}, {"flush_number": 2, "weeks_after_first_flush": 12, "stems_per_plant": 4.5}],
+			grade_mix=[{"grade": "80cm", "share_pct": 40}, {"grade": "70cm", "share_pct": 60}])
+		v.insert(ignore_permissions=True)
+		row = next(r for r in list_varieties(self.crop)["varieties"] if r["name"] == v.name)
+		self.assertEqual([f["stems_per_plant"] for f in row["flushes"]], [3, 4.5])
+		self.assertEqual([g["grade"] for g in row["grade_mix"]], ["80cm", "70cm"])
+
+	def test_grade_mix_over_100_and_repeated_flush_are_refused(self):
+		self.assertRaises(frappe.ValidationError, self._variety(grade_mix=[{"grade": "80cm", "share_pct": 70}, {"grade": "70cm", "share_pct": 40}]).insert)
+		self.assertRaises(frappe.ValidationError, self._variety(flushes=[{"flush_number": 1}, {"flush_number": 1}]).insert)

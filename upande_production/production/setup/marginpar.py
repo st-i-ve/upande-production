@@ -215,3 +215,116 @@ def seed_flower_protocols(apply=False):
 	report["roses"]["with_growth_stages"] = len(staged)
 	report["roses"]["note"] = "growth stages (not activities) are all a rose Crop Protocol carries; none seeded"
 	return report  # `bench execute` commits
+
+
+# -- Planning figures: Crop Protocol -> Production Variety (what the variety does) and Production Protocol
+# (how the farm grows it). Blanks only: a figure someone has entered is never overwritten.
+
+CYCLE_TYPE = {"Single flush cycle": "Single harvest"}
+# the variety's harvest pattern that its growing cycle type implies (set only while the pattern is the default Once)
+PATTERN = {"Perennial - continuous": "Continuous", "Perennial - distinct flushes": "Interval",
+	"Multi-flush (cutback between flushes)": "Interval", "Single harvest": "Once"}
+# Production Variety field <- Crop Protocol columns, first one that holds a value
+VARIETY_FROM = {
+	"plants_per_m2": ("plants_per_sqm",),
+	"weeks_to_first_harvest": ("custom_sf_first_harvest_offset_weeks", "weeks_to_first_flush"),
+	"harvest_interval_weeks": ("weeks_between_flushes", "flush_interval_weeks"),
+	"weeks_in_ground": ("total_weeks_in_ground", "productive_life_weeks"),
+	"establishment_weeks": ("custom_sf_establishment_weeks",),
+	"total_flushes": ("total_flushes",),
+	"stems_per_plant_life": ("total_stems_per_plant_life",),
+	"stems_per_cut": ("stems_per_cut",),
+	"field_losses_pct": ("reject_pct",),
+	"harvest_weeks_per_year": ("custom_sf_harvest_weeks_per_year",),
+	"growing_cycle_type": ("custom_sf_growing_cycle",),
+}
+PROTOCOL_FROM = {"net_bed_m2": ("custom_sf_sqm_net_per_bed",), "plants_per_bed": ("custom_sf_plants_per_bed",)}
+
+
+def _first(cp, cols):
+	for c in cols:
+		v = cp.get(c)
+		if v not in (None, "", 0, 0.0):
+			return CYCLE_TYPE.get(v, v) if c == "custom_sf_growing_cycle" else v
+	return None
+
+
+def _flushes(cp):
+	rows = frappe.get_all("Summer Flower Protocol Flush", filters={"parent": cp.name, "parenttype": "Crop Protocol"},
+		fields=["flush_number", "weeks_from_planting", "stems_per_plant"], order_by="idx asc") \
+		if frappe.db.table_exists("Summer Flower Protocol Flush") else []
+	if rows:
+		start = min(int(r.weeks_from_planting or 0) for r in rows)
+		return [{"flush_number": r.flush_number, "weeks_after_first_flush": int(r.weeks_from_planting or 0) - start,
+			"stems_per_plant": r.stems_per_plant} for r in rows if r.flush_number]
+	return [{"flush_number": r.flush_number, "weeks_after_first_flush": r.weeks_after_first_flush, "stems_per_plant": r.stems_per_plant}
+		for r in frappe.get_all("Crop Protocol Flush", filters={"parent": cp.name, "parenttype": "Crop Protocol"},
+			fields=["flush_number", "weeks_after_first_flush", "stems_per_plant"], order_by="idx asc") if r.flush_number]
+
+
+def _grades(cp):
+	rows = frappe.get_all("Summer Flower Protocol Grade", filters={"parent": cp.name, "parenttype": "Crop Protocol"},
+		fields=["grade", "allocation_pct"], order_by="idx asc") if frappe.db.table_exists("Summer Flower Protocol Grade") else []
+	if rows:
+		return [{"grade": r.grade, "share_pct": r.allocation_pct} for r in rows if r.grade]
+	return [{"grade": f"{r.length_cm}cm", "share_pct": r.pct}
+		for r in frappe.get_all("Crop Protocol Grade Mix", filters={"parent": cp.name, "parenttype": "Crop Protocol"},
+			fields=["length_cm", "pct"], order_by="idx asc") if r.length_cm]
+
+
+def seed_planning_figures(apply=False):
+	"""Fill the Production Varieties' and Production Protocols' planning figures from the Crop Protocols linked to
+	them (Crop Protocol.production_variety). One source per variety: Approved first, then the most recently changed.
+	Blanks only. Dry run unless apply.
+
+	bench --site marginpar.local execute upande_production.production.setup.marginpar.seed_planning_figures --kwargs '{"apply": 1}'
+	"""
+	apply = bool(int(apply)) if not isinstance(apply, bool) else apply
+	report = {"applied": apply, "varieties": [], "protocols": [], "errors": []}
+	if not (frappe.db.table_exists("Crop Protocol") and frappe.db.has_column("Crop Protocol", "production_variety")):
+		return report
+	cols = ["name", "farm", "production_variety", "custom_sf_protocol_status", "modified"]
+	cols += [c for cs in list(VARIETY_FROM.values()) + list(PROTOCOL_FROM.values()) for c in cs if frappe.db.has_column("Crop Protocol", c)]
+	by_variety = {}
+	for cp in frappe.get_all("Crop Protocol", filters={"production_variety": ("is", "set")}, fields=list(dict.fromkeys(cols))):
+		by_variety.setdefault(cp.production_variety, []).append(cp)
+	for variety, cps in sorted(by_variety.items()):
+		cp = sorted(cps, key=lambda c: (1 if c.get("custom_sf_protocol_status") == "Approved" else 0, str(c.modified)), reverse=True)[0]
+		v = frappe.get_doc("Production Variety", variety)
+		filled = [f for f, src in VARIETY_FROM.items() if v.meta.has_field(f) and not v.get(f) and _first(cp, src) is not None]
+		for f in filled:
+			v.set(f, _first(cp, VARIETY_FROM[f]))
+		want = PATTERN.get(v.get("growing_cycle_type"))
+		if want and want != "Once" and v.get("harvest_pattern") in (None, "", "Once"):
+			v.harvest_pattern = want
+			filled.append("harvest_pattern")
+		if v.get("harvest_pattern") != "Interval" and "harvest_interval_weeks" in filled:
+			filled.remove("harvest_interval_weeks")  # only an Interval pattern keeps an interval (derive clears it)
+			v.harvest_interval_weeks = 0
+		tables = []
+		if not v.get("flushes") and (rows := _flushes(cp)):
+			v.set("flushes", rows)
+			tables.append(f"flushes ({len(rows)})")
+		if not v.get("grade_mix") and (rows := _grades(cp)):
+			v.set("grade_mix", rows)
+			tables.append(f"grade mix ({len(rows)})")
+		if filled or tables:
+			entry = {"variety": variety, "source": cp.name, "fields": filled, "tables": tables}
+			if apply:
+				try:
+					v.save(ignore_permissions=True)
+				except Exception as e:
+					entry["error"] = str(e)
+					report["errors"].append(entry)
+					frappe.clear_messages()
+					continue
+			report["varieties"].append(entry)
+		for name in frappe.get_all("Production Protocol", filters={"variety": variety, "version_status": ("in", ["Draft", "Active", "Pending Approval"])}, pluck="name"):
+			vals = {f: _first(cp, src) for f, src in PROTOCOL_FROM.items()}
+			cur = frappe.db.get_value("Production Protocol", name, list(PROTOCOL_FROM), as_dict=True)
+			vals = {f: x for f, x in vals.items() if x is not None and not cur.get(f)}
+			if vals:
+				report["protocols"].append({"protocol": name, "source": cp.name, "source_farm": cp.farm, "fields": sorted(vals)})
+				if apply:
+					frappe.db.set_value("Production Protocol", name, vals, update_modified=False)
+	return report

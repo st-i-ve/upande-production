@@ -4,7 +4,7 @@
 import frappe
 from frappe import _
 from frappe.model.document import Document
-from frappe.utils import cint
+from frappe.utils import cint, flt
 
 from upande_production.production.logic import field_crops
 
@@ -21,6 +21,20 @@ def _types(rows):
 		return {}
 	return dict(frappe.get_all("Field Operation", filters={"name": ["in", list(ops)]},
 		fields=["name", "activity_type"], as_list=True))
+
+
+def validate_practice(doc) -> None:
+	"""Harvest split shares add up to no more than 100%; feeding weeks run forwards; EC and pH are sane."""
+	split = doc.get("harvest_split") or []
+	if sum(flt(r.share_pct) for r in split) > 100.5:
+		frappe.throw(_("The harvest split adds up to more than 100%."), frappe.ValidationError)
+	for i, r in enumerate(doc.get("feeding_programme") or [], 1):
+		if r.week_to and cint(r.week_to) < cint(r.week_from):
+			frappe.throw(_("Feeding programme row {0}: week to is before week from.").format(i), frappe.ValidationError)
+		if flt(r.ph) and not 0 < flt(r.ph) <= 14:
+			frappe.throw(_("Feeding programme row {0}: pH must be between 0 and 14.").format(i), frappe.ValidationError)
+		if flt(r.ec) < 0 or flt(r.ec) > 20:
+			frappe.throw(_("Feeding programme row {0}: EC must be between 0 and 20.").format(i), frappe.ValidationError)
 
 
 def validate_tables(doc) -> None:
@@ -67,6 +81,7 @@ def validate_tables(doc) -> None:
 class ProductionProtocol(Document):
 	def validate(self):
 		validate_tables(self)
+		validate_practice(self)
 		if not self.protocol_family:
 			self.protocol_family = self.protocol_name
 		if self.is_new() and frappe.flags.in_demo_seed and not self.previous_version:

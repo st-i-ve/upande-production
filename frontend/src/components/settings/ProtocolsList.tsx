@@ -9,6 +9,7 @@ import { SendBackDialog } from "@/components/approvals/SendBackDialog";
 import { qty } from "@/lib/format";
 import type {
   CulturalActivity,
+  FeedingRow,
   KeyActivity,
   ProtocolFamily,
   ProtocolTables,
@@ -149,6 +150,16 @@ function Template({ v }: { v: ProtocolVersion }) {
     ["Weeks to maturity", v.weeks_to_maturity],
     ["Flowering pattern", floweringPattern(v)],
     ["Plants per m²", v.plants_per_m2],
+    ["Growing cycle", v.growing_cycle_type],
+    ["Weeks in ground", v.weeks_in_ground],
+    ["Establishment (weeks)", v.establishment_weeks],
+    ["Flushes", v.total_flushes],
+    ["Stems per plant (life)", v.stems_per_plant_life],
+    ["Stems per cut", v.stems_per_cut],
+    ["Field losses %", v.field_losses_pct],
+    ["Harvest weeks per year", v.harvest_weeks_per_year],
+    ["Yield curve (stems per plant per flush)", (v.flushes ?? []).length ? (v.flushes ?? []).map((f) => f.stems_per_plant ?? "–").join(" · ") : null],
+    ["Grade mix", (v.grade_mix ?? []).length ? (v.grade_mix ?? []).map((g) => `${g.grade} ${g.share_pct}%`).join(" · ") : null],
   ];
   const shown = items.filter(([, x]) => x !== null && x !== undefined && x !== "" && x !== 0);
   if (!shown.length) return null;
@@ -161,6 +172,68 @@ function Template({ v }: { v: ProtocolVersion }) {
         </div>
       ))}
     </dl>
+  );
+}
+
+const weeks = (r: FeedingRow) => (r.week_from == null ? "" : r.week_to && r.week_to !== r.week_from ? `${r.week_from}–${r.week_to}` : String(r.week_from));
+
+/** How the farm grows the variety: beds, lighting, harvest split and the feeding programme (read-only here). */
+function Practice({ v }: { v: ProtocolVersion }) {
+  const items: [string, unknown][] = [
+    ["Farm", v.farm],
+    ["Net bed area (m²)", v.net_bed_m2],
+    ["Plants per bed", v.plants_per_bed],
+    ["Lighting (wet season)", v.lighting_hours_wet ? `${v.lighting_hours_wet} h/night` : null],
+    ["Lighting (dry season)", v.lighting_hours_dry ? `${v.lighting_hours_dry} h/night` : null],
+    ["Lighting window", v.lighting_window],
+    ["Height at lights on (cm)", v.crop_height_lights_on_cm],
+    ["Lights off at", v.crop_height_lights_off],
+    ["Harvest split", (v.harvest_split ?? []).length ? (v.harvest_split ?? []).map((h) => `wk ${h.week}: ${h.share_pct}%`).join(" · ") : null],
+  ];
+  const shown = items.filter(([, x]) => x !== null && x !== undefined && x !== "" && x !== 0);
+  const feed = v.feeding_programme ?? [];
+  if (!shown.length && !feed.length) return null;
+  return (
+    <div data-testid="protocol-practice" className="mb-3">
+      {shown.length > 0 && (
+        <dl className="mb-2 flex flex-wrap gap-x-5 gap-y-1.5 rounded-[var(--sd-radius-lg)] bg-[var(--sd-card)] px-3 py-2">
+          {shown.map(([k, x]) => (
+            <div key={k} className="flex flex-col">
+              <dt className="text-[10.5px] uppercase tracking-[0.1em] text-[var(--sd-quiet)]">{k}</dt>
+              <dd className="text-[12.5px] font-medium tabular-nums text-[var(--sd-ink)]">{String(x)}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      {feed.length > 0 && (
+        <Section title="Feeding and irrigation programme" count={feed.length}>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[40rem] text-[12.5px]">
+              <thead><tr className={TH_CLS}>
+                <th className={TH}>Cycle</th><th className={TH}>Week</th><th className={TH}>Stage</th><th className={TH}>EC</th><th className={TH}>pH</th>
+                <th className={TH}>Irrigation dry / wet</th><th className={TH}>Base feeding</th><th className={TH}>Foliar</th><th className={TH}>Drench / spray</th><th className={TH}>PHI (days)</th>
+              </tr></thead>
+              <tbody>
+                {feed.map((r, i) => (
+                  <tr key={i} className="border-t border-[var(--sd-line)] align-top">
+                    <td className="py-1 pr-2">{r.cycle}</td>
+                    <td className="py-1 pr-2 tabular-nums">{weeks(r) || "—"}</td>
+                    <td className="py-1 pr-2">{r.stage || "—"}</td>
+                    <td className="py-1 pr-2 tabular-nums">{r.ec ?? "—"}</td>
+                    <td className="py-1 pr-2 tabular-nums">{r.ph ?? "—"}</td>
+                    <td className="py-1 pr-2 tabular-nums">{r.irrigation_dry ?? "—"} / {r.irrigation_wet ?? "—"}{r.irrigation_unit ? ` ${r.irrigation_unit}` : ""}</td>
+                    <td className="py-1 pr-2">{r.base_feeding || "—"}</td>
+                    <td className="py-1 pr-2">{r.foliar || "—"}</td>
+                    <td className="py-1 pr-2">{r.drench_spray || "—"}</td>
+                    <td className="py-1 pr-2 tabular-nums">{r.pre_harvest_interval_days ?? "—"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Section>
+      )}
+    </div>
   );
 }
 
@@ -190,6 +263,7 @@ function Activities({ v, operations, editable, onSave }: {
   return (
     <div>
       <Template v={v} />
+      <Practice v={v} />
 
       <Section title="Key activities" hint={KEY_HINT} count={t.key_activities.length} onAdd={editable ? () => add("key_activities", EMPTY_KEY) : undefined}>
         {empty(t.key_activities.length, "No key activities.")}

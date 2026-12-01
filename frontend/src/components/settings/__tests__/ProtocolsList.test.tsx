@@ -87,6 +87,34 @@ describe("ProtocolsList", () => {
     expect(t.queryByText("Weeks to re-flower")).toBeNull();
   });
 
+  it("shows the variety's flushes, yield and grades, and the farm's beds, lighting, split and feeding", () => {
+    open(version({
+      growing_cycle_type: "Perennial - distinct flushes", total_flushes: 3, stems_per_cut: 1.5,
+      flushes: [{ flush_number: 1, weeks_after_first_flush: 0, stems_per_plant: 3 }, { flush_number: 2, weeks_after_first_flush: 12, stems_per_plant: 4.5 }],
+      grade_mix: [{ grade: "80cm", share_pct: 40 }, { grade: "70cm", share_pct: 60 }],
+      farm: "Kariki Nanyuki", net_bed_m2: 30, lighting_hours_wet: 4, lighting_window: "22:00-02:00",
+      harvest_split: [{ week: 15, share_pct: 40 }, { week: 16, share_pct: 60 }],
+      feeding_programme: [{ cycle: "First cycle", week_from: 1, week_to: 6, stage: null, ec: 1.6, ph: 6, irrigation_dry: 30, irrigation_wet: 15,
+        irrigation_unit: "m3 per block", base_feeding: "CAN 2 kg", foliar: null, drench_spray: null, pre_harvest_interval_days: null }],
+    }));
+    const t = within(screen.getByTestId("protocol-template"));
+    expect(t.getByText("Perennial - distinct flushes")).toBeInTheDocument();
+    expect(t.getByText("3 · 4.5")).toBeInTheDocument();
+    expect(t.getByText("80cm 40% · 70cm 60%")).toBeInTheDocument();
+    const p = within(screen.getByTestId("protocol-practice"));
+    expect(p.getByText("Kariki Nanyuki")).toBeInTheDocument();
+    expect(p.getByText("4 h/night")).toBeInTheDocument();
+    expect(p.getByText("wk 15: 40% · wk 16: 60%")).toBeInTheDocument();
+    const feed = within(p.getByRole("region", { name: "Feeding and irrigation programme" }));
+    expect(feed.getByText("1–6")).toBeInTheDocument();
+    expect(feed.getByText("CAN 2 kg")).toBeInTheDocument();
+  });
+
+  it("no practice block when a protocol has none", () => {
+    open();
+    expect(screen.queryByTestId("protocol-practice")).toBeNull();
+  });
+
   it("template strip shows an interval flowering pattern", () => {
     open(version({ weeks_to_maturity: 30, flowering_pattern: "Interval", flowering_interval_weeks: 4 }));
     expect(within(screen.getByTestId("protocol-template")).getByText("Every 4 weeks")).toBeInTheDocument();

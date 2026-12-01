@@ -116,5 +116,10 @@ class ProductionVariety(Document):
 		if self.get("dry_matter_from_stage") and self.stages and self.dry_matter_from_stage not in seen:
 			frappe.throw(_("Sample from stage {0} is not a stage of this variety").format(self.dry_matter_from_stage),
 				frappe.ValidationError)
+		if sum(flt(g.share_pct) for g in self.get("grade_mix") or []) > 100.5:
+			frappe.throw(_("The grade mix adds up to more than 100%"), frappe.ValidationError)
+		nums = [cint(f.flush_number) for f in self.get("flushes") or []]
+		if len(nums) != len(set(nums)):
+			frappe.throw(_("A flush number is listed twice"), frappe.ValidationError)
 		if flt(self.get("dry_matter_target_pct")) < 0 or flt(self.get("dry_matter_target_pct")) >= 100:
 			frappe.throw(_("The dry matter target is a percentage between 0 and 100"), frappe.ValidationError)

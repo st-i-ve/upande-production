@@ -12,6 +12,16 @@ const LABEL: Record<string, string> = {
   planned_qty: "Planned qty",
   description: "Description",
   item: "Item",
+  farm: "Farm",
+  net_bed_m2: "Net bed area (m²)",
+  plants_per_bed: "Plants per bed",
+  lighting_hours_wet: "Lighting hours (wet season)",
+  lighting_hours_dry: "Lighting hours (dry season)",
+  lighting_window: "Lighting window",
+  crop_height_lights_on_cm: "Crop height at lights on (cm)",
+  crop_height_lights_off: "Crop height at lights off",
+  harvest_split: "Harvest split (rows)",
+  feeding_programme: "Feeding programme (rows)",
 };
 const TABLE: Record<string, string> = {
   key_activities: "Key activities",

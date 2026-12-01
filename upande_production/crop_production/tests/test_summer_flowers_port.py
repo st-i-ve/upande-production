@@ -90,6 +90,9 @@ class TestOwnershipPatch(IntegrationTestCase):
 
 	def test_it_only_names_doctypes_this_app_ships(self):
 		for name in patch.DOCTYPES:
+			if name in patch.RETIRED:
+				self.assertFalse(frappe.db.exists("DocType", name), name)  # merged away after the take-over
+				continue
 			self.assertTrue(frappe.db.exists("DocType", name), name)
 			self.assertEqual(frappe.db.get_value("DocType", name, "module"), "Crop Production")
 			self.assertEqual(flt(frappe.db.get_value("DocType", name, "custom")), 0)

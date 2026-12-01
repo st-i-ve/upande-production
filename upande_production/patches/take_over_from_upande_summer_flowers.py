@@ -24,6 +24,9 @@ DOCTYPES = [
 	"Block Change Request", "Block Change Result", "Block Change Source", "Block Area Revision", "Block Bed",
 	"Summer Flower Growth Stage", "Summer Flower Settings", "Summer Flower Approver Role",
 ]
+# Taken over, then retired by a later patch: Field Activity merges into Field Operation
+# (merge_field_activity_into_field_operation moves its rows, then drops it). The app no longer ships it.
+RETIRED = {"Field Activity"}
 REPORTS = ["Crop Protocol Yield", "Summer Flower Planting Slippage"]
 CUSTOMISED = ["Crop Cycle", "Crop Protocol", "Bed", "Block", "Farm", "Item"]
 
