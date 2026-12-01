@@ -40,10 +40,14 @@ Material Request), Fertilizer Budget, Fertilizer Store Request, Correction Reque
 
 ## Feeding
 - Seasonal granular programme (CNP today) stays.
-- New: **Fertigation Programme** for fertigated crops (flowers): per section + variety (+ optional
-  farm), rows by week or stage with EC, pH, irrigation dry / wet + unit, base feeding, foliar, drench /
-  spray, PHI. The step-4 `feeding_programme` table moves off Production Protocol into it (local only,
-  never on live); the protocol shows the linked programme read-only.
+- New: **Fertigation Programme** for fertigated crops (flowers): per section, optionally narrowed to a
+  variety and / or a farm (the most specific active one applies), rows by week or stage with EC, pH,
+  irrigation dry / wet + unit, base feeding, foliar, drench / spray, PHI. Edited in the CNP app
+  (#/fertigation).
+- As built (2026-12-01): the step-4 `feeding_programme` table is gone from Production Protocol (patch
+  feeding_to_crop_nutrition moves any rows first, and stops the migrate rather than lose them when CNP is
+  not installed). Production asks the `production_protocol_feeding` hook and shows the answer read-only
+  on the protocol, with a link to the programme in CNP; with no plug-in, no feeding is shown.
 - Applications of either kind post through the same Fertilizer Application -> Stock Entry path.
 
 ## Phases

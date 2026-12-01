@@ -1,3 +1,4 @@
+from unittest.mock import patch
 import frappe
 from frappe.tests import IntegrationTestCase
 from frappe.utils import add_days, today
@@ -511,7 +512,8 @@ class TestConvertSteps(IntegrationTestCase):
 
 
 class TestProtocolPractice(IntegrationTestCase):
-	"""Farm practice on a protocol (beds, lighting, harvest split, feeding): step 4 of the standardisation."""
+	"""Farm practice on a protocol (beds, lighting, harvest split): step 4 of the standardisation. Feeding is a
+	plug-in's (crop nutrition's Fertigation Programme), shown through the production_protocol_feeding hook."""
 
 	@classmethod
 	def setUpClass(cls):
@@ -533,9 +535,7 @@ class TestProtocolPractice(IntegrationTestCase):
 		return _make("Production Protocol", protocol_name=name, crop=self.crop.name, version_status="Active",
 			key_activities=[{"operation": self.op.name, "week": 2, "planned_qty": 10}],
 			farm=self.farm.name, net_bed_m2=30, plants_per_bed=480, lighting_hours_wet=4, lighting_window="22:00-02:00",
-			harvest_split=[{"week": 15, "share_pct": 40}, {"week": 16, "share_pct": 60}],
-			feeding_programme=[{"cycle": "First cycle", "week_from": 1, "week_to": 6, "ec": 1.6, "ph": 6, "irrigation_dry": 30,
-				"irrigation_wet": 15, "irrigation_unit": "m3 per block", "base_feeding": "CAN 2 kg"}])
+			harvest_split=[{"week": 15, "share_pct": 40}, {"week": 16, "share_pct": 60}])
 
 	def test_practice_is_copied_into_a_new_version_and_listed(self):
 		a = self._with_practice("TP Practice Copy")
@@ -543,30 +543,44 @@ class TestProtocolPractice(IntegrationTestCase):
 		self.assertEqual((v2.farm, v2.net_bed_m2, v2.plants_per_bed, v2.lighting_hours_wet, v2.lighting_window),
 			(self.farm.name, 30, 480, 4, "22:00-02:00"))
 		self.assertEqual([(r.week, r.share_pct) for r in v2.harvest_split], [(15, 40), (16, 60)])
-		self.assertEqual([(r.week_from, r.week_to, r.ec, r.irrigation_unit) for r in v2.feeding_programme], [(1, 6, 1.6, "m3 per block")])
 		row = next(v for f in P.list_protocols(self.crop.name)["families"] for v in f["versions"] if v["name"] == v2.name)
 		self.assertEqual(row["lighting_hours_wet"], 4)
-		self.assertEqual(len(row["feeding_programme"]), 1)
 
 	def test_save_draft_changes_only_the_practice_it_is_sent(self):
 		a = self._with_practice("TP Practice Edit")
 		v2 = P.new_version(a.name)["name"]
 		frappe.set_user(self.sup)
-		P.save_draft({"name": v2, "lighting_hours_dry": 3, "feeding_programme": [{"cycle": "Later cycles", "week_from": 2, "ec": 1.8}]})
+		P.save_draft({"name": v2, "lighting_hours_dry": 3, "harvest_split": [{"week": 15, "share_pct": 100}]})
 		frappe.set_user("Administrator")
 		d = frappe.get_doc("Production Protocol", v2)
 		self.assertEqual((d.lighting_hours_dry, d.lighting_hours_wet), (3, 4))
-		self.assertEqual([(r.cycle, r.ec) for r in d.feeding_programme], [("Later cycles", 1.8)])
-		self.assertEqual(len(d.harvest_split), 2)  # not sent: untouched
+		self.assertEqual([(r.week, r.share_pct) for r in d.harvest_split], [(15, 100)])
 		changed = {f["field"] for f in P.diff(v2)["fields"]}
-		self.assertTrue({"lighting_hours_dry", "feeding_programme"} <= changed)
-		self.assertNotIn("harvest_split", changed)
+		self.assertTrue({"lighting_hours_dry", "harvest_split"} <= changed)
+		self.assertNotIn("lighting_hours_wet", changed)
+
+	def test_feeding_comes_from_the_plug_in(self):
+		a = self._with_practice("TP Practice Feeding")
+		row = lambda: next(v for f in P.list_protocols(self.crop.name)["families"] for v in f["versions"] if v["name"] == a.name)
+		self.assertEqual((row()["feeding_programme"], row()["feeding_source"]), ([], None))  # no programme for this section
+		seen = {}
+
+		def feeding(section, variety, farm):
+			seen.update(section=section, variety=variety, farm=farm)
+			return {"rows": [{"cycle": "First cycle", "week_from": 1, "week_to": 6, "ec": 1.6, "extra": "dropped"}],
+				"source": {"label": "FG-1", "url": "/nutrition_app#/fertigation"}}
+
+		real = frappe.get_hooks
+		fake = lambda hook=None, *a, **k: ["fake.feeding"] if hook == "production_protocol_feeding" else real(hook, *a, **k)
+		real_attr = frappe.get_attr
+		with patch("frappe.get_hooks", fake), patch("frappe.get_attr", lambda path: feeding if path == "fake.feeding" else real_attr(path)):
+			r = row()
+		self.assertEqual(seen, {"section": self.crop.name, "variety": None, "farm": self.farm.name})
+		self.assertEqual(r["feeding_programme"][0]["ec"], 1.6)
+		self.assertNotIn("extra", r["feeding_programme"][0])
+		self.assertEqual(r["feeding_source"]["label"], "FG-1")
 
 	def test_practice_checks(self):
 		bad_split = frappe.get_doc({"doctype": "Production Protocol", "protocol_name": "TP Bad Split", "crop": self.crop.name,
 			"key_activities": [{"operation": self.op.name, "week": 2}], "harvest_split": [{"week": 15, "share_pct": 70}, {"week": 16, "share_pct": 60}]})
 		self.assertRaises(frappe.ValidationError, bad_split.insert)
-		for row in ({"week_from": 5, "week_to": 3}, {"week_from": 1, "ph": 15}, {"week_from": 1, "ec": -1}):
-			doc = frappe.get_doc({"doctype": "Production Protocol", "protocol_name": "TP Bad Feed", "crop": self.crop.name,
-				"key_activities": [{"operation": self.op.name, "week": 2}], "feeding_programme": [row]})
-			self.assertRaises(frappe.ValidationError, doc.insert)

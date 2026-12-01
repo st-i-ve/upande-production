@@ -51,9 +51,7 @@
   "crop_height_lights_on_cm",
   "crop_height_lights_off",
   "harvest_section",
-  "harvest_split",
-  "feeding_section",
-  "feeding_programme"
+  "harvest_split"
  ],
  "fields": [
   {
@@ -350,23 +348,11 @@
    "label": "Harvest split",
    "options": "Production Protocol Harvest Split",
    "description": "Share of a flush cut in each harvest week. Should total 100%."
-  },
-  {
-   "fieldname": "feeding_section",
-   "fieldtype": "Section Break",
-   "label": "Feeding and irrigation programme",
-   "collapsible": 1
-  },
-  {
-   "fieldname": "feeding_programme",
-   "fieldtype": "Table",
-   "label": "Feeding programme",
-   "options": "Production Protocol Feeding"
   }
  ],
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-12-01 11:45:41.659497",
+ "modified": "2026-12-01 18:30:00.000000",
  "modified_by": "Administrator",
  "module": "Production",
  "name": "Production Protocol",

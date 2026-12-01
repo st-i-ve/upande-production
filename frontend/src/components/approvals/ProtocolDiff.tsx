@@ -21,7 +21,6 @@ const LABEL: Record<string, string> = {
   crop_height_lights_on_cm: "Crop height at lights on (cm)",
   crop_height_lights_off: "Crop height at lights off",
   harvest_split: "Harvest split (rows)",
-  feeding_programme: "Feeding programme (rows)",
 };
 const TABLE: Record<string, string> = {
   key_activities: "Key activities",

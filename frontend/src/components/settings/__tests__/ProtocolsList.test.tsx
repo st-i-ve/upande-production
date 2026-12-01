@@ -96,6 +96,7 @@ describe("ProtocolsList", () => {
       harvest_split: [{ week: 15, share_pct: 40 }, { week: 16, share_pct: 60 }],
       feeding_programme: [{ cycle: "First cycle", week_from: 1, week_to: 6, stage: null, ec: 1.6, ph: 6, irrigation_dry: 30, irrigation_wet: 15,
         irrigation_unit: "m3 per block", base_feeding: "CAN 2 kg", foliar: null, drench_spray: null, pre_harvest_interval_days: null }],
+      feeding_source: { label: "Carzan · Kariki Nanyuki", url: "/nutrition_app#/fertigation?open=Fertigation%20Programme/abc" },
     }));
     const t = within(screen.getByTestId("protocol-template"));
     expect(t.getByText("Perennial - distinct flushes")).toBeInTheDocument();
@@ -108,6 +109,8 @@ describe("ProtocolsList", () => {
     const feed = within(p.getByRole("region", { name: "Feeding and irrigation programme" }));
     expect(feed.getByText("1–6")).toBeInTheDocument();
     expect(feed.getByText("CAN 2 kg")).toBeInTheDocument();
+    // the feeding is crop nutrition's: it links to where it is edited
+    expect(feed.getByRole("link", { name: "Carzan · Kariki Nanyuki" })).toHaveAttribute("href", "/nutrition_app#/fertigation?open=Fertigation%20Programme/abc");
   });
 
   it("no practice block when a protocol has none", () => {

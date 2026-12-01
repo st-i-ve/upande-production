@@ -89,7 +89,7 @@ export interface FeedingRow {
   pre_harvest_interval_days: number | null;
 }
 
-/** How a farm grows the variety: beds, lighting, harvest split and feeding (copied into every new version). */
+/** How a farm grows the variety: beds, lighting and harvest split (copied into every new version), and the feeding a plug-in keeps for it. */
 export interface ProtocolPractice {
   farm?: string | null;
   net_bed_m2?: number | null;
@@ -100,7 +100,10 @@ export interface ProtocolPractice {
   crop_height_lights_on_cm?: number | null;
   crop_height_lights_off?: string | null;
   harvest_split?: { week: number; share_pct: number }[];
+  /** Read-only: the fertigation programme an installed plug-in (crop nutrition) keeps for this section, variety and farm. */
   feeding_programme?: FeedingRow[];
+  /** Where that programme is edited, when a plug-in answered. */
+  feeding_source?: { label: string; url: string } | null;
 }
 
 export interface ProtocolTables {

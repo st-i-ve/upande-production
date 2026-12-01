@@ -21,13 +21,15 @@ KEY_FIELDS = ("operation", "week", "repeats", "planned_qty", "description")
 CULTURAL_FIELDS = ("operation", "schedule", "interval_weeks", "times_per_week", "establishment_period_weeks", "pre_harvest_interval_days",
 	"occurrences", "planned_qty", "description")
 TABLES = {"key_activities": KEY_FIELDS, "cultural_activities": CULTURAL_FIELDS}
-# How a farm grows the variety (beds, lighting, harvest split, feeding): copied into every new version like the
-# activities, edited on a Draft, compared between versions. What the variety itself does is on Production Variety.
+# How a farm grows the variety (beds, lighting, harvest split): copied into every new version like the activities,
+# edited on a Draft, compared between versions. What the variety itself does is on Production Variety. What it is
+# fed is crop nutrition's (UpandeCNP's Fertigation Programme): an installed plug-in shows it on the protocol
+# through the `production_protocol_feeding` hook, read-only here.
 PRACTICE_FIELDS = ("farm", "net_bed_m2", "plants_per_bed", "lighting_hours_wet", "lighting_hours_dry", "lighting_window",
 	"crop_height_lights_on_cm", "crop_height_lights_off")
 FEEDING_FIELDS = ("cycle", "week_from", "week_to", "stage", "ec", "ph", "irrigation_dry", "irrigation_wet", "irrigation_unit",
 	"base_feeding", "foliar", "drench_spray", "pre_harvest_interval_days")
-PRACTICE_TABLES = {"harvest_split": ("week", "share_pct"), "feeding_programme": FEEDING_FIELDS}
+PRACTICE_TABLES = {"harvest_split": ("week", "share_pct")}
 TEMPLATE_FIELDS = ("lifespan_years", "harvest_pattern", "harvest_interval_weeks", "is_flowering",
 	"weeks_to_first_flowering", "weeks_flowering_to_harvest", "weeks_to_reflower_after_harvest", "plants_per_m2",
 	"weeks_to_maturity", "flowering_pattern", "flowering_interval_weeks", "growing_cycle_type", "weeks_in_ground",
@@ -68,10 +70,27 @@ def _tables(doc, with_name=True):
 
 
 def _practice(doc, with_name=True):
-	"""The protocol's farm practice: its fields and the harvest split and feeding tables."""
+	"""The protocol's farm practice: its fields and the harvest split table."""
 	out = {f: doc.get(f) for f in PRACTICE_FIELDS}
 	for table, fields in PRACTICE_TABLES.items():
 		out[table] = [{**({"name": r.name} if with_name else {}), **{k: r.get(k) for k in fields}} for r in doc.get(table) or []]
+	return out
+
+
+def _feeding(doc):
+	"""The feeding programme a plug-in keeps for this protocol's section, variety and farm:
+	{"feeding_programme": rows, "feeding_source": {label, url} | None}. The last installed app answering wins;
+	with none, no feeding is shown."""
+	out = {"feeding_programme": [], "feeding_source": None}
+	for path in frappe.get_hooks("production_protocol_feeding"):
+		try:
+			got = frappe.get_attr(path)(section=doc.crop, variety=doc.variety, farm=doc.get("farm"))
+		except Exception:
+			frappe.log_error(title=f"production_protocol_feeding: {path}")
+			continue
+		if got:
+			out = {"feeding_programme": [{k: r.get(k) for k in FEEDING_FIELDS} for r in got.get("rows") or []],
+				"feeding_source": got.get("source")}
 	return out
 
 
@@ -104,7 +123,7 @@ def _row(doc) -> dict:
 		"previous_version": doc.previous_version, "submitted_by": doc.submitted_by,
 		"submitted_at": doc.submitted_at, "approved_by": doc.approved_by, "approved_at": doc.approved_at,
 		"review_note": doc.review_note, "retired_by": doc.get("retired_by"), "retired_at": doc.get("retired_at"),
-		"retire_reason": doc.get("retire_reason"), **_template(doc), **_tables(doc), **_practice(doc),
+		"retire_reason": doc.get("retire_reason"), **_template(doc), **_tables(doc), **_practice(doc), **_feeding(doc),
 	}
 
 
@@ -350,7 +369,7 @@ def pending_counts() -> dict:
 
 def save_draft(data) -> dict:
 	"""Edit a Draft's item, its key and cultural tables, and its farm practice (PRACTICE_FIELDS and the harvest
-	split and feeding tables). Only what `data` carries is changed; row names are ignored. Anything not a Draft
+	split table). Only what `data` carries is changed; row names are ignored. Anything not a Draft
 	is refused."""
 	import json
 

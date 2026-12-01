@@ -207,6 +207,12 @@ function Practice({ v }: { v: ProtocolVersion }) {
       )}
       {feed.length > 0 && (
         <Section title="Feeding and irrigation programme" count={feed.length}>
+          {v.feeding_source && (
+            <p className="mb-1.5 text-[12px] text-[var(--sd-muted)]">
+              From crop nutrition&apos;s fertigation programme{" "}
+              <a className="font-medium text-[var(--sd-ink)] underline underline-offset-2" href={v.feeding_source.url}>{v.feeding_source.label}</a>, where it is edited.
+            </p>
+          )}
           <div className="overflow-x-auto">
             <table className="w-full min-w-[40rem] text-[12.5px]">
               <thead><tr className={TH_CLS}>

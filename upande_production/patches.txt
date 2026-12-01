@@ -51,3 +51,4 @@ upande_production.patches.remove_apiary_aquaculture
 upande_production.patches.merge_field_activity_into_field_operation
 upande_production.patches.retire_crop_type
 upande_production.patches.link_flower_protocols_to_production
+upande_production.patches.feeding_to_crop_nutrition

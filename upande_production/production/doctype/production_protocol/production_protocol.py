@@ -24,17 +24,11 @@ def _types(rows):
 
 
 def validate_practice(doc) -> None:
-	"""Harvest split shares add up to no more than 100%; feeding weeks run forwards; EC and pH are sane."""
+	"""Harvest split shares add up to no more than 100%. (Feeding is not on the protocol: it is crop nutrition's
+	Fertigation Programme, shown on the protocol through the production_protocol_feeding hook.)"""
 	split = doc.get("harvest_split") or []
 	if sum(flt(r.share_pct) for r in split) > 100.5:
 		frappe.throw(_("The harvest split adds up to more than 100%."), frappe.ValidationError)
-	for i, r in enumerate(doc.get("feeding_programme") or [], 1):
-		if r.week_to and cint(r.week_to) < cint(r.week_from):
-			frappe.throw(_("Feeding programme row {0}: week to is before week from.").format(i), frappe.ValidationError)
-		if flt(r.ph) and not 0 < flt(r.ph) <= 14:
-			frappe.throw(_("Feeding programme row {0}: pH must be between 0 and 14.").format(i), frappe.ValidationError)
-		if flt(r.ec) < 0 or flt(r.ec) > 20:
-			frappe.throw(_("Feeding programme row {0}: EC must be between 0 and 20.").format(i), frappe.ValidationError)
 
 
 def validate_tables(doc) -> None:
