@@ -247,6 +247,7 @@ export function App() {
             view={route.view}
             onNavigate={navigate}
             pendingApprovals={pendingApprovals}
+            plugins={boot?.plugin_nav ?? []}
           />
           {/* min-w-0 so a wide table inside the workspace scrolls in its own box
               instead of refusing to shrink and pushing the page sideways. */}

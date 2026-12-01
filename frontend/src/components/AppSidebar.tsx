@@ -16,7 +16,7 @@ import {
 } from "@/components/ui/sidebar";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { SidebarUser } from "@/components/SidebarUser";
-import type { Crop } from "@/lib/api";
+import type { Crop, PluginNavItem } from "@/lib/api";
 import { navForCrop } from "@/lib/nav";
 import { routeHash, type View } from "@/lib/router";
 import { cn } from "@/lib/utils";
@@ -31,8 +31,11 @@ export function AppSidebar({
   view,
   onNavigate,
   pendingApprovals = 0,
+  plugins = [],
 }: {
   crop: Crop | null;
+  /** Entries from installed plug-in apps (Boot.plugin_nav). */
+  plugins?: PluginNavItem[];
   view: View;
   onNavigate: (crop: string, view?: View) => void;
   /** Entries waiting for the manager; shown as a red count on Approvals, like
@@ -139,7 +142,7 @@ export function AppSidebar({
             )}
           >
             {crop &&
-              navForCrop(crop).map((g) => (
+              navForCrop(crop, plugins).map((g) => (
                 <SidebarGroup key={g.label}>
                   <SidebarGroupLabel>{g.label}</SidebarGroupLabel>
                   <SidebarGroupContent>
@@ -150,8 +153,8 @@ export function AppSidebar({
                           <SidebarMenuItem key={it.view}>
                             <SidebarMenuButton asChild isActive={view === it.view} title={it.label}>
                               <a
-                                href={routeHash(crop.crop_key, it.view)}
-                                onClick={(e) => {
+                                href={it.href ?? routeHash(crop.crop_key, it.view)}
+                                onClick={it.href ? undefined : (e) => {
                                   e.preventDefault();
                                   onNavigate(crop.crop_key, it.view);
                                 }}

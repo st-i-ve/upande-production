@@ -30,8 +30,15 @@ import {
   UserCog,
   Users,
   Route as RouteIcon,
+  Sprout,
+  FlaskConical,
+  Leaf,
+  CalendarDays,
+  Settings2,
+  Package,
+  Puzzle,
 } from "lucide-react";
-import type { Crop } from "@/lib/api";
+import type { Crop, PluginNavItem } from "@/lib/api";
 import { isFlowerCrop, viewLabel } from "@/lib/crops";
 import type { View } from "@/lib/router";
 
@@ -41,6 +48,8 @@ export interface NavItem {
   view: View;
   label: string;
   icon: IconType;
+  /** Set on a plug-in entry: a link out of this app (full page load), not a view. */
+  href?: string;
 }
 
 export interface NavGroup {
@@ -164,11 +173,31 @@ export function viewAllowed(
 }
 
 /** The sidebar for one crop: the app is scoped to a single crop at a time. */
-export function navForCrop(crop: Crop): NavGroup[] {
+/** Icons a plug-in may name for its entries. */
+const PLUGIN_ICONS: Record<string, IconType> = {
+  sprout: Sprout, flask: FlaskConical, leaf: Leaf, calendar: CalendarDays, settings: Settings2, package: Package,
+  droplets: Droplets, clipboard: ClipboardList, chart: LineChart, map: MapIcon, users: Users,
+};
+
+/** The plug-in apps' groups for this section: installed apps only, entries the user may read (the server
+ *  filters both), and only on the sections a plug-in is switched on for. */
+export function pluginGroups(crop: Crop, plugins: PluginNavItem[] = []): NavGroup[] {
+  const groups = new Map<string, NavItem[]>();
+  for (const p of plugins) {
+    if (p.sections && !p.sections.includes(crop.name)) continue;
+    const href = p.url.replaceAll("{crop_key}", encodeURIComponent(crop.crop_key)).replaceAll("{section}", encodeURIComponent(crop.name));
+    const items = groups.get(p.group) ?? [];
+    items.push({ view: `plugin:${p.group}:${p.label}` as View, label: p.label, icon: PLUGIN_ICONS[p.icon] ?? Puzzle, href });
+    groups.set(p.group, items);
+  }
+  return [...groups].map(([label, items]) => ({ label, items }));
+}
+
+export function navForCrop(crop: Crop, plugins: PluginNavItem[] = []): NavGroup[] {
   return (isFlowerCrop(crop) ? FLOWER_GROUPS : GROUPS).map((g) => ({
     label: g.label,
     items: g.views
       .filter((v) => viewAllowed(v, crop.crop_key, crop))
       .map((v) => ({ view: v, label: viewLabel(v, crop), icon: ICONS[v] })),
-  })).filter((g) => g.items.length > 0);
+  })).filter((g) => g.items.length > 0).concat(pluginGroups(crop, plugins));
 }

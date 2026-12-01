@@ -88,6 +88,20 @@ export interface Boot {
   can_read_cycle_requests?: boolean;
   /** The farm's word for its casual workers (Production Settings > Labour Term). */
   labour_term?: LabourTerm;
+  /** Sidebar entries from installed plug-in apps (e.g. UpandeCNP), already filtered by permission. */
+  plugin_nav?: PluginNavItem[];
+}
+
+/** One sidebar entry a plug-in app adds (its hooks.py `production_nav`). */
+export interface PluginNavItem {
+  group: string;
+  label: string;
+  /** A lucide icon name the plug-in asks for; unknown names get a puzzle piece. */
+  icon: string;
+  /** Where it goes; may hold {crop_key} and {section}. A full page load: it leaves this app. */
+  url: string;
+  /** The sections it shows on; null = every section. */
+  sections: string[] | null;
 }
 
 export const getBootstrap = () => rpc<Boot>("get_bootstrap");

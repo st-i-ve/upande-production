@@ -176,7 +176,41 @@ def get_bootstrap():
 		"assistant_step": assistant_step_on(),
 		"can_read_cycle_requests": bool(frappe.has_permission("Production Cycle Change Request", "read")),
 		"labour_term": labour_term(),
+		"plugin_nav": plugin_nav(crops),
 	}
+
+
+def plugin_nav(crops):
+	"""Sidebar entries that installed plug-in apps add to production (e.g. UpandeCNP's Crop Nutrition).
+
+	A plug-in declares them in its hooks.py:
+		production_nav = [{"group": "Crop Nutrition", "label": "Programmes", "icon": "sprout",
+			"url": "/app/fertilizer-programme", "doctype": "Fertilizer Programme",
+			"section_flag": "uses_crop_nutrition"}]
+	frappe.get_hooks reads installed apps only, so an entry exists exactly when its app is installed.
+	Dropped when the user cannot read `doctype` (hidden, not greyed). With `section_flag` (a Check the
+	plug-in adds to Production Section) the entry shows only on sections that have it on. `url` may hold
+	{crop_key} and {section}, filled per section by the app.
+	"""
+	out = []
+	for item in frappe.get_hooks("production_nav") or []:
+		if not isinstance(item, dict) or not item.get("label") or not item.get("url"):
+			continue
+		dt = item.get("doctype")
+		if dt and not (frappe.db.exists("DocType", dt) and frappe.has_permission(dt, "read")):
+			continue
+		sections = None
+		flag = item.get("section_flag")
+		if flag:
+			if not frappe.db.has_column("Production Section", flag):
+				continue
+			on = set(frappe.get_all("Production Section", filters={flag: 1}, pluck="name"))
+			sections = [c["name"] for c in crops if c["name"] in on]
+			if not sections:
+				continue
+		out.append({"group": item.get("group") or "More", "label": item["label"], "icon": item.get("icon") or "",
+			"url": item["url"], "sections": sections})
+	return out
 
 
 # the farm's word for its casual workers (Production Settings > Labour Term), singular and plural
