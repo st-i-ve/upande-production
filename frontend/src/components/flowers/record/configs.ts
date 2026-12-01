@@ -32,7 +32,7 @@ export const CONFIGS: Record<string, RecordConfig> = {
   // losses, recalculate, calibrate). Production shows a short summary and a link to it.
   "Crop Protocol": {
     statusFields: ["custom_sf_protocol_status"],
-    summary: ["farm", "variety", "crop_type", "custom_sf_protocol_status"],
+    summary: ["farm", "section", "variety", "custom_sf_protocol_status"],
     planning: (d) => String(d.name ?? ""),
   },
   "Crop Protocol Version": {

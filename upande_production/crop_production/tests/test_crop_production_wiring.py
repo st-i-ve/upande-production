@@ -59,7 +59,7 @@ class TestOwnershipPatch(FrappeTestCase):
 		self.assertEqual(frappe.db.get_value("DocType", "Crop Cycle", "module"), before)
 
 		frappe.db.set_value("DocType", "Cut Stage", "module", "Upande Agriculture", update_modified=False)
-		frappe.db.set_value("DocType", "Crop Type", "module", "Upande Propagation", update_modified=False)
+		frappe.db.set_value("DocType", "Agriculture Settings", "module", "Upande Propagation", update_modified=False)
 		p.execute()
 		self.assertEqual(frappe.db.get_value("DocType", "Cut Stage", "module"), "Crop Production")
-		self.assertEqual(frappe.db.get_value("DocType", "Crop Type", "module"), "Crop Production")
+		self.assertEqual(frappe.db.get_value("DocType", "Agriculture Settings", "module"), "Crop Production")

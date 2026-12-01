@@ -23,10 +23,8 @@ class TestCropProtocol(FrappeTestCase):
             "doctype": "Crop Protocol", "protocol_name": name,
             "variety_item": self._item(), "grade_mix": grade_mix,
         }
-        # Margin Par's live schema makes Crop Type mandatory on a protocol
-        if frappe.get_meta("Crop Protocol").get_field("crop_type") and frappe.get_meta("Crop Protocol").get_field("crop_type").reqd:
-            if not frappe.db.exists("Crop Type", "Roses"):
-                frappe.get_doc({"doctype": "Crop Type", "crop_type_name": "Roses"}).insert(ignore_permissions=True)
+        # crop_type is the form's Roses / Summer Flowers switch, mandatory on Margin Par's schema
+        if frappe.get_meta("Crop Protocol").get_field("crop_type"):
             doc["crop_type"] = "Roses"
         return frappe.get_doc(doc)
 

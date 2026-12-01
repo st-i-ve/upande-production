@@ -276,6 +276,9 @@ def before_validate(doc, method=None):
 	"""
 	if is_unedited_resave(doc):
 		return
+	# its Production Section and Production Variety (summer_flowers/production_bridge.py)
+	from upande_production.summer_flowers import production_bridge
+	production_bridge.link(doc)
 	ct = doc.get("crop_type")
 	if ct in (SUMMER_FLOWER, ROSES):
 		doc.custom_is_summer_flower = 1 if ct == SUMMER_FLOWER else 0

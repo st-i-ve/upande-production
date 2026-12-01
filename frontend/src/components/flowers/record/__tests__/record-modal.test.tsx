@@ -18,7 +18,7 @@ function protocol(doctype = "Crop Protocol"): RecordPayload {
     name: "110402-Carzan St",
     doc: {
       name: "110402-Carzan St", doctype, modified: "2026-11-05 09:05:05.716042", docstatus: 0,
-      custom_sf_title: "110402-Carzan St", crop_type: "Summer Flowers", farm: "Carzan Ks", variety: "110402", plants_per_sqm: 6.5,
+      custom_sf_title: "110402-Carzan St", crop_type: "Summer Flowers", section: "Summer Flowers", farm: "Carzan Ks", variety: "110402", plants_per_sqm: 6.5,
       custom_is_summer_flower: 1, custom_sf_weeks_planting_to_first_cut: 20, custom_sf_grade_total_pct: 100,
       custom_sf_flush_schedule: [
         { name: "r1", doctype: "Summer Flower Protocol Flush", idx: 1, flush_number: 1, weeks_from_planting: 20, stems_per_plant: 2.7 },
@@ -34,6 +34,7 @@ function protocol(doctype = "Crop Protocol"): RecordPayload {
         f("custom_sf_title", "Data", "Protocol", { read_only: 1 }),
         f("crop_type", "Select", "Crop Type", { reqd: 1, choices: ["", "Roses", "Summer Flowers"] }),
         f("farm", "Link", "Farm", { options: "Farm" }),
+        f("section", "Link", "Section", { options: "Production Section", read_only: 1 }),
         f("variety", "Link", "Variety", { options: "Item", reqd: 1 }),
         f("plants_per_sqm", "Float", "Plant density (plants/sqm)"),
         f("custom_sf_tab_cycle", "Tab Break", "Growing Cycle"),
@@ -151,6 +152,7 @@ describe("RecordModal", () => {
     expect(within(modal).getByRole("heading", { name: "110402-Carzan St" })).toBeInTheDocument();
     expect(within(summary).getByText("Carzan Ks")).toBeInTheDocument();
     expect(within(summary).getByText("Carzan St")).toBeInTheDocument(); // variety by its item name
+    expect(within(summary).getByText("Summer Flowers")).toBeInTheDocument(); // its Production Section
     for (const t of ["Growing Cycle", "Plant and Materials Planning", "Grades & Losses", "Versions & Cycles", "Details"]) {
       expect(within(modal).queryByRole("tab", { name: t })).toBeNull();
     }

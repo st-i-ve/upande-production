@@ -9,11 +9,13 @@
  "module": "Crop Production",
  "name": "Crop Protocol",
  "owner": "Administrator",
- "description": "The growing recipe for one variety. Inputs only \u2014 every number here is something an agronomist knows, never something the system derives.",
+ "description": "The growing recipe for one variety. Inputs only — every number here is something an agronomist knows, never something the system derives.",
  "field_order": [
   "protocol_name",
   "variety_item",
   "crop_type",
+  "section",
+  "production_variety",
   "column_break_variety",
   "breeder",
   "reject_pct",
@@ -58,13 +60,30 @@
    "options": "Item",
    "reqd": 1,
    "in_list_view": 1,
-   "description": "Base variety (Athena), not a length grade (Athena-60cm) \u2014 the plant makes stems, grading splits them afterwards"
+   "description": "Base variety (Athena), not a length grade (Athena-60cm) — the plant makes stems, grading splits them afterwards"
   },
   {
    "fieldname": "crop_type",
-   "fieldtype": "Link",
+   "fieldtype": "Select",
    "label": "Crop Type",
-   "options": "Crop Type"
+   "options": "\nRoses\nSummer Flowers"
+  },
+  {
+   "fieldname": "section",
+   "fieldtype": "Link",
+   "label": "Section",
+   "options": "Production Section",
+   "read_only": 1,
+   "in_standard_filter": 1,
+   "description": "The Production Section this protocol belongs to, worked out from the variety (or the Roses / Summer Flowers switch)."
+  },
+  {
+   "fieldname": "production_variety",
+   "fieldtype": "Link",
+   "label": "Production Variety",
+   "options": "Production Variety",
+   "read_only": 1,
+   "description": "The variety in the Production app (made on save when missing), so dry matter, labour, forecasts and Production Protocols reach this protocol."
   },
   {
    "fieldname": "column_break_variety",
@@ -99,7 +118,7 @@
    "fieldname": "weeks_to_first_bending",
    "fieldtype": "Int",
    "label": "Weeks to First Bending",
-   "description": "Planting to primary bend \u2014 builds the framework",
+   "description": "Planting to primary bend — builds the framework",
    "depends_on": "eval:doc.crop_type==\"Rose\" || doc.crop_type==\"Spray Rose\""
   },
   {
@@ -178,7 +197,7 @@
    "fieldtype": "Section Break",
    "label": "Flush Cycle",
    "depends_on": "eval:doc.crop_type==\"Summer Flower\" || doc.crop_type==\"Rose\" || doc.crop_type==\"Spray Rose\"",
-   "description": "A summer flower doesn't compound off a cut stem \u2014 it flushes on a schedule that repeats every year. List each flush once; the pattern is replayed for the whole productive life."
+   "description": "A summer flower doesn't compound off a cut stem — it flushes on a schedule that repeats every year. List each flush once; the pattern is replayed for the whole productive life."
   },
   {
    "fieldname": "weeks_to_first_flush",
@@ -192,7 +211,7 @@
    "fieldtype": "Int",
    "label": "Flush Interval Weeks",
    "depends_on": "eval:doc.crop_type==\"Summer Flower\"",
-   "description": "Nominal spacing between flushes \u2014 used to fill in a blank offset below."
+   "description": "Nominal spacing between flushes — used to fill in a blank offset below."
   },
   {
    "fieldname": "column_break_flush",
@@ -246,7 +265,7 @@
    "options": "Crop Protocol Growth Stage"
   }
  ],
- "modified": "2026-07-26 00:00:00",
+ "modified": "2026-12-01 11:40:05.699302",
  "modified_by": "Administrator",
  "permissions": [
   {

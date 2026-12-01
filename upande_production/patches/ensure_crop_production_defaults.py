@@ -1,7 +1,6 @@
 """Idempotent set-up the ported field-execution code relies on (post model sync).
 
 Folds the useful, non-historic parts of upande_agriculture's v1_0 patches into one:
-  - Crop Type records the Crop Protocol link expects (Rose, Spray Rose, Summer Flower, Other)
   - Bed.status / Bed.plant_count mirror fields (Bed belongs to another app, so they are Custom
     Fields), including the "Partially Uprooted" option. Skipped on sites without Bed.
 """
@@ -9,15 +8,10 @@ Folds the useful, non-historic parts of upande_agriculture's v1_0 patches into o
 import frappe
 from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 
-CROP_TYPES = ("Rose", "Spray Rose", "Summer Flower", "Other")
 STATUS_OPTIONS = "Empty\nPlanted\nProducing\nHarvesting\nTransplanted\nPartially Uprooted\nUprooted"
 
 
 def execute():
-	for name in CROP_TYPES:
-		if not frappe.db.exists("Crop Type", name):
-			frappe.get_doc({"doctype": "Crop Type", "crop_type_name": name}).insert(ignore_permissions=True)
-
 	if not frappe.db.exists("DocType", "Bed"):
 		return
 	meta = frappe.get_meta("Bed")
