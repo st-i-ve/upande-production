@@ -1159,8 +1159,13 @@ ACTIVITY_FIELD = "custom_sf_field_activities"
 FIXED_ROLES = ("Planting", "Harvesting", "Uprooting")
 
 
-def _activity_for(role):
-	return frappe.db.get_value("Field Activity", {"role": role}, "name")
+def _activity_for(role, section=None):
+	"""The Field Operation that marks this role (Planting, Pinching ...), the protocol's own section first."""
+	if section:
+		op = frappe.db.get_value("Field Operation", {"role": role, "crop": section}, "name")
+		if op:
+			return op
+	return frappe.db.get_value("Field Operation", {"role": role}, "name")
 
 
 def _activity_rows(doc):
@@ -1168,7 +1173,7 @@ def _activity_rows(doc):
 	for r in rows:
 		# fetch_from only fills on the client; a row added in code has no role yet.
 		if r.activity and not r.role:
-			r.role = frappe.db.get_value("Field Activity", r.activity, "role") or ""
+			r.role = frappe.db.get_value("Field Operation", r.activity, "role") or ""
 	return rows
 
 
@@ -1194,7 +1199,7 @@ def seed_field_activities(doc):
 	                    ("Uprooting", cint(doc.get("total_weeks_in_ground")))):
 		if role == "Pinching" and not weeks:
 			continue
-		activity = _activity_for(role)
+		activity = _activity_for(role, doc.get("crop_type"))
 		if activity:
 			doc.append(ACTIVITY_FIELD, {"activity": activity, "role": role,
 			                            "weeks_from_planting": weeks})
@@ -1209,7 +1214,7 @@ def fill_field_activities(doc):
 	for role in FIXED_ROLES:
 		mine = [r for r in rows if r.role == role]
 		if not mine:
-			activity = _activity_for(role)
+			activity = _activity_for(role, doc.get("crop_type"))
 			if not activity:
 				continue
 			mine = [doc.append(ACTIVITY_FIELD, {"activity": activity, "role": role})]

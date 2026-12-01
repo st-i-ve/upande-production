@@ -87,32 +87,12 @@ def setup_marginpar():
 
 SF_CROP = "Summer Flowers"
 
-# Field Activity.role -> Field Operation.activity_type (an empty role is a husbandry step: a key activity)
-ROLE_TYPE = {"Planting": "Planting", "Pinching": "Key activity", "Harvesting": "Harvesting", "Uprooting": "Uprooting"}
-TYPE_CATEGORY = {"Planting": "Other", "Key activity": "Pruning", "Harvesting": "Harvesting", "Uprooting": "Other"}
 
 
 def _flower_operations(crop, apply, report):
-	"""A Field Operation per Field Activity, found by name when it exists. Returns {activity name: operation name}."""
-	ops = {}
-	for fa in frappe.get_all("Field Activity", fields=["name", "activity_name", "role"], order_by="idx asc, name asc"):
-		label = fa.activity_name or fa.name
-		atype = ROLE_TYPE.get(fa.role or "", "Key activity")
-		existing = frappe.db.get_value("Field Operation", {"crop": crop, "operation_name": label})
-		if existing:
-			ops[fa.name] = existing
-			report["operations_existing"].append(label)
-			continue
-		report["operations_created"].append({"operation": label, "activity_type": atype})
-		if apply:
-			doc = frappe.get_doc({
-				"doctype": "Field Operation", "crop": crop, "operation_name": label, "activity_type": atype,
-				"category": TYPE_CATEGORY[atype], "is_harvest": 1 if atype == "Harvesting" else 0,
-			}).insert(ignore_permissions=True)
-			ops[fa.name] = doc.name
-		else:
-			ops[fa.name] = f"(new) {label}"
-	return ops
+	"""Crop Field Activity rows name Field Operations (Field Activity was merged into them, see
+	patches/merge_field_activity_into_field_operation.py), so each maps to itself. Returns {name: name}."""
+	return {n: n for n in frappe.get_all("Field Operation", pluck="name")}
 
 
 def _source_rows(cp):
@@ -143,7 +123,7 @@ def seed_flower_protocols(apply=False):
 	bench --site marginpar.local execute upande_production.production.setup.marginpar.seed_flower_protocols
 	bench --site marginpar.local execute upande_production.production.setup.marginpar.seed_flower_protocols --kwargs '{"apply": 1}'
 
-	Summer Flowers: a Field Operation per Field Activity, and one Production Protocol per variety that has a summer-flower
+	Summer Flowers: one Production Protocol per variety that has a summer-flower
 	Crop Protocol (its current version's Crop Field Activity rows become key activities; cultural activities start
 	empty). Active when the source Crop Protocol is Approved, else Draft. Rows already there are left alone, so a
 	re-run adds only what is missing and never overwrites what was edited. Without `apply` nothing is written.

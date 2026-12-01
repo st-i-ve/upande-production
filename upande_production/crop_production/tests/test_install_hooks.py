@@ -16,7 +16,8 @@ class TestInstallHooks(IntegrationTestCase):
 
 	def test_hooks_are_registered(self):
 		self.assertEqual(hooks.before_install, "upande_production.install.before_install")
-		self.assertEqual(hooks.after_install, "upande_production.install.after_install")
+		# one list with the code-declared field setups (see hooks.py); the take-over install runs first
+		self.assertEqual(hooks.after_install[0], "upande_production.install.after_install")
 
 	def test_every_listed_patch_is_in_patches_txt_pre_model_sync(self):
 		import os

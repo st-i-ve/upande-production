@@ -13,7 +13,7 @@ def _make(doctype, **kw):
 
 
 class TestSeedFlowerProtocols(IntegrationTestCase):
-	"""Margin Par's Production Protocols start from the Field Activities and Crop Protocols already there."""
+	"""Margin Par's Production Protocols start from the Crop Protocols already there (their rows name Field Operations)."""
 
 	@classmethod
 	def setUpClass(cls):
@@ -23,9 +23,10 @@ class TestSeedFlowerProtocols(IntegrationTestCase):
 		cls.item = "TSF Item"
 		if not frappe.db.exists("Item", cls.item):
 			_make("Item", item_code=cls.item, item_name=cls.item, item_group=M._item_group(), stock_uom="Nos", is_stock_item=0)
-		_make("Field Activity", activity_name="TSF Plant", role="Planting")
-		_make("Field Activity", activity_name="TSF Pinch", role="Pinching")
-		_make("Field Activity", activity_name="TSF Bend", role="")
+		ops = {}
+		for label, atype, role in (("TSF Plant", "Planting", "Planting"), ("TSF Pinch", "Key activity", "Pinching"), ("TSF Bend", "Key activity", "")):
+			ops[label] = _make("Field Operation", crop=M.SF_CROP, operation_name=label, activity_type=atype, role=role or None).name
+		cls.ops = ops
 		_make("Production Variety", variety_name="TSF Variety", crop=M.SF_CROP, item=cls.item)
 		# an Approved protocol on one farm and a Draft on another: the Approved one is the source
 		farms = frappe.get_all("Farm", pluck="name", limit=2)
@@ -35,9 +36,9 @@ class TestSeedFlowerProtocols(IntegrationTestCase):
 			custom_sf_protocol_status="Draft").name
 		cls.version = _make("Crop Protocol Version", crop_protocol=cls.cp_a, variety=cls.item, version=1,
 			field_activities=[
-				{"activity": "TSF Pinch", "weeks_from_planting": 7, "notes": "first pinch"},
-				{"activity": "TSF Plant", "weeks_from_planting": 0},
-				{"activity": "TSF Bend", "weeks_from_planting": 10},
+				{"activity": ops["TSF Pinch"], "weeks_from_planting": 7, "notes": "first pinch"},
+				{"activity": ops["TSF Plant"], "weeks_from_planting": 0},
+				{"activity": ops["TSF Bend"], "weeks_from_planting": 10},
 			]).name
 		frappe.db.set_value("Crop Protocol", cls.cp_a, {"custom_sf_current_version": cls.version, "custom_sf_protocol_status": "Approved"})  # past the workflow
 		cls.cp_b = _make("Crop Protocol", protocol_name="TSF-B", crop_type="Summer Flowers", variety=cls.item, variety_item=cls.item, farm=farms[1],
@@ -48,17 +49,16 @@ class TestSeedFlowerProtocols(IntegrationTestCase):
 		for dt, flt in [("Production Protocol", {"protocol_name": "TSF Variety"}), ("Production Variety", {"variety_name": "TSF Variety"}),
 				("Crop Protocol Version", {"crop_protocol": ["in", [cls.cp_a, cls.cp_b]]}),
 				("Crop Protocol", {"name": ["in", [cls.cp_a, cls.cp_b]]}),
-				("Field Operation", {"operation_name": ["like", "TSF %"]}), ("Field Activity", {"activity_name": ["like", "TSF %"]})]:
+				("Field Operation", {"operation_name": ["like", "TSF %"]})]:
 			for n in frappe.get_all(dt, filters=flt, pluck="name"):
 				frappe.delete_doc(dt, n, force=1, ignore_permissions=True)
 		super().tearDownClass()
 
 	def setUp(self):
-		# each test starts from the same place: A approved, no protocol or operations made yet
+		# each test starts from the same place: A approved, no protocol made yet
 		frappe.db.set_value("Crop Protocol", self.cp_a, "custom_sf_protocol_status", "Approved")
-		for dt, flt in [("Production Protocol", {"protocol_name": "TSF Variety"}), ("Field Operation", {"operation_name": ["like", "TSF %"]})]:
-			for n in frappe.get_all(dt, filters=flt, pluck="name"):
-				frappe.delete_doc(dt, n, force=1, ignore_permissions=True)
+		for n in frappe.get_all("Production Protocol", filters={"protocol_name": "TSF Variety"}, pluck="name"):
+			frappe.delete_doc("Production Protocol", n, force=1, ignore_permissions=True)
 
 	def _entry(self, rep):
 		return next((p for p in rep["protocols_created"] if p["protocol"] == "TSF Variety"), None)
@@ -72,10 +72,9 @@ class TestSeedFlowerProtocols(IntegrationTestCase):
 		self.assertEqual(frappe.db.count("Field Operation"), ops_before)
 		e = self._entry(rep)
 		self.assertEqual((e["status"], e["key_activities"]), ("Active", 3))
-		types = {o["operation"]: o["activity_type"] for o in rep["operations_created"]}
-		self.assertEqual((types["TSF Plant"], types["TSF Pinch"], types["TSF Bend"]), ("Planting", "Key activity", "Key activity"))
+		self.assertEqual(rep["operations_created"], [])  # the rows already name Field Operations
 
-	def test_apply_makes_operations_and_one_protocol_per_variety_and_is_idempotent(self):
+	def test_apply_makes_one_protocol_per_variety_and_is_idempotent(self):
 		rep = M.seed_flower_protocols(apply=True)
 		self.assertTrue(rep["applied"])
 		p = frappe.get_doc("Production Protocol", "TSF Variety")

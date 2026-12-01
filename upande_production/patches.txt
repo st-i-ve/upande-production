@@ -48,3 +48,4 @@ upande_production.patches.capital_costs_to_blocks
 upande_production.patches.unit_type_list
 upande_production.patches.cycle_harvest_pattern
 upande_production.patches.remove_apiary_aquaculture
+upande_production.patches.merge_field_activity_into_field_operation
