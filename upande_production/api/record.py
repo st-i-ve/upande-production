@@ -38,8 +38,15 @@ def _guard():
 		frappe.throw(_("Please sign in."), frappe.PermissionError)
 
 
+def record_doctypes():
+	"""The doctypes the modal may open: production's own, plus what installed plug-in apps add through their
+	hooks.py `production_record_doctypes` (e.g. UpandeCNP's programmes and applications). frappe.get_hooks
+	reads installed apps only."""
+	return set(RECORD_DOCTYPES) | {d for d in (frappe.get_hooks("production_record_doctypes") or []) if isinstance(d, str)}
+
+
 def _check_doctype(doctype):
-	if doctype not in RECORD_DOCTYPES:
+	if doctype not in record_doctypes():
 		frappe.throw(_("{0} is not opened from here."), frappe.PermissionError)
 	if not frappe.db.exists("DocType", doctype):
 		frappe.throw(_("{0} is not installed on this site.").format(doctype))
@@ -120,7 +127,7 @@ def _link_title(dt, name):
 			return frappe.get_cached_value("Item", name, "item_name")
 		m = frappe.get_meta(dt)
 		tf = m.title_field
-		if tf and (m.show_title_field_in_link or dt in RECORD_DOCTYPES):
+		if tf and (m.show_title_field_in_link or dt in record_doctypes()):
 			return frappe.get_cached_value(dt, name, tf)
 	except Exception:
 		pass
@@ -452,9 +459,14 @@ def record(doctype, name):
 	"""The document and everything the modal needs to show and operate on it."""
 	_guard()
 	_check_doctype(doctype)
-	doc = frappe.get_doc(doctype, name)
-	doc.check_permission("read")
-	doc.apply_fieldlevel_read_permissions()
+	if not name or name == "new":
+		# a blank document with its defaults, for the modal to fill in; saving it (frappe.client.save) inserts it
+		doc = frappe.new_doc(doctype)
+		doc.check_permission("create")
+	else:
+		doc = frappe.get_doc(doctype, name)
+		doc.check_permission("read")
+		doc.apply_fieldlevel_read_permissions()
 	meta = _meta_payload(doc)
 	return {
 		"doctype": doctype,
@@ -463,9 +475,10 @@ def record(doctype, name):
 		"meta": meta,
 		"titles": _titles(doc, meta),
 		"perms": _perms(doc),
-		"workflow": _workflow(doc),
-		"operations": _operations(doc),
-		"related": _related(doc),
+		"workflow": None if doc.is_new() else _workflow(doc),
+		"operations": [] if doc.is_new() else _operations(doc),
+		"related": {} if doc.is_new() else _related(doc),
+		"is_new": doc.is_new(),
 	}
 
 
