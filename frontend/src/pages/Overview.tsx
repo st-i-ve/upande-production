@@ -26,6 +26,8 @@ import { isError } from "@/lib/frappe";
 import { kes, qty } from "@/lib/format";
 import { getOverviewExtras, type BlockExtra, type OverviewExtras } from "@/lib/overview-api";
 import { routeHash } from "@/lib/router";
+import { useCropScope } from "@/lib/crop-scope";
+import { byScope } from "@/lib/scope-filter";
 import { matchesQuery } from "@/lib/utils";
 import { labourWords } from "../lib/labour-term";
 
@@ -34,6 +36,8 @@ import { labourWords } from "../lib/labour-term";
 export function Overview() {
   const crop = useCurrentCrop();
   const { boot } = crop;
+  // The crop switcher: one crop's blocks and harvest, or all (null). The tiles and panels from the server stay section-wide.
+  const { fieldCrop: scope, current: scopedCrop } = useCropScope();
   const toast = useToast();
   const accent = crop.accent_color || "#3f7d3a";
   const [data, setData] = useState<OverviewData | null>(null);
@@ -84,7 +88,8 @@ export function Overview() {
   const uom = crop.yield_uom;
   const usesCycles = cropUsesCycles(crop);
   const withCrops = hasFieldCrops(crop);
-  const byCrop = data?.harvest_by_crop ?? [];
+  const byCrop = useMemo(() => byScope(data?.harvest_by_crop ?? [], scope), [data, scope]);
+  const blocks = useMemo(() => byScope(data?.blocks ?? [], scope), [data, scope]);
 
   const trend = extras?.trend;
   const series = (pick: (w: NonNullable<typeof trend>[number]) => number) =>
@@ -94,18 +99,18 @@ export function Overview() {
 
   const extraByUnit = useMemo(() => new Map<string, BlockExtra>((extras?.blocks ?? []).map((b) => [b.unit, b])), [extras]);
   const parents = useMemo(
-    () => [...new Set((data?.blocks ?? []).map((b) => b.parent).filter((p): p is string => !!p))].sort(),
-    [data],
+    () => [...new Set(blocks.map((b) => b.parent).filter((p): p is string => !!p))].sort(),
+    [blocks],
   );
-  const groups = useMemo(() => groupRows(data?.blocks ?? []), [data]);
+  const groups = useMemo(() => groupRows(blocks), [blocks]);
   const shown = useMemo(
     () =>
-      (data?.blocks ?? []).filter(
+      blocks.filter(
         (b) =>
           (!parent || b.parent === parent) &&
           matchesQuery(`${b.unit} ${b.parent ?? ""} ${b.item ?? ""} ${usesCycles ? b.cycle ?? "" : ""}`, query),
       ),
-    [data, parent, query, usesCycles],
+    [blocks, parent, query, usesCycles],
   );
 
   return (
@@ -206,7 +211,7 @@ export function Overview() {
             title={`By ${(crop.parent_unit_label || "section").toLowerCase()}`}
             hint={`This season per hectare, so a small ${(crop.parent_unit_label || "section").toLowerCase()} compares fairly with a big one.`}
           >
-            <GroupComparison blocks={data?.blocks ?? []} groupLabel={crop.parent_unit_label || "Section"} uom={uom} canSeePay={!!boot.can_see_pay} color={accent} />
+            <GroupComparison blocks={blocks} groupLabel={crop.parent_unit_label || "Section"} uom={uom} canSeePay={!!boot.can_see_pay} color={accent} />
           </Panel>
         )}
         <Panel title="Upcoming tasks" hint="Open work due soonest.">
@@ -263,7 +268,9 @@ export function Overview() {
           <RowsSkeleton rows={6} />
         ) : failed && !data ? (
           <EmptyNote>The overview could not be loaded. Use the refresh button to try again.</EmptyNote>
-        ) : data && data.blocks.length === 0 ? (
+        ) : data && scope && data.blocks.length > 0 && blocks.length === 0 ? (
+          <EmptyNote>No {units} are growing {scopedCrop?.crop_name || scope} now.</EmptyNote>
+        ) : data && blocks.length === 0 ? (
           <LeafEmpty title={`No ${units} recorded for ${crop.name} yet.`}>
             Once a {crop.unit_label.toLowerCase()} is recorded, with its area and plants, the season's work and harvest show here.
           </LeafEmpty>

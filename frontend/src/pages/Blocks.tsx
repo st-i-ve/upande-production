@@ -21,13 +21,18 @@ import { BODY_ROW, TD, TDR, TH, THEAD_ROW, THR } from "@/components/blocks/table
 import { Panel } from "@/components/overview/Panel";
 import { LeafEmpty } from "@/components/LeafArt";
 import { BlockFigure } from "@/components/BlockFigure";
-import { cycleFlags, getOverview, listUnits, type OverviewBlock, type UnitRow } from "@/lib/api";
+import { cycleFlags, getOverview, listUnits, type OverviewBlock, type RunningCycle, type UnitRow } from "@/lib/api";
 import { canAddCycle, canManageCycles, hasNewCycleTab } from "@/lib/cycle-setup-api";
 import { blockLinks } from "@/lib/blockcost-api";
 import { cropUsesCycles, pluralise, useCurrentCrop, viewLabel } from "@/lib/crops";
 import { isError } from "@/lib/frappe";
 import { ha, qty } from "@/lib/format";
 import { cn, matchesQuery } from "@/lib/utils";
+import { useCropScope } from "@/lib/crop-scope";
+import { byScope, unitInScope } from "@/lib/scope-filter";
+
+/** What a block row shows of each running cycle. */
+type CycleLine = { name: string } & Partial<Pick<RunningCycle, "variety" | "field_crop" | "sub_crop" | "item" | "current_stage">>;
 
 interface Node {
   unit: UnitRow;
@@ -73,6 +78,8 @@ function withAncestors(units: UnitRow[], hits: UnitRow[]): Set<string> {
 
 export function Blocks() {
   const crop = useCurrentCrop();
+  // The crop switcher: the blocks growing one crop (with their parents), or every block (null).
+  const { fieldCrop: scope } = useCropScope();
   const toast = useToast();
   const accent = crop.accent_color || "#3f7d3a";
   const [units, setUnits] = useState<UnitRow[] | null>(null);
@@ -132,16 +139,17 @@ export function Blocks() {
   const dirty = !!query || !!status || !!type || cycleOnly;
   const rows = useMemo(() => {
     const all = units ?? [];
-    if (!dirty) return flatten(all, collapsed, null);
+    if (!dirty && !scope) return flatten(all, collapsed, null);
     const hits = all.filter(
       (u) =>
+        (!scope || (!u.is_group && unitInScope(u, scope))) &&
         matchesQuery(`${u.name} ${u.item ?? ""} ${u.field_crop ?? ""} ${u.variety ?? ""} ${u.current_stage ?? ""} ${usesCycles ? u.current_cycle ?? "" : ""}`, query) &&
         (!status || u.status === status) &&
         (!type || u.unit_type === type) &&
         (!usesCycles || !cycleOnly || !!u.current_cycle),
     );
     return flatten(all, collapsed, withAncestors(all, hits));
-  }, [units, collapsed, dirty, query, status, type, cycleOnly]);
+  }, [units, collapsed, dirty, scope, query, status, type, cycleOnly]);
 
   const waiting = firstLoad(loading, !!units);
   const plural = pluralise(crop.unit_label);
@@ -149,7 +157,8 @@ export function Blocks() {
   const types = useMemo(() => [...new Set((units ?? []).map((u) => u.unit_type).filter(Boolean))].sort(), [units]);
 
   // Groups hold the area of their children already; count leaves only.
-  const leaves = useMemo(() => (units ?? []).filter((u) => !u.is_group), [units]);
+  const leaves = useMemo(() => (units ?? []).filter((u) => !u.is_group && unitInScope(u, scope)), [units, scope]);
+  const groupCount = useMemo(() => (units ?? []).filter((u) => !!u.is_group).length, [units]);
   const totalArea = leaves.reduce((s, u) => s + (u.area_ha || 0), 0);
   const usesCycles = cropUsesCycles(crop);
   const addable = usesCycles && canAddCycle(crop);
@@ -208,7 +217,7 @@ export function Blocks() {
       }
     >
       <KpiGrid cols={usesCycles ? 4 : 3}>
-        <KpiCard label={plural} value={units ? leaves.length : "—"} hint={units ? `${qty(units.length - leaves.length)} groups` : undefined} loading={waiting} />
+        <KpiCard label={plural} value={units ? leaves.length : "—"} hint={units ? `${qty(groupCount)} groups` : undefined} loading={waiting} />
         <KpiCard label="Total area" value={units ? `${ha(totalArea)} ha` : "—"} hint="across all units" loading={waiting} />
         {usesCycles && (
         <KpiCard
@@ -328,7 +337,7 @@ export function Blocks() {
                         <td className={TD}>
                           {(u.cycles?.length ?? 0) > 0 || u.current_cycle ? (
                             <>
-                              {(u.cycles?.length ? u.cycles : [{ name: u.current_cycle!, variety: u.variety, field_crop: u.field_crop, sub_crop: u.sub_crop, item: u.item, current_stage: u.current_stage }]).map((c) => (
+                              {byScope<CycleLine>(u.cycles?.length ? u.cycles : [{ name: u.current_cycle!, variety: u.variety, field_crop: u.field_crop, sub_crop: u.sub_crop, item: u.item, current_stage: u.current_stage }], scope).map((c) => (
                                 <div key={c.name} data-testid={`block-cycle-${c.name}`} className="mb-1 last:mb-0">
                                   <div className="text-[var(--sd-ink)]">{hasFieldCrops(crop) && c.field_crop ? cropLabel(c.field_crop, c.variety, null, c.sub_crop) : c.variety || c.item || c.name}</div>
                                   <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-[var(--sd-quiet)]">

@@ -25,6 +25,8 @@ import { listDryMatterDue, listDryMatterTests, saveDryMatterTest, type DryMatter
 import { isError } from "@/lib/frappe";
 import { shortDate } from "@/lib/format";
 import { cn, todayISO } from "@/lib/utils";
+import { useCropScope } from "@/lib/crop-scope";
+import { byUnitScope, cycleCrops, unitCrops, unitInScope } from "@/lib/scope-filter";
 
 const READY = "bg-[var(--sd-alert-ok)] text-[var(--sd-sev-moderate)]";
 const NOT_YET = "bg-[var(--sd-alert-warn)] text-[var(--sd-sev-high)]";
@@ -70,8 +72,10 @@ function DueChip({ r, days }: { r: DueRow; days: number }) {
 export function DryMatterTests() {
   const crop = useCurrentCrop();
   const toast = useToast();
-  const [rows, setRows] = useState<DryMatterTest[] | null>(null);
-  const [due, setDue] = useState<DueList | null>(null);
+  // The crop switcher: tests and due blocks of one crop (by the test's cycle, else its block), or all.
+  const { fieldCrop: scope } = useCropScope();
+  const [allRows, setRows] = useState<DryMatterTest[] | null>(null);
+  const [allDue, setDue] = useState<DueList | null>(null);
   const [recordFor, setRecordFor] = useState("");
   const [units, setUnits] = useState<UnitRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -105,10 +109,13 @@ export function DryMatterTests() {
     };
   }, [crop.name]);
 
+  const cropsOf = useMemo(() => ({ byUnit: unitCrops(units), byCycle: cycleCrops(units) }), [units]);
+  const rows = useMemo(() => (allRows ? byUnitScope(allRows, scope, cropsOf) : null), [allRows, scope, cropsOf]);
+  const due = useMemo(() => (allDue ? { ...allDue, rows: byUnitScope(allDue.rows, scope, cropsOf) } : null), [allDue, scope, cropsOf]);
   const first = firstLoad(loading, !!rows);
   const total = rows?.length ?? 0;
   const ready = (rows ?? []).filter((r) => !!Number(r.ready)).length;
-  const unitOptions = useMemo(() => units.map((u) => u.name), [units]);
+  const unitOptions = useMemo(() => units.filter((u) => unitInScope(u, scope)).map((u) => u.name), [units, scope]);
   const dueRows = useMemo(() => (due?.rows ?? []).filter((r) => !unit || r.unit === unit), [due, unit]);
   const dueNow = dueRows.filter((r) => r.state === "due").length;
   const dueOf = (u: string) => (due?.rows ?? []).find((r) => r.unit === u) ?? null;

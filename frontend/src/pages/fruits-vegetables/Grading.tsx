@@ -25,17 +25,24 @@ import { cropPickerOptions } from "@/lib/field-crops";
 import { isError } from "@/lib/frappe";
 import { getGrading, type GradingPage } from "@/lib/fv-api";
 import { todayISO } from "@/lib/utils";
+import { useCropScope } from "@/lib/crop-scope";
+import { effectiveCrop, switcherShown } from "@/lib/scope-filter";
 
 /** Grading: how each harvest split by grade, rejects and why, week by week. */
 export function Grading() {
   const crop = useCurrentCrop();
+  // The crop switcher narrows the logs on the server (the page's existing crop filter); its own Crop
+  // picker only shows while the switcher does not.
+  const { fieldCrop: scope, crops: scopeCrops } = useCropScope();
+  const switcher = switcherShown(scopeCrops);
   const toast = useToast();
   const accent = crop.accent_color || "#3f7d3a";
   const initial = useMemo(defaultRange, []);
   const [range, setRange] = useState<DateRange>(initial);
   const [unit, setUnit] = useState("");
   const [item, setItem] = useState("");
-  const [fieldCrop, setFieldCrop] = useState("");
+  const [localCrop, setFieldCrop] = useState("");
+  const fieldCrop = effectiveCrop(scope, localCrop, switcher);
   const [data, setData] = useState<GradingPage | null>(null);
   const [loading, setLoading] = useState(true);
   const [recording, setRecording] = useState(false);
@@ -60,7 +67,7 @@ export function Grading() {
 
   const first = firstLoad(loading, !!data);
   const k = data?.kpis;
-  const dirty = !!unit || !!item || !!fieldCrop || range.from !== initial.from || range.to !== initial.to;
+  const dirty = !!unit || !!item || (!switcher && !!localCrop) || range.from !== initial.from || range.to !== initial.to;
   const clear = () => {
     setUnit("");
     setItem("");
@@ -77,7 +84,7 @@ export function Grading() {
         <>
           <DateRangePicker label="Period" value={range} onChange={setRange} max={todayISO()} />
           <FilterSelect label="Block" value={unit} onChange={setUnit} options={data?.units ?? []} allLabel="All blocks" />
-          {!!data?.field_crops?.length && <FilterSelect label="Crop" value={fieldCrop} onChange={setFieldCrop} options={cropPickerOptions(data.field_crops.map((n) => ({ name: n, crop_name: n, crop_group: crop.field_crops?.find((c) => c.name === n)?.crop_group })))} allLabel="All crops" />}
+          {!switcher && !!data?.field_crops?.length && <FilterSelect label="Crop" value={fieldCrop} onChange={setFieldCrop} options={cropPickerOptions(data.field_crops.map((n) => ({ name: n, crop_name: n, crop_group: crop.field_crops?.find((c) => c.name === n)?.crop_group })))} allLabel="All crops" />}
           <FilterSelect label="Crop item" value={item} onChange={setItem} options={data?.items ?? []} allLabel="All crops" />
           <ClearFiltersPill active={dirty} onClear={clear} />
           <RefreshButton onClick={load} loading={loading} label="the grading logs" />
