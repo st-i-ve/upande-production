@@ -10,46 +10,48 @@ import {
 import { Apple, Carrot, Leaf, Sprout } from "lucide-react";
 import { getBootstrap, type Boot, type Crop } from "@/lib/api";
 import { isError } from "@/lib/frappe";
+import { sectionLayout } from "@/lib/properties";
 import { useRoute, type View } from "@/lib/router";
 import { labourTerm, setLabourTerm } from "./labour-term";
 
 type IconType = React.ComponentType<{ className?: string; style?: React.CSSProperties }>;
 
-/** icon_key (a field on the Crop doc) -> lucide icon. Data, not logic. */
+/** icon_key (a field on the Production Section) -> lucide icon. Data, not logic: any option that is
+ *  not a fruit or a vegetable picture is a leaf. */
 export const CROP_ICONS: Record<string, IconType> = {
-  avocado: Leaf,
+  leaf: Leaf,
   fruit: Apple,
   vegetables: Carrot,
 };
 export const FALLBACK_ICON: IconType = Sprout;
 
 export function cropIcon(iconKey: string | null | undefined): IconType {
-  return (iconKey && CROP_ICONS[iconKey]) || FALLBACK_ICON;
+  if (!iconKey) return FALLBACK_ICON;
+  return CROP_ICONS[iconKey] ?? Leaf;
 }
 
 
-/** Does this crop run in crop cycles? Reads the Production Section flag `uses_crop_cycles`;
- *  without it, yes. */
-export function cropUsesCycles(crop?: Pick<Crop, "crop_key" | "uses_crop_cycles"> | null): boolean {
+/** Does this section run in crop cycles? Reads the section's `uses_crop_cycles` property (some crop
+ *  of it has the tick) when the server sends properties, else the Production Section flag; without
+ *  either, yes. */
+export function cropUsesCycles(
+  crop?: (Pick<Crop, "crop_key" | "uses_crop_cycles"> & Partial<Pick<Crop, "properties">>) | null,
+): boolean {
   if (!crop) return true;
+  const prop = crop.properties?.uses_crop_cycles;
+  if (prop != null) return !!Number(prop);
   if (crop.uses_crop_cycles != null) return !!crop.uses_crop_cycles;
   return true;
 }
 
-/** Flower crops (roses and summer flowers) run on the Crop Production screens: greenhouses and beds,
- *  stems. The Production Section says so with `desk_launcher`; a server that does not send the field
- *  yet is read by its units (Greenhouse -> Bed). */
+/** A "beds" section runs on the Crop Production screens: greenhouses and beds, stems. The bootstrap
+ *  says so with `layout`; an older server with `desk_launcher`, and one without that by its units
+ *  (Farm -> Greenhouse|Block -> Bed). */
 export function isFlowerCrop(
-  crop?: (Pick<Crop, "unit_label"> & Partial<Pick<Crop, "desk_launcher" | "parent_unit_label" | "sub_unit_label">>) | null,
+  crop?: (Pick<Crop, "unit_label"> & Partial<Pick<Crop, "layout" | "desk_launcher" | "parent_unit_label" | "sub_unit_label">>) | null,
 ): boolean {
   if (!crop) return false;
-  if (crop.desk_launcher) return crop.desk_launcher === "Crop Production desk";
-  // Farm -> Greenhouse|Block -> Bed (Production Section units), as roses and summer flowers are set up
-  return (
-    (crop.unit_label === "Greenhouse" || crop.unit_label === "Block") &&
-    crop.parent_unit_label === "Farm" &&
-    crop.sub_unit_label === "Bed"
-  ) || (crop.parent_unit_label === undefined && crop.unit_label === "Greenhouse");
+  return sectionLayout(crop) === "beds";
 }
 
 export function pluralise(word: string): string {
@@ -138,6 +140,8 @@ export function viewLabel(view: View, crop?: Pick<Crop, "unit_label"> | null): s
       return "Bed Work Orders";
     case "block-changes":
       return "Block Changes";
+    case "setup":
+      return "Setup";
   }
 }
 

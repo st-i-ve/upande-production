@@ -38,7 +38,16 @@ import {
   Puzzle,
 } from "lucide-react";
 import type { Crop, PluginNavItem } from "@/lib/api";
-import { isFlowerCrop, viewLabel } from "@/lib/crops";
+import { viewLabel } from "@/lib/crops";
+import {
+  candidates,
+  hasProp,
+  sectionLayout,
+  type Candidate,
+  type DryMatterMethod,
+  type PropertyKey,
+  type SectionLayout,
+} from "@/lib/properties";
 import type { View } from "@/lib/router";
 
 type IconType = React.ComponentType<{ className?: string }>;
@@ -95,36 +104,103 @@ const ICONS: Record<View, IconType> = {
   silage: Wheat,
   "bed-work-orders": Shovel,
   "block-changes": GitMerge,
+  setup: Settings,
 };
 
-/** Machines are farm-wide: every crop's sidebar has them, flower crops included. */
+/** Machines are farm-wide: every section's sidebar has them, bed sections included. */
 export const MACHINE_VIEWS: View[] = ["machines", "allocations", "scan"];
 
-/** The screens a flower crop has (and only those): the Crop Production ones, ported. */
+/** The screens a "beds" section (greenhouse -> bed) has besides the shared ones. */
 export const FLOWER_VIEWS: View[] = [
   "flower-overview", "greenhouses", "flower-cycles", "protocols", "cut-stages", "plan-form", "harvesting", "farm-map",
   "planting-calendars", "bed-work-orders", "block-changes",
 ];
 
-/** The view a crop opens on. */
-export function landingView(crop?: Parameters<typeof isFlowerCrop>[0]): View {
-  return isFlowerCrop(crop) ? "flower-overview" : "overview";
+/** The view a section opens on. */
+export function landingView(section?: Parameters<typeof sectionLayout>[0]): View {
+  return sectionLayout(section) === "beds" ? "flower-overview" : "overview";
 }
 
-/** Views only some crops have, keyed by view. Everything else is every crop's. */
-const ONLY_FOR: Partial<Record<View, string[]>> = {
-  outlook: ["avocado"],
-  "block-forecast": ["avocado"],
-  "harvest-calendar": ["avocado"],
-  "picking-plan": ["avocado"],
-  "dry-matter": ["avocado"],
-  "dry-matter-monitoring": ["avocado"],
-  "irrigation": ["fruits-vegetables"],
-  "grading": ["fruits-vegetables"],
+export interface ViewRule {
+  /** The section layouts the view belongs to. */
+  layouts: SectionLayout[];
+  /** Properties that one crop (or sub-crop) of the section must all have. */
+  needs?: PropertyKey[];
+  /** The dry matter method that same crop must use. */
+  dryMatterMethod?: DryMatterMethod;
+}
+
+const BOTH: SectionLayout[] = ["fields", "beds"];
+const FIELDS: SectionLayout[] = ["fields"];
+const BEDS: SectionLayout[] = ["beds"];
+
+/**
+ * Which section shows which page. A page shows when the section's layout is one of its layouts and
+ * it needs nothing, or some crop of the section has every property it needs. Nothing here knows a
+ * crop or a section by name: a new crop gets a page by having the property.
+ */
+export const VIEW_RULES: Record<View, ViewRule> = {
+  // both layouts
+  approvals: { layouts: BOTH },
+  machines: { layouts: BOTH },
+  allocations: { layouts: BOTH },
+  scan: { layouts: BOTH },
+  setup: { layouts: BOTH },
+  // fields, always
+  overview: { layouts: FIELDS },
+  plan: { layouts: FIELDS },
+  map: { layouts: FIELDS },
+  supervisors: { layouts: FIELDS },
+  "casual-labourers": { layouts: FIELDS },
+  attendance: { layouts: FIELDS },
+  blocks: { layouts: FIELDS },
+  costs: { layouts: FIELDS },
+  establishment: { layouts: FIELDS },
+  "break-even": { layouts: FIELDS },
+  forecast: { layouts: FIELDS },
+  settings: { layouts: FIELDS },
+  // fields, by property
+  cycles: { layouts: FIELDS, needs: ["uses_crop_cycles"] },
+  silage: { layouts: FIELDS, needs: ["grown_for_silage"] },
+  irrigation: { layouts: FIELDS, needs: ["has_irrigation"] },
+  grading: { layouts: FIELDS, needs: ["harvest_grading"] },
+  outlook: { layouts: FIELDS, needs: ["tree_yield_model"] },
+  "block-forecast": { layouts: FIELDS, needs: ["tree_yield_model"] },
+  "harvest-calendar": { layouts: FIELDS, needs: ["tree_yield_model"] },
+  "picking-plan": { layouts: FIELDS, needs: ["tree_yield_model"] },
+  "dry-matter": { layouts: FIELDS, needs: ["dry_matter_testing"], dryMatterMethod: "Tagged fruit" },
+  "dry-matter-monitoring": { layouts: FIELDS, needs: ["dry_matter_testing"], dryMatterMethod: "Tagged fruit" },
+  "dry-matter-tests": { layouts: FIELDS, needs: ["dry_matter_testing"], dryMatterMethod: "Samples" },
+  // beds, always
+  "flower-overview": { layouts: BEDS },
+  greenhouses: { layouts: BEDS },
+  protocols: { layouts: BEDS },
+  "plan-form": { layouts: BEDS },
+  harvesting: { layouts: BEDS },
+  "farm-map": { layouts: BEDS },
+  "planting-calendars": { layouts: BEDS },
+  "bed-work-orders": { layouts: BEDS },
+  "block-changes": { layouts: BEDS },
+  // beds, by property
+  "flower-cycles": { layouts: BEDS, needs: ["uses_crop_cycles"] },
+  "cut-stages": { layouts: BEDS, needs: ["has_cut_stages"] },
 };
 
-/** Views some crops do not have, keyed by view. */
-const NOT_FOR: Partial<Record<View, string[]>> = {};
+/** Does one crop (or sub-crop) satisfy the rule? A blank dry matter method reads as "Samples". */
+function satisfies(rule: ViewRule, c: Candidate): boolean {
+  if (rule.needs && !rule.needs.every((k) => hasProp(c.properties, k))) return false;
+  if (rule.dryMatterMethod && (c.dry_matter_method || "Samples") !== rule.dryMatterMethod) return false;
+  return true;
+}
+
+/** Is `view` one of this section's pages? With a scope (a crop of the section) only that crop counts. */
+export function viewAllowed(view: View, section: Crop, scope?: string | null): boolean {
+  const rule = VIEW_RULES[view];
+  if (!rule) return false;
+  if (!rule.layouts.includes(sectionLayout(section))) return false;
+  if (!rule.needs?.length && !rule.dryMatterMethod) return true;
+  return candidates(section, scope).some((c) => satisfies(rule, c));
+}
 
 const GROUPS: { label: string; views: View[] }[] = [
   { label: "Overview", views: ["overview", "approvals"] },
@@ -150,28 +226,6 @@ const FLOWER_GROUPS: { label: string; views: View[] }[] = [
   { label: "Machines", views: MACHINE_VIEWS },
 ];
 
-export function viewAllowed(
-  view: View,
-  cropKey: string,
-  crop?: (Pick<Crop, "dry_matter_testing"> & Partial<Pick<Crop, "desk_launcher" | "unit_label" | "parent_unit_label" | "sub_unit_label" | "grown_for_silage">>) | null,
-): boolean {
-  // Flower crops have their own screens and none of the others; nobody else has theirs.
-  if (MACHINE_VIEWS.includes(view)) return true;
-  const flower = isFlowerCrop(crop as Parameters<typeof isFlowerCrop>[0]);
-  // Protocol versions waiting for a manager arrive on Approvals for every crop, flowers included.
-  if (view === "approvals") return true;
-  if (FLOWER_VIEWS.includes(view)) return flower;
-  if (flower) return false;
-  // Dry matter tests follow the crop's setting; avocado keeps its own Dry Matter page.
-  if (view === "dry-matter-tests") return cropKey !== "avocado" && !!Number(crop?.dry_matter_testing);
-  // Silage follows the crop's Grown for Silage setting.
-  if (view === "silage") return !!Number(crop?.grown_for_silage);
-  const only = ONLY_FOR[view];
-  if (only && !only.includes(cropKey)) return false;
-  return !(NOT_FOR[view] ?? []).includes(cropKey);
-}
-
-/** The sidebar for one crop: the app is scoped to a single crop at a time. */
 /** Icons a plug-in may name for its entries. */
 const PLUGIN_ICONS: Record<string, IconType> = {
   sprout: Sprout, flask: FlaskConical, leaf: Leaf, calendar: CalendarDays, settings: Settings, package: Package,
@@ -192,11 +246,13 @@ export function pluginGroups(crop: Crop, plugins: PluginNavItem[] = []): NavGrou
   return [...groups].map(([label, items]) => ({ label, items }));
 }
 
-export function navForCrop(crop: Crop, plugins: PluginNavItem[] = []): NavGroup[] {
-  return (isFlowerCrop(crop) ? FLOWER_GROUPS : GROUPS).map((g) => ({
+/** The sidebar for one section (the app shows one section at a time), narrowed to one crop of it
+ *  when a scope is given. "setup" is never listed: it is reached from Settings. */
+export function navForCrop(crop: Crop, plugins: PluginNavItem[] = [], scope: string | null = null): NavGroup[] {
+  return (sectionLayout(crop) === "beds" ? FLOWER_GROUPS : GROUPS).map((g) => ({
     label: g.label,
     items: g.views
-      .filter((v) => viewAllowed(v, crop.crop_key, crop))
+      .filter((v) => viewAllowed(v, crop, scope))
       .map((v) => ({ view: v, label: viewLabel(v, crop), icon: ICONS[v] })),
   })).filter((g) => g.items.length > 0).concat(pluginGroups(crop, plugins));
 }
