@@ -158,7 +158,8 @@ export const VIEW_RULES: Record<View, ViewRule> = {
   establishment: { layouts: FIELDS },
   "break-even": { layouts: FIELDS },
   forecast: { layouts: FIELDS },
-  settings: { layouts: FIELDS },
+  // Settings is in every layout: a beds section reaches its Crop properties and the setup wizard here
+  settings: { layouts: BOTH },
   // fields, by property
   cycles: { layouts: FIELDS, needs: ["uses_crop_cycles"] },
   silage: { layouts: FIELDS, needs: ["grown_for_silage"] },
@@ -224,7 +225,11 @@ const FLOWER_GROUPS: { label: string; views: View[] }[] = [
   { label: "Planting and beds", views: ["greenhouses", "flower-cycles", "bed-work-orders", "block-changes", "farm-map"] },
   { label: "Planning and harvest", views: ["planting-calendars", "plan-form", "harvesting"] },
   { label: "Machines", views: MACHINE_VIEWS },
+  { label: "Setup", views: ["settings"] },
 ];
+
+/** Views a layout lists only for a user who may manage (a beds section's Settings holds crop setup only). */
+const MANAGER_ONLY: Partial<Record<SectionLayout, View[]>> = { beds: ["settings"] };
 
 /** Icons a plug-in may name for its entries. */
 const PLUGIN_ICONS: Record<string, IconType> = {
@@ -247,12 +252,20 @@ export function pluginGroups(crop: Crop, plugins: PluginNavItem[] = []): NavGrou
 }
 
 /** The sidebar for one section (the app shows one section at a time), narrowed to one crop of it
- *  when a scope is given. "setup" is never listed: it is reached from Settings. */
-export function navForCrop(crop: Crop, plugins: PluginNavItem[] = [], scope: string | null = null): NavGroup[] {
-  return (sectionLayout(crop) === "beds" ? FLOWER_GROUPS : GROUPS).map((g) => ({
+ *  when a scope is given. "setup" is never listed: it is reached from Settings, which a beds section
+ *  lists for managers only (`canManage`). */
+export function navForCrop(
+  crop: Crop,
+  plugins: PluginNavItem[] = [],
+  scope: string | null = null,
+  opts: { canManage?: boolean } = {},
+): NavGroup[] {
+  const layout = sectionLayout(crop);
+  const hidden = opts.canManage ? [] : (MANAGER_ONLY[layout] ?? []);
+  return (layout === "beds" ? FLOWER_GROUPS : GROUPS).map((g) => ({
     label: g.label,
     items: g.views
-      .filter((v) => viewAllowed(v, crop, scope))
+      .filter((v) => !hidden.includes(v) && viewAllowed(v, crop, scope))
       .map((v) => ({ view: v, label: viewLabel(v, crop), icon: ICONS[v] })),
   })).filter((g) => g.items.length > 0).concat(pluginGroups(crop, plugins));
 }

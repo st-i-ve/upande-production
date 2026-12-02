@@ -47,19 +47,26 @@ import { isError } from "@/lib/frappe";
 import { routeHash } from "@/lib/router";
 import { kes } from "@/lib/format";
 import { matchesQuery } from "@/lib/utils";
+import { sectionLayout } from "@/lib/properties";
+
+/** The tabs a beds section's Settings has: its crops and what they do (its work is set up in the flower pages). */
+const BEDS_TABS = ["crops", "properties"];
 
 /**
  * Operations (with their default rates) and protocols for the crop, laid out
  * like SCP's Spray Plan Settings: pill tabs in the toolbar, a short summary
  * row, then one card per section. Editing is for managers; everyone else
- * reads the same lists.
+ * reads the same lists. A beds section has only the Crops and Crop properties
+ * tabs (and the setup wizard).
  */
 export function Settings() {
   const crop = useCurrentCrop();
   const toast = useToast();
   const canManage = crop.boot.can_manage;
   const canSeePay = crop.boot.can_see_pay;
-  const [tab, setTab] = useState("operations");
+  const beds = sectionLayout(crop) === "beds";
+  const [chosenTab, setTab] = useState(beds ? "properties" : "operations");
+  const tab = beds && !BEDS_TABS.includes(chosenTab) ? "properties" : chosenTab;
   const [q, setQ] = useState("");
   const [category, setCategory] = useState("");
   const [cropFilter, setCropFilter] = useState("");
@@ -144,8 +151,8 @@ export function Settings() {
     setProtocols(null);
     setVarieties(null);
     setRules(null);
-    void load();
-  }, [load]);
+    if (!beds) void load();
+  }, [load, beds]);
 
   const protocolOps = useMemo(
     () => (ops ?? []).map((o) => ({ value: String(o.name), label: String(o.operation_name ?? o.name), type: String(o.activity_type ?? "Cultural") })),
@@ -242,8 +249,18 @@ export function Settings() {
         title={viewLabel("settings", crop)}
         eyebrow={crop.name}
         tab={tab}
-        description={`The operations, default rates and protocols used to plan work on ${crop.name.toLowerCase()}.`}
+        description={
+          beds
+            ? `The crops in ${crop.name.toLowerCase()} and what each of them does.`
+            : `The operations, default rates and protocols used to plan work on ${crop.name.toLowerCase()}.`
+        }
         tabs={
+          beds ? (
+            <TabsList>
+              {(withCrops || canManage) && <TabsTrigger value="crops">Crops</TabsTrigger>}
+              <TabsTrigger value="properties">Crop properties</TabsTrigger>
+            </TabsList>
+          ) : (
           <TabsList>
             <TabsTrigger value="operations">Activities &amp; rates</TabsTrigger>
             <TabsTrigger value="protocols">Protocols</TabsTrigger>
@@ -256,8 +273,9 @@ export function Settings() {
             <TabsTrigger value="links">Block links</TabsTrigger>
             <TabsTrigger value="bands">Bands</TabsTrigger>
           </TabsList>
+          )
         }
-        filters={[
+        filters={beds ? [] : [
           {
             key: "q",
             node: <SearchInput size="md" value={q} onChange={setQ} placeholder={tab === "protocols" ? "Search protocols" : tab === "varieties" ? "Search varieties" : tab === "rules" ? "Search rules" : "Search operations"} className="w-52" />,
@@ -281,7 +299,7 @@ export function Settings() {
                 setCropFilter("");
               }}
             />
-            <RefreshButton onClick={load} loading={loading} label="the settings" />
+            {!beds && <RefreshButton onClick={load} loading={loading} label="the settings" />}
             {canManage && (
               <ToolbarButton onClick={() => (window.location.hash = routeHash(crop.crop_key, "setup"))}>
                 <Wand2 className="h-4 w-4" /> Setup wizard
@@ -297,12 +315,14 @@ export function Settings() {
           </div>
         )}
 
+        {!beds && (
         <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
           <KpiCard loading={first} label="Operations" value={stats.ops} hint="defined for this crop" />
           <KpiCard loading={first} label="Harvest operations" value={stats.harvest} hint="count toward harvest quantity" />
           <KpiCard loading={first} label="Protocols" value={protocols?.length ?? 0} hint={`${stats.steps} activities in all`} />
           {canSeePay && <KpiCard loading={first} label="Average rate" value={kes(stats.avgRate)} hint="default rate per work unit" />}
         </div>
+        )}
 
         <TabsContent value="operations" className="mt-0">
           <Card>

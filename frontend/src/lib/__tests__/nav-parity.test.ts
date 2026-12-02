@@ -150,9 +150,10 @@ describe("sidebar parity with the crop_key rules", () => {
     expect(fresh.flatMap((g) => g.views)).toEqual(EXPECTED[kind]);
   });
 
-  it.each(CASES)("%s section: every view is allowed exactly as before", (_kind, legacy, now) => {
+  it.each(CASES)("%s section: every view is allowed exactly as before", (kind, legacy, now) => {
     for (const v of VIEWS) {
       if (v === "setup") continue; // new: allowed everywhere, never listed
+      if (v === "settings" && kind === "beds") continue; // new: a beds section's crop setup, listed for managers only
       expect(viewAllowed(v, now), v).toBe(legacyViewAllowed(v, legacy.crop_key, legacy));
     }
   });

@@ -33,8 +33,11 @@ export function AppSidebar({
   pendingApprovals = 0,
   plugins = [],
   scope = null,
+  canManage = false,
 }: {
   crop: Crop | null;
+  /** The user may manage the section: lists the manager-only entries (a beds section's Settings). */
+  canManage?: boolean;
   /** The crop of the section in scope (the crop switcher); null = All. Hides pages that crop lacks. */
   scope?: string | null;
   /** Entries from installed plug-in apps (Boot.plugin_nav). */
@@ -145,7 +148,7 @@ export function AppSidebar({
             )}
           >
             {crop &&
-              navForCrop(crop, plugins, scope).map((g) => (
+              navForCrop(crop, plugins, scope, { canManage }).map((g) => (
                 <SidebarGroup key={g.label}>
                   <SidebarGroupLabel>{g.label}</SidebarGroupLabel>
                   <SidebarGroupContent>

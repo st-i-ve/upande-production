@@ -57,7 +57,7 @@ describe("view rules (one rule per view)", () => {
   });
 
   it("shows the shared views on both layouts", () => {
-    for (const v of ["approvals", "machines", "allocations", "scan", "setup"] as View[]) {
+    for (const v of ["approvals", "machines", "allocations", "scan", "setup", "settings"] as View[]) {
       expect(viewAllowed(v, section()), v).toBe(true);
       expect(viewAllowed(v, section({ layout: "beds" })), v).toBe(true);
     }
@@ -65,7 +65,7 @@ describe("view rules (one rule per view)", () => {
 
   it("always shows the fields views on a fields section, and never on a beds section", () => {
     const always: View[] = ["overview", "plan", "map", "supervisors", "casual-labourers", "attendance", "blocks", "costs",
-      "establishment", "break-even", "forecast", "settings"];
+      "establishment", "break-even", "forecast"];
     for (const v of always) {
       expect(viewAllowed(v, section({ properties: {} })), v).toBe(true);
       expect(viewAllowed(v, section({ layout: "beds", properties: {} })), v).toBe(false);
@@ -124,6 +124,15 @@ describe("view rules (one rule per view)", () => {
     expect(views(section())).not.toContain("setup");
     expect(views(section({ layout: "beds" }))).not.toContain("setup");
     expect(viewLabel("setup")).toBe("Setup");
+  });
+
+  it("lists Settings on a beds section for a manager only, and on a fields section for everyone", () => {
+    const beds = section({ layout: "beds" });
+    expect(views(beds)).not.toContain("settings");
+    expect(navForCrop(beds, [], null, { canManage: true }).flatMap((g) => g.items.map((i) => i.view))).toContain("settings");
+    expect(navForCrop(beds, [], null, { canManage: true }).map((g) => g.label).at(-1)).toBe("Setup");
+    expect(views(section())).toContain("settings");
+    expect(navForCrop(section(), [], null, { canManage: true })).toEqual(navForCrop(section()));
   });
 
   it("refuses an unknown view", () => {

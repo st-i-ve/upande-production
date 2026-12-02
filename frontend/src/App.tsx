@@ -280,6 +280,7 @@ export function App() {
             scope={scope}
             pendingApprovals={pendingApprovals}
             plugins={boot?.plugin_nav ?? []}
+            canManage={!!boot?.can_manage}
           />
           {/* min-w-0 so a wide table inside the workspace scrolls in its own box
               instead of refusing to shrink and pushing the page sideways. */}
