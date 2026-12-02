@@ -21,6 +21,8 @@ import { yieldModelProblem } from "@/components/varieties/YieldModelEditor";
 import * as vapi from "@/lib/varieties-api";
 import type { Variety } from "@/lib/varieties-api";
 import { CATEGORIES } from "@/components/settings/OperationsTable";
+import type { Crop } from "@/lib/api";
+import { CropProvider } from "@/lib/crops";
 
 const mocked = vi.mocked(vapi);
 
@@ -251,5 +253,75 @@ describe("rule form validation", () => {
     expect(mocked.saveRule.mock.calls[0][0]).toMatchObject({
       crop: "Potatoes", variety: "Shangi", stage: "Tuber initiation", operation_category: "Weeding", rule_type: "Not in stage", enforcement: "Block",
     });
+  });
+});
+
+describe("variety fields follow the crop's properties", () => {
+  const SECTION: Crop = {
+    name: "Test Section A",
+    crop_key: "test-section-a",
+    accent_color: "#2a7",
+    icon_key: "",
+    unit_label: "Block",
+    parent_unit_label: "Farm",
+    sub_unit_label: "",
+    yield_uom: "Kg",
+    section_crops: [
+      { name: "Test Crop X", crop_name: "Test Crop X", properties: { has_flowering: 0, dry_matter_testing: 0 }, sub_crops: [] },
+      { name: "Test Crop Y", crop_name: "Test Crop Y", properties: { has_flowering: 1, dry_matter_testing: 1 }, sub_crops: [] },
+    ],
+  };
+  const inSection = (ui: React.ReactElement) =>
+    wrap(
+      <CropProvider crop={SECTION} boot={{ crops: [SECTION], farms: [], can_see_pay: true, can_plan: true, can_manage: true }}>
+        {ui}
+      </CropProvider>,
+    );
+  const plain: Variety = { ...potato, crop: "Test Section A" };
+
+  it("hides flowering and dry matter fields for a crop without those properties", () => {
+    inSection(<VarietyDialog crop="Test Section A" accent="#2a7" variety={{ ...plain, field_crop: "Test Crop X" }} onClose={() => {}} onSaved={() => {}} />);
+    expect(screen.queryByRole("switch", { name: "Flowering crop" })).toBeNull();
+    expect(screen.queryByLabelText("Test dry matter")).toBeNull();
+    expect(screen.queryByLabelText("Dry matter target (%)")).toBeNull();
+    // fields no property lists always show
+    expect(screen.getByLabelText("Plants per m²")).toBeInTheDocument();
+  });
+
+  it("shows them when the crop has the property", () => {
+    inSection(<VarietyDialog crop="Test Section A" accent="#2a7" variety={{ ...plain, field_crop: "Test Crop Y" }} onClose={() => {}} onSaved={() => {}} />);
+    expect(screen.getByRole("switch", { name: "Flowering crop" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Test dry matter")).toBeInTheDocument();
+  });
+
+  it("never hides a field that holds a value", () => {
+    inSection(
+      <VarietyDialog
+        crop="Test Section A"
+        accent="#2a7"
+        variety={{ ...plain, field_crop: "Test Crop X", is_flowering: 1, flowering_pattern: "Interval", dry_matter_target_pct: 21 }}
+        onClose={() => {}}
+        onSaved={() => {}}
+      />,
+    );
+    expect(screen.getByRole("switch", { name: "Flowering crop" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Weeks between flowerings")).toBeInTheDocument();
+    expect(screen.getByLabelText("Dry matter target (%)")).toHaveValue("21");
+    // still empty, still hidden
+    expect(screen.queryByLabelText("Test dry matter")).toBeNull();
+  });
+
+  it("shows everything with no crop chosen, or a crop the section does not list", () => {
+    inSection(<VarietyDialog crop="Test Section A" accent="#2a7" variety={plain} onClose={() => {}} onSaved={() => {}} />);
+    expect(screen.getByRole("switch", { name: "Flowering crop" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Test dry matter")).toBeInTheDocument();
+    cleanup();
+    inSection(<VarietyDialog crop="Test Section A" accent="#2a7" variety={{ ...plain, field_crop: "Test Crop Z" }} onClose={() => {}} onSaved={() => {}} />);
+    expect(screen.getByRole("switch", { name: "Flowering crop" })).toBeInTheDocument();
+  });
+
+  it("a new variety starts with the switcher's crop", () => {
+    inSection(<VarietyDialog crop="Test Section A" accent="#2a7" variety={null} defaultFieldCrop="Test Crop X" onClose={() => {}} onSaved={() => {}} />);
+    expect(screen.queryByRole("switch", { name: "Flowering crop" })).toBeNull();
   });
 });

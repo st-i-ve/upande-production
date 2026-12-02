@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Picker } from "@/components/ui/picker";
 import { qty } from "@/lib/format";
 import type { Variety } from "@/lib/varieties-api";
+import { useCropScope } from "@/lib/crop-scope";
+import { effectiveCrop, switcherShown } from "@/lib/scope-filter";
 
 const CARD = "rounded-[var(--sd-radius-lg)] bg-[var(--sd-card)] shadow-[var(--sd-shadow-1)]";
 
@@ -46,12 +48,16 @@ export function VarietiesPanel({
 }) {
   // undefined: closed; null: a new variety; otherwise the one being edited.
   const [editing, setEditing] = useState<Variety | null | undefined>(undefined);
-  const [cropFilter, setCropFilter] = useState("");
+  // The crop switcher scopes the varieties; its own Crop picker only shows while the switcher does not.
+  const { fieldCrop: scope, crops: scopeCrops } = useCropScope();
+  const switcher = switcherShown(scopeCrops);
+  const [localCrop, setCropFilter] = useState("");
+  const cropFilter = effectiveCrop(scope, localCrop, switcher);
   const shown = cropFilter ? varieties.filter((v) => v.field_crop === cropFilter) : varieties;
   const protoLabel = (id: string | null) => protocols.find((p) => p.value === id)?.label ?? id ?? "—";
   return (
     <div className="flex flex-col gap-4">
-      {!!fieldCrops?.length && (
+      {!!fieldCrops?.length && !switcher && (
         <div className="flex items-center gap-2 text-[13px] text-[var(--sd-muted)]">
           <span>Crop</span>
           <div className="w-52">
@@ -111,6 +117,7 @@ export function VarietiesPanel({
           variety={editing}
           fieldCrops={dialogCrops ?? fieldCrops}
           sections={sections}
+          defaultFieldCrop={scope}
           onClose={() => setEditing(undefined)}
           onSaved={() => {
             setEditing(undefined);

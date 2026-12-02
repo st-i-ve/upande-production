@@ -12,7 +12,9 @@ import { Picker } from "@/components/ui/picker";
 import { Switch } from "@/components/ui/switch";
 import { YieldModelEditor, toYieldModelDraft, yieldModelPayload, yieldModelProblem } from "@/components/varieties/YieldModelEditor";
 import { StageEditor, fromStageDrafts, stageProblem, toStageDrafts, type StageDraft } from "@/components/varieties/StageEditor";
-import { cropPickerOptions, subCropsOf } from "@/lib/field-crops";
+import { cropPickerOptions, cropPropsOf, subCropsOf, varietyFieldShown } from "@/lib/field-crops";
+import { useCurrentCrop, type CurrentCrop } from "@/lib/crops";
+import type { SectionCrop } from "@/lib/properties";
 import { qty } from "@/lib/format";
 import { isError } from "@/lib/frappe";
 import { DRY_MATTER_PARTS, FLOWERING_PATTERNS, HARVEST_PATTERNS, MONTHS, firstHarvestWeeks, saveVariety, type FloweringPattern, type FloweringSeason, type DryMatterPart, type HarvestPattern, type StageAnchor, type Variety } from "@/lib/varieties-api";
@@ -30,6 +32,22 @@ export const seasonShareTotal = (rows: SeasonDraft[]): number | null =>
   rows.some((r) => r.share.trim() !== "") ? rows.reduce((a, r) => a + (Number(r.share) || 0), 0) : null;
 
 const text = (v: number | null | undefined) => (v == null ? "" : String(v));
+
+/** The route's section, or null when the dialog is drawn outside one (it then shows every field). */
+function useSectionOrNull(): CurrentCrop | null {
+  try {
+    return useCurrentCrop();
+  } catch {
+    return null;
+  }
+}
+
+/** The crops placed in a section (with their properties), from the bootstrap; the route's section by default. */
+function sectionCropsOf(current: CurrentCrop | null, section: string): SectionCrop[] | undefined {
+  if (!current) return undefined;
+  const s = current.boot?.crops?.find((c) => c.name === section) ?? (current.name === section ? current : undefined);
+  return s?.section_crops;
+}
 
 /** The first problem with a variety form, or null. Exported for the tests. */
 export function varietyProblem(
@@ -50,12 +68,20 @@ export function varietyProblem(
   return stageProblem(rows);
 }
 
+/** A form value counts as set when it is a non-blank string, a true flag or a non-zero count. */
+function hasValue(v: unknown): boolean {
+  if (typeof v === "string") return v.trim() !== "";
+  if (typeof v === "number") return v !== 0;
+  return !!v;
+}
+
 export function VarietyDialog({
   crop,
   accent,
   variety,
   fieldCrops,
   sections,
+  defaultFieldCrop,
   onClose,
   onSaved,
 }: {
@@ -67,14 +93,17 @@ export function VarietyDialog({
   fieldCrops?: { name: string; crop_name: string; crop_group?: string | null; product?: string | null; sub_crops?: { name: string; harvest_uom: string; product?: string | null }[] }[];
   /** Sections to choose from; when given, the dialog asks for the section as well. A variety keeps its section. */
   sections?: string[];
+  /** The crop a new variety starts with (the crop switcher's). */
+  defaultFieldCrop?: string | null;
   onClose: () => void;
   onSaved: () => void;
 }) {
   const toast = useToast();
+  const current = useSectionOrNull();
   const [name, setName] = useState(variety?.variety_name ?? "");
   const [item, setItem] = useState(variety?.item ?? "");
   const [section, setSection] = useState(variety?.crop ?? crop);
-  const [fieldCrop, setFieldCrop] = useState(variety?.field_crop ?? "");
+  const [fieldCrop, setFieldCrop] = useState(variety?.field_crop ?? defaultFieldCrop ?? "");
   const [subCrop, setSubCrop] = useState(variety?.sub_crop ?? "");
   const cropSubs = subCropsOf(fieldCrops, fieldCrop);
   const [days, setDays] = useState(text(variety?.weeks_to_first_harvest));
@@ -111,6 +140,12 @@ export function VarietyDialog({
 
   useEffect(() => setFailure(null), [name, item, rows]);
 
+  // Fields follow the chosen crop's (or sub-crop's) properties; with no crop, or one the section does not
+  // list, every field shows, and a field that holds a value always shows.
+  const props = cropPropsOf(sectionCropsOf(current, section), fieldCrop, subCrop);
+  const shows = (field: string, value: unknown) => varietyFieldShown(field, props, hasValue(value));
+  const showFlowering = shows("is_flowering", flowering);
+  const showYieldModel = shows("yield_by_age", yieldModel.ages.length) || shows("biennial_off_factor", yieldModel.offFactor) || shows("on_years", yieldModel.onYears) || shows("late_crop_share_pct", yieldModel.lateShare);
   const repeats = pattern === "Interval";
   const continuous = pattern === "Continuous"; // one cycle until removal: no window, no interval
   const cropRow = fieldCrops?.find((c) => c.name === fieldCrop);
@@ -211,10 +246,12 @@ export function VarietyDialog({
             <Label htmlFor="v-product">Product</Label>
             <Input id="v-product" value={product ?? ""} readOnly disabled placeholder="Set on the crop" />
           </div>
+          {shows("lifespan_years", lifespan) && (
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="v-lifespan">Lifespan (years)</Label>
             <Input id="v-lifespan" inputMode="decimal" className="tabular-nums" value={lifespan} onChange={(e) => setLifespan(e.target.value)} />
           </div>
+          )}
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="v-pattern">Harvest pattern</Label>
             <Picker id="v-pattern" label="Harvest pattern" value={pattern} onChange={setPattern} options={HARVEST_PATTERNS} />
@@ -225,10 +262,12 @@ export function VarietyDialog({
               <Input id="v-interval" inputMode="numeric" className="tabular-nums" value={interval} onChange={(e) => setInterval(e.target.value)} />
             </div>
           )}
+          {showFlowering && (
           <label className="flex items-center gap-2 text-[13px] text-[var(--sd-ink)] sm:col-span-2">
             <Switch checked={flowering} onCheckedChange={setFlowering} aria-label="Flowering crop" />
             Flowering crop
           </label>
+          )}
           {flowering && (
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="v-fpattern">Flowering pattern</Label>
@@ -306,47 +345,59 @@ export function VarietyDialog({
             <Label htmlFor="v-yha">Expected yield (kg/ha/year)</Label>
             <Input id="v-yha" inputMode="decimal" className="tabular-nums" value={yieldHa} onChange={(e) => setYieldHa(e.target.value)} />
           </div>
+          {shows("expected_yield_per_plant", yieldPlant) && (
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="v-yplant">Expected yield (kg/tree/year)</Label>
             <Input id="v-yplant" inputMode="decimal" className="tabular-nums" value={yieldPlant} onChange={(e) => setYieldPlant(e.target.value)} />
           </div>
+          )}
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="v-density">Plants per m²</Label>
             <Input id="v-density" inputMode="decimal" className="tabular-nums" value={perM2} onChange={(e) => setPerM2(e.target.value)} />
             {perHa != null && <span className="text-[11.5px] text-[var(--sd-quiet)]">{qty(perHa)} plants per ha</span>}
           </div>
+          {shows("dry_matter_target_pct", dryMatter) && (
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="v-dm">Dry matter target (%)</Label>
             <Input id="v-dm" inputMode="decimal" className="tabular-nums" value={dryMatter} onChange={(e) => setDryMatter(e.target.value)} />
           </div>
+          )}
+          {shows("dry_matter_testing", dmTesting) && (
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="v-dm-testing">Test dry matter?</Label>
             <Picker id="v-dm-testing" label="Test dry matter" value={dmTesting} onChange={setDmTesting} options={["Yes", "No"]} clearable clearLabel="Crop default" placeholder="Crop default" />
           </div>
+          )}
+          {shows("dry_matter_on", dmOn) && (
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="v-dm-on">Dry matter on what part</Label>
             <Picker id="v-dm-on" label="Dry matter on what part" value={dmOn} onChange={setDmOn} options={DRY_MATTER_PARTS} clearable clearLabel="Crop default" placeholder="Crop default" />
           </div>
+          )}
+          {shows("dry_matter_from_stage", dmFrom) && (
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="v-dm-from">Sample from stage</Label>
             <Picker id="v-dm-from" label="Sample from stage" value={dmFrom} onChange={setDmFrom} options={rows.map((r) => r.stage.trim()).filter(Boolean)} clearable clearLabel="From the start" placeholder="From the start" />
           </div>
+          )}
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="v-anchor">Stages count from</Label>
             <Picker id="v-anchor" label="Stages count from" value={anchor} onChange={setAnchor} options={ANCHORS} />
           </div>
+          {shows("irrigation_mm_week", irrigation) && (
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="v-irrigation">Irrigation target (mm per week)</Label>
             <Input id="v-irrigation" inputMode="decimal" className="tabular-nums" value={irrigation} onChange={(e) => setIrrigation(e.target.value)} />
             <span className="text-[11.5px] text-[var(--sd-quiet)]">Empty uses the crop's target.</span>
           </div>
+          )}
           <label className="flex items-center gap-2 text-[13px] text-[var(--sd-ink)]">
             <Switch checked={enabled} onCheckedChange={setEnabled} aria-label="Enabled" />
             Enabled
           </label>
         </div>
 
-        {flowering && <YieldModelEditor value={yieldModel} onChange={setYieldModel} />}
+        {flowering && showYieldModel && <YieldModelEditor value={yieldModel} onChange={setYieldModel} />}
 
         <div className="flex flex-col gap-2">
           <Label>Growth stages</Label>
