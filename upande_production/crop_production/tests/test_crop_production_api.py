@@ -87,6 +87,28 @@ class TestApi(FrappeTestCase):
             f"Item {result['item']} should exist in the database",
         )
 
+    def test_new_variety_item_group_follows_the_crop_product(self):
+        """A variety's new Item takes its crop's product item group, else the site's default item group."""
+        from unittest import mock
+
+        from upande_production.production.logic import crop_groups
+
+        crop_groups.ensure_groups()
+        if not frappe.db.exists("Item Group", "TEST Crop Item Group"):
+            frappe.get_doc({"doctype": "Item Group", "item_group_name": "TEST Crop Item Group",
+                            "parent_item_group": "All Item Groups"}).insert(ignore_permissions=True)
+        product = self._make_item("TEST-CROP-PRODUCT")
+        frappe.db.set_value("Item", product, "item_group", "TEST Crop Item Group")
+        fc = frappe.db.get_value("Production Field Crop", {"product": product}) or frappe.get_doc({
+            "doctype": "Production Field Crop", "crop_name": "TEST Crop With Product", "crop_group": "Vegetable Crops",
+            "harvest_uom": default_uom(), "product": product}).insert(ignore_permissions=True).name
+        with mock.patch.object(api, "_cycle_field_crop", return_value=fc):
+            self.assertEqual(api.new_variety_item_group(frappe._dict()), "TEST Crop Item Group")
+        default = frappe.db.get_single_value("Stock Settings", "item_group") or "All Item Groups"
+        with mock.patch.object(api, "_cycle_field_crop", return_value=None):
+            self.assertEqual(api.new_variety_item_group(frappe._dict()), default)
+        self.assertNotIn('"Flower"', open(api.__file__).read())
+
     # ------------------------------------------------------------------
     # 4. list_active_cycles
     # ------------------------------------------------------------------

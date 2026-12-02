@@ -15,6 +15,42 @@ import frappe
 from frappe import _
 
 
+ROOT_ITEM_GROUP = "All Item Groups"
+
+
+def _cycle_field_crop(cycle) -> str | None:
+    """The crop a Crop Cycle grows: its protocol's variety's crop, else the only crop of the protocol's section."""
+    protocol = cycle.get("crop_protocol")
+    if not protocol:
+        return None
+    meta = frappe.get_meta("Crop Protocol")
+    fields = [f for f in ("production_variety", "section") if meta.has_field(f)]
+    if not fields:
+        return None
+    row = frappe.db.get_value("Crop Protocol", protocol, fields, as_dict=True) or {}
+    if row.get("production_variety"):
+        fc = frappe.db.get_value("Production Variety", row["production_variety"], "field_crop")
+        if fc:
+            return fc
+    if row.get("section"):
+        from upande_production.production.logic import field_crops
+
+        return field_crops.only_crop(row["section"])
+    return None
+
+
+def new_variety_item_group(cycle) -> str:
+    """The item group for a variety's new Item: that of the crop's product item, else the site's default item group
+    (Stock Settings), else the root group."""
+    fc = _cycle_field_crop(cycle)
+    product = frappe.db.get_value("Production Field Crop", fc, "product") if fc else None
+    group = frappe.db.get_value("Item", product, "item_group") if product else None
+    if group:
+        return group
+    default = frappe.db.get_single_value("Stock Settings", "item_group")
+    return default if default and frappe.db.exists("Item Group", default) else ROOT_ITEM_GROUP
+
+
 # ---------------------------------------------------------------------------
 # 3. mark_cycle_harvestable
 # ---------------------------------------------------------------------------
@@ -29,11 +65,7 @@ def mark_cycle_harvestable(crop_cycle_name: str) -> dict:
 
     item_code = variety
     if not frappe.db.exists("Item", variety):
-        item_group = (
-            "Flower"
-            if frappe.db.exists("Item Group", "Flower")
-            else "All Item Groups"
-        )
+        item_group = new_variety_item_group(cycle)
         item_doc = frappe.get_doc({
             "doctype": "Item",
             "item_code": variety,
