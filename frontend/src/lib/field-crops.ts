@@ -1,4 +1,5 @@
 import type { Crop } from "@/lib/api";
+import { VARIETY_FIELDS_BY_PROPERTY, hasProp, type PropertyFlags, type SectionCrop } from "@/lib/properties";
 
 /** Does this section have more than one named crop (Fruits & Vegetables)? Only the server's flag says so: a section with
  * a single crop (Avocado) still lists it in field_crops but keeps its single-crop pages. */
@@ -52,4 +53,30 @@ export function cropTotalsText(rows: { field_crop: string | null; uom: string | 
     .filter((r) => r.qty)
     .map((r) => `${r.field_crop ?? "Other"} ${fmt(r.qty)}${r.uom ? ` ${r.uom}` : ""}`)
     .join(" | ");
+}
+
+/**
+ * The effective properties of a crop (or its sub-crop) among a section's crops, or null when they are not
+ * known: no crop chosen, or a crop that is not one of the section's.
+ */
+export function cropPropsOf(
+  sectionCrops: readonly SectionCrop[] | null | undefined,
+  fieldCrop?: string | null,
+  subCrop?: string | null,
+): PropertyFlags | null {
+  if (!fieldCrop) return null;
+  const c = (sectionCrops ?? []).find((x) => x.name === fieldCrop);
+  if (!c) return null;
+  const s = subCrop ? c.sub_crops?.find((x) => x.name === subCrop) : undefined;
+  return (s ?? c).properties ?? null;
+}
+
+/**
+ * Is a variety field shown? A field the properties list (VARIETY_FIELDS_BY_PROPERTY) hides only when the crop's
+ * properties are known, none of its properties is on and the field holds no value. Unlisted fields always show.
+ */
+export function varietyFieldShown(field: string, props: PropertyFlags | null | undefined, hasValue: boolean): boolean {
+  const needs = VARIETY_FIELDS_BY_PROPERTY[field];
+  if (!needs || !props || hasValue) return true;
+  return needs.some((k) => hasProp(props, k));
 }

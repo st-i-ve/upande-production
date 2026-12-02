@@ -34,8 +34,11 @@ export function CommitmentsPanel({
   canSeePay,
   onSaved,
   fieldCrops,
+  scope,
 }: {
   crop: string;
+  /** The crop switcher's crop: only its commitments show, and a new one starts with it. */
+  scope?: string | null;
   /** Crops of a section with named crops: a commitment names one, and is counted in its unit. */
   fieldCrops?: { name: string; crop_name: string; harvest_uom: string; crop_group?: string | null; sub_crops?: { name: string; harvest_uom: string }[] }[];
   uom: string;
@@ -62,6 +65,9 @@ export function CommitmentsPanel({
     void load();
   }, [load]);
 
+  // The crop switcher: one crop's rows, or all (no scope).
+  const shown = rows && scope ? rows.filter((r) => r.field_crop === scope) : rows;
+
   return (
     <div className="flex flex-col gap-3">
       {canEdit && (
@@ -71,9 +77,9 @@ export function CommitmentsPanel({
           </Button>
         </div>
       )}
-      {!rows ? (
+      {!shown ? (
         <RowsSkeleton rows={4} />
-      ) : rows.length === 0 ? (
+      ) : shown.length === 0 ? (
         <EmptyRows>No buyer commitments yet.</EmptyRows>
       ) : (
         <div className="max-h-[min(52vh,440px)] overflow-auto rounded-[var(--sd-radius-lg)] border border-[var(--sd-line)]">
@@ -82,14 +88,14 @@ export function CommitmentsPanel({
               <tr className={HEAD_ROW}>
                 <th className={TH}>Customer</th>
                 <th className={TH}>Week starting</th>
-                {rows.some((r) => r.field_crop) && <th className={TH}>Crop</th>}
+                {shown.some((r) => r.field_crop) && <th className={TH}>Crop</th>}
                 <th className={THR}>Committed{uom ? ` (${uom})` : ""}</th>
                 {canSeePay && <th className={THR}>Price{uom ? ` / ${uom}` : ""}</th>}
                 <th className={TH}>Status</th>
               </tr>
             </thead>
             <tbody>
-              {rows.map((r, i) => {
+              {shown.map((r, i) => {
                 const status = String(r.status ?? "");
                 return (
                   <tr key={String(r.name ?? i)} className={BODY_ROW}>
@@ -98,7 +104,7 @@ export function CommitmentsPanel({
                       {shortDate(r.week_start as string)}
                       {r.iso_week ? <span className="ml-1.5 text-[11px] text-[var(--sd-quiet)]">W{String(r.iso_week).padStart(2, "0")}</span> : null}
                     </td>
-                    {rows.some((x) => x.field_crop) && <td className="px-3 py-2.5">{String(r.field_crop ?? "—")}</td>}
+                    {shown.some((x) => x.field_crop) && <td className="px-3 py-2.5">{String(r.field_crop ?? "—")}</td>}
                     <td className="px-3 py-2.5 text-right tabular-nums">{qty(Number(r.committed_qty))}{!uom && r.uom ? ` ${String(r.uom)}` : ""}</td>
                     {canSeePay && <td className="px-3 py-2.5 text-right tabular-nums">{kes(r.price_per_uom as number | null)}</td>}
                     <td className="px-3 py-2.5">
@@ -118,6 +124,7 @@ export function CommitmentsPanel({
           crop={crop}
           uom={uom}
           fieldCrops={fieldCrops}
+          defaultFieldCrop={scope && fieldCrops?.some((c) => c.name === scope) ? scope : undefined}
           canSeePay={canSeePay}
           onClose={() => setOpen(false)}
           onSaved={() => {
@@ -135,12 +142,15 @@ function CommitmentDialog({
   crop,
   uom,
   fieldCrops,
+  defaultFieldCrop,
   canSeePay,
   onClose,
   onSaved,
 }: {
   crop: string;
   fieldCrops?: { name: string; crop_name: string; harvest_uom: string; crop_group?: string | null; sub_crops?: { name: string; harvest_uom: string }[] }[];
+  /** The crop to start with (the crop switcher's). */
+  defaultFieldCrop?: string;
   uom: string;
   canSeePay: boolean;
   onClose: () => void;
@@ -153,7 +163,7 @@ function CommitmentDialog({
   const [price, setPrice] = useState("");
   const [status, setStatus] = useState("Open");
   const [saving, setSaving] = useState(false);
-  const [fieldCrop, setFieldCrop] = useState("");
+  const [fieldCrop, setFieldCrop] = useState(defaultFieldCrop ?? "");
   const [subCrop, setSubCrop] = useState("");
   const draft = useDraftFields({
     key: `forecast-commitment:${crop}`,

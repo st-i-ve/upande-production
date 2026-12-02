@@ -89,7 +89,7 @@ function OptionalDate({ value, onChange, label, max }: { value: string; onChange
 export const PICKS_UP_FROM_TODAY = "Picks up from today: nothing before today is planned.";
 
 /**
- * Add a crop cycle to a block: a new one (avocado; other crops start theirs in their own form), one that is
+ * Add a crop cycle to a block: a new one (a tree yield model; other crops start theirs in their own form), one that is
  * already in production in another application (planting or start date, current stage if the variety has
  * stages, history) or many from a sheet. Several cycles may run on one block; going past the block's area or
  * trees warns and still saves.
@@ -108,15 +108,16 @@ export function AddCycleDialog({
   units: UnitRow[];
   defaultUnit?: string;
   defaultMode?: Mode;
-  /** Which ways in to offer; avocado has all three, other crops add an existing cycle or import. */
+  /** Which ways in to offer; a tree yield model has all three, other crops add an existing cycle or import. */
   modes?: Mode[];
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onSaved: () => void;
 }) {
   const toast = useToast();
-  const avocado = crop.crop_key === "avocado";
-  const offered = modes ?? (hasNewCycleTab(crop) ? MODES.map((m) => m.id) : (["existing", "import"] as Mode[]));
+  // Tree crops (the tree yield model): planting date, trees standing, a stage and last season's kg per year.
+  const treeModel = hasNewCycleTab(crop);
+  const offered = modes ?? (treeModel ? MODES.map((m) => m.id) : (["existing", "import"] as Mode[]));
   const firstMode = defaultMode && offered.includes(defaultMode) ? defaultMode : offered[0];
   const [mode, setMode] = useState<Mode>(firstMode);
   const [item, setItem] = useState("");
@@ -199,7 +200,7 @@ export function AddCycleDialog({
   const yearKg = v?.expected_yield_per_plant && treesN ? v.expected_yield_per_plant * treesN : null;
   const existing = mode === "existing";
   const can = !!unit && !busy && (!withCrops || (!!fieldCrop && (!cropSubs.length || !!subCrop))) && (existing
-    ? !!planting && (avocado ? !!variety && !!stage : !!variety || !!item.trim())
+    ? !!planting && (treeModel ? !!variety && !!stage : !!variety || !!item.trim())
     : !!variety && !!start);
 
   async function save() {
@@ -210,7 +211,7 @@ export function AddCycleDialog({
       sub_crop: withCrops && cropSubs.length ? subCrop || null : null,
       variety: variety || null,
       item: !variety && existing ? item.trim() || null : null,
-      already_harvesting: existing && !avocado ? harvesting && !stageIsHarvest : false,
+      already_harvesting: existing && !treeModel ? harvesting && !stageIsHarvest : false,
       protocol: protocol || null,
       start_date: existing ? null : start,
       area_ha: areaN || null,
@@ -303,12 +304,12 @@ export function AddCycleDialog({
                   onChange={setVariety}
                   disabled={withCrops && !fieldCrop}
                   options={shownVarieties.map((x) => ({ value: x.name, label: x.variety_name }))}
-                  placeholder={avocado || !existing ? "Choose a variety…" : "No variety"}
-                  clearable={!avocado && existing}
+                  placeholder={treeModel || !existing ? "Choose a variety…" : "No variety"}
+                  clearable={!treeModel && existing}
                   clearLabel="No variety"
                 />
               </Field>
-              {existing && !avocado && !variety && (
+              {existing && !treeModel && !variety && (
                 <Field label="Item" htmlFor="ac-item" hint="What the cycle grows, when it has no variety">
                   <ItemField id="ac-item" value={item} onChange={setItem} />
                 </Field>
@@ -320,12 +321,12 @@ export function AddCycleDialog({
               {existing ? (
                 <>
                   <Field
-                    label={avocado ? "Planting date" : "Planted / started on"}
-                    hint={avocado ? (planting ? `Tree age ${treeAge(planting)}` : "When the trees were planted") : "The date it was planted or started in the other system"}
+                    label={treeModel ? "Planting date" : "Planted / started on"}
+                    hint={treeModel ? (planting ? `Tree age ${treeAge(planting)}` : "When the trees were planted") : "The date it was planted or started in the other system"}
                   >
-                    <DatePicker variant="field" value={planting} onChange={setPlanting} max={todayISO()} aria-label={avocado ? "Planting date" : "Planted or started on"} className="w-full" />
+                    <DatePicker variant="field" value={planting} onChange={setPlanting} max={todayISO()} aria-label={treeModel ? "Planting date" : "Planted or started on"} className="w-full" />
                   </Field>
-                  {(avocado || stages.length > 0) && (
+                  {(treeModel || stages.length > 0) && (
                     <Field label="Current stage" htmlFor="ac-stage" hint={variety ? undefined : "Choose a variety first"}>
                       <Picker
                         id="ac-stage"
@@ -333,14 +334,14 @@ export function AddCycleDialog({
                         value={stage}
                         onChange={setStage}
                         options={stages}
-                        placeholder={avocado ? "Choose a stage…" : "Not known"}
+                        placeholder={treeModel ? "Choose a stage…" : "Not known"}
                         disabled={!stages.length}
-                        clearable={!avocado}
+                        clearable={!treeModel}
                         clearLabel="Not known"
                       />
                     </Field>
                   )}
-                  <Field label={avocado ? "Trees standing" : "Plants"} htmlFor="ac-trees" hint={unitRow?.plant_count ? `${crop.unit_label} records ${qty(unitRow.plant_count)}` : undefined}>
+                  <Field label={treeModel ? "Trees standing" : "Plants"} htmlFor="ac-trees" hint={unitRow?.plant_count ? `${crop.unit_label} records ${qty(unitRow.plant_count)}` : undefined}>
                     <Input id="ac-trees" inputMode="numeric" className="tabular-nums" value={trees} onChange={(e) => setTrees(e.target.value)} />
                   </Field>
                 </>
@@ -357,7 +358,7 @@ export function AddCycleDialog({
               <Field label="Area (ha)" htmlFor="ac-area" hint={unitRow?.area_ha ? `Block area ${ha(unitRow.area_ha)} ha` : undefined}>
                 <Input id="ac-area" inputMode="decimal" className="tabular-nums" value={area} onChange={(e) => setArea(e.target.value)} />
               </Field>
-              {existing && !avocado && !stageIsHarvest && (
+              {existing && !treeModel && !stageIsHarvest && (
                 <label className="flex items-center gap-2 self-end pb-2 text-[13px] text-[var(--sd-ink)]">
                   <input type="checkbox" className="h-4 w-4" checked={harvesting} onChange={(e) => setHarvesting(e.target.checked)} />
                   Already harvesting
@@ -365,7 +366,7 @@ export function AddCycleDialog({
               )}
               {existing && (
                 <>
-                  {(avocado || v?.stage_anchor === "Flowering") && (
+                  {(treeModel || v?.stage_anchor === "Flowering") && (
                   <Field label="Last flowering date (optional)">
                     <OptionalDate value={lastFlower} onChange={setLastFlower} label="Last flowering date" max={todayISO()} />
                   </Field>
@@ -373,7 +374,7 @@ export function AddCycleDialog({
                   <Field label="Last harvest date (optional)">
                     <OptionalDate value={lastHarvest} onChange={setLastHarvest} label="Last harvest date" max={todayISO()} />
                   </Field>
-                  <Field label={avocado ? "Last season yield (kg per year, optional)" : "Last yield (kg, optional)"} htmlFor="ac-lastkg" hint={avocado && treesN && lastKg ? `${qty(Number(lastKg) / treesN, 1)} kg/tree/year` : undefined}>
+                  <Field label={treeModel ? "Last season yield (kg per year, optional)" : "Last yield (kg, optional)"} htmlFor="ac-lastkg" hint={treeModel && treesN && lastKg ? `${qty(Number(lastKg) / treesN, 1)} kg/tree/year` : undefined}>
                     <Input id="ac-lastkg" inputMode="decimal" className="tabular-nums" value={lastKg} onChange={(e) => setLastKg(e.target.value)} />
                   </Field>
                 </>
@@ -381,7 +382,7 @@ export function AddCycleDialog({
             </div>
 
             {existing && <p className="text-[12.5px] text-[var(--sd-muted)]">{PICKS_UP_FROM_TODAY}</p>}
-            {yearKg != null && avocado && (
+            {yearKg != null && treeModel && (
               <p className="text-[12.5px] text-[var(--sd-muted)]">
                 At {qty(v?.expected_yield_per_plant ?? 0, 1)} kg/tree/year this cycle is expected to give about{" "}
                 <span className="tabular-nums text-[var(--sd-ink)]">{qty(yearKg)} kg per year</span>.
@@ -420,7 +421,7 @@ function toBase64(buf: ArrayBuffer): string {
 
 function BulkImport({ crop, onDone, onCancel }: { crop: Crop; onDone: () => void; onCancel: () => void }) {
   const toast = useToast();
-  const avocado = crop.crop_key === "avocado";
+  const treeModel = hasNewCycleTab(crop);
   const withCrops = hasFieldCrops(crop);
   const input = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState("");
@@ -470,7 +471,7 @@ function BulkImport({ crop, onDone, onCancel }: { crop: Crop; onDone: () => void
   return (
     <div className="flex flex-col gap-4">
       <p className="text-[13px] text-[var(--sd-muted)]">
-        {avocado
+        {treeModel
           ? "Upload a CSV or Excel sheet of cycles that are already in production: block, variety, planting date, trees, area, current stage and last season’s kg per year."
           : withCrops
             ? "Upload a CSV or Excel sheet of cycles that are already running in another application: block, crop (for example Cabbage), variety, protocol, the date each was planted or started, area, current stage and last harvest."
@@ -502,13 +503,13 @@ function BulkImport({ crop, onDone, onCancel }: { crop: Crop; onDone: () => void
                   <th className="px-3 py-2">Row</th>
                   <th className="px-3 py-2">Block</th>
                   {withCrops && <th className="px-3 py-2">Crop</th>}
-                  <th className="px-3 py-2">{avocado ? "Variety" : "Variety / item"}</th>
-                  {!avocado && <th className="px-3 py-2">Protocol</th>}
-                  <th className="px-3 py-2">{avocado ? "Planted" : "Started"}</th>
-                  {avocado && <th className="px-3 py-2 text-right">Trees</th>}
+                  <th className="px-3 py-2">{treeModel ? "Variety" : "Variety / item"}</th>
+                  {!treeModel && <th className="px-3 py-2">Protocol</th>}
+                  <th className="px-3 py-2">{treeModel ? "Planted" : "Started"}</th>
+                  {treeModel && <th className="px-3 py-2 text-right">Trees</th>}
                   <th className="px-3 py-2 text-right">Area (ha)</th>
                   <th className="px-3 py-2">Stage</th>
-                  {avocado && <th className="px-3 py-2 text-right">Last kg/yr</th>}
+                  {treeModel && <th className="px-3 py-2 text-right">Last kg/yr</th>}
                   <th className="px-3 py-2">Check</th>
                 </tr>
               </thead>
@@ -521,12 +522,12 @@ function BulkImport({ crop, onDone, onCancel }: { crop: Crop; onDone: () => void
                       <td className="px-3 py-2">{r.values.unit ?? r.raw.block}</td>
                       {withCrops && <td className="px-3 py-2">{r.values.field_crop ?? r.raw.crop ?? "—"}</td>}
                       <td className="px-3 py-2">{r.values.variety ?? r.values.item ?? (r.raw.variety || r.raw.item)}</td>
-                      {!avocado && <td className="px-3 py-2">{r.values.protocol ?? "—"}</td>}
+                      {!treeModel && <td className="px-3 py-2">{r.values.protocol ?? "—"}</td>}
                       <td className="px-3 py-2 tabular-nums">{r.values.planting_date ?? "—"}</td>
-                      {avocado && <td className="px-3 py-2 text-right tabular-nums">{r.values.plant_count ? qty(r.values.plant_count) : "—"}</td>}
+                      {treeModel && <td className="px-3 py-2 text-right tabular-nums">{r.values.plant_count ? qty(r.values.plant_count) : "—"}</td>}
                       <td className="px-3 py-2 text-right tabular-nums">{r.values.area_ha ? ha(r.values.area_ha) : "—"}</td>
-                      <td className="px-3 py-2">{r.values.current_stage || (!avocado && r.values.already_harvesting ? "Harvesting" : "—")}</td>
-                      {avocado && <td className="px-3 py-2 text-right tabular-nums">{r.values.last_season_yield_kg ? qty(r.values.last_season_yield_kg) : "—"}</td>}
+                      <td className="px-3 py-2">{r.values.current_stage || (!treeModel && r.values.already_harvesting ? "Harvesting" : "—")}</td>
+                      {treeModel && <td className="px-3 py-2 text-right tabular-nums">{r.values.last_season_yield_kg ? qty(r.values.last_season_yield_kg) : "—"}</td>}
                       <td className="px-3 py-2">
                         {r.errors.map((e) => (
                           <div key={e} className="text-[var(--sd-sev-high)]">{e}</div>

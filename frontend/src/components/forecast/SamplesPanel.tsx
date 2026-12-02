@@ -22,11 +22,14 @@ export function SamplesPanel({
   unitLabel,
   canEdit,
   onSaved,
+  scope,
 }: {
   crop: string;
   unitLabel: string;
   canEdit: boolean;
   onSaved: () => void;
+  /** The crop switcher's crop: only its samples show. */
+  scope?: string | null;
 }) {
   const toast = useToast();
   const [rows, setRows] = useState<Row[] | null>(null);
@@ -47,6 +50,9 @@ export function SamplesPanel({
     void load();
   }, [load]);
 
+  // The crop switcher: one crop's rows, or all (no scope).
+  const shown = rows && scope ? rows.filter((r) => r.field_crop === scope) : rows;
+
   return (
     <div className="flex flex-col gap-3">
       {canEdit && (
@@ -56,9 +62,9 @@ export function SamplesPanel({
           </Button>
         </div>
       )}
-      {!rows ? (
+      {!shown ? (
         <RowsSkeleton rows={4} />
-      ) : rows.length === 0 ? (
+      ) : shown.length === 0 ? (
         <EmptyRows>No yield samples recorded yet.</EmptyRows>
       ) : (
         <div className="max-h-[min(52vh,440px)] overflow-auto rounded-[var(--sd-radius-lg)] border border-[var(--sd-line)]">
@@ -67,7 +73,7 @@ export function SamplesPanel({
               <tr className={HEAD_ROW}>
                 <th className={TH}>Date</th>
                 <th className={TH}>{unitLabel}</th>
-                {rows.some((r) => r.field_crop) && <th className={TH}>Crop</th>}
+                {shown.some((r) => r.field_crop) && <th className={TH}>Crop</th>}
                 <th className={TH}>Stage</th>
                 <th className={TH}>Basis</th>
                 <th className={THR}>Sample size</th>
@@ -76,11 +82,11 @@ export function SamplesPanel({
               </tr>
             </thead>
             <tbody>
-              {rows.map((r, i) => (
+              {shown.map((r, i) => (
                 <tr key={String(r.name ?? i)} className={BODY_ROW}>
                   <td className="px-3 py-2.5 tabular-nums">{shortDate(r.sample_date as string)}</td>
                   <td className="px-3 py-2.5 font-medium text-[var(--sd-ink)]">{String(r.unit ?? "")}</td>
-                  {rows.some((x) => x.field_crop) && <td className="px-3 py-2.5">{String(r.field_crop ?? "—")}</td>}
+                  {shown.some((x) => x.field_crop) && <td className="px-3 py-2.5">{String(r.field_crop ?? "—")}</td>}
                   <td className="px-3 py-2.5 text-[var(--sd-muted)]">{String(r.growth_stage || "—")}</td>
                   <td className="px-3 py-2.5 text-[var(--sd-muted)]">{String(r.sample_basis ?? "")}</td>
                   <td className="px-3 py-2.5 text-right tabular-nums">{qty(Number(r.sample_size), 1)}</td>

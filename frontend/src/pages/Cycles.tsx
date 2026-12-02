@@ -32,6 +32,8 @@ import { isError } from "@/lib/frappe";
 import { ha, qty, shortDate } from "@/lib/format";
 import { changeSummary } from "@/lib/cycle-changes";
 import { cn, matchesQuery, ymd } from "@/lib/utils";
+import { useCropScope } from "@/lib/crop-scope";
+import { effectiveCrop, switcherShown } from "@/lib/scope-filter";
 
 const ALL = "";
 const WEEKS = 12;
@@ -67,6 +69,9 @@ function areaByUnit(running: Cycle[], units: UnitRow[]): number {
 
 export function Cycles() {
   const crop = useCurrentCrop();
+  // The crop switcher scopes the cycles; while it shows, the page's own Crop filter would duplicate it.
+  const { fieldCrop: scope, crops: scopeCrops } = useCropScope();
+  const switcher = switcherShown(scopeCrops);
   const toast = useToast();
   const accent = crop.accent_color || "#3f7d3a";
   const addable = canAddCycle(crop);
@@ -85,7 +90,8 @@ export function Cycles() {
   const [deleting, setDeleting] = useState<Cycle | null>(null);
   const [clearing, setClearing] = useState<string | null>(null);
   const [variety, setVariety] = useState(ALL);
-  const [fieldCrop, setFieldCrop] = useState(ALL);
+  const [localCrop, setLocalCrop] = useState(ALL);
+  const fieldCrop = effectiveCrop(scope, localCrop, switcher);
   const [varieties, setVarieties] = useState<Variety[]>([]);
   const [rules, setRules] = useState<ActivityRule[]>([]);
   const [picked, setPicked] = useState<Cycle | null>(null);
@@ -119,6 +125,9 @@ export function Cycles() {
       live = false;
     };
   }, [crop.name, toast]);
+
+  // A variety of another crop would match nothing once the scope changes.
+  useEffect(() => setVariety(ALL), [scope]);
 
   // Varieties feed the filter and the form; rules give the pre-harvest window on the timeline.
   useEffect(() => {
@@ -180,7 +189,9 @@ export function Cycles() {
   }, [shown, units]);
 
   const first = firstLoad(loading, !!cycles);
-  const filtered = !!status || !!unit || !!q || !!variety || !!fieldCrop;
+  // The switcher's scope is not one of the page's filters: Clear leaves it alone.
+  const ownFilters = !!status || !!unit || !!q || !!variety || (!switcher && !!localCrop);
+  const filtered = ownFilters || !!fieldCrop;
   const unitWord = pluralise(crop.unit_label).toLowerCase();
   const empty = !!cycles && shown.length === 0;
 
@@ -201,15 +212,16 @@ export function Cycles() {
           <>
             <SearchInput size="md" value={q} onChange={setQ} placeholder="Search cycles" className="w-48" />
             <FilterSelect aria-label="Status" value={status} options={statusOptions} onChange={setStatus} allLabel="All statuses" />
-            {withCrops && <FilterSelect label="Crop" value={fieldCrop} options={cropOptions} onChange={(c) => { setFieldCrop(c); setVariety(ALL); }} allLabel="All crops" />}
+            {withCrops && !switcher && <FilterSelect label="Crop" value={fieldCrop} options={cropOptions} onChange={(c) => { setLocalCrop(c); setVariety(ALL); }} allLabel="All crops" />}
             {varietyOptions.length > 0 && <FilterSelect label="Variety" value={variety} options={varietyOptions} onChange={setVariety} allLabel="All varieties" />}
             <FilterSelect aria-label={crop.unit_label} value={unit} options={unitOptions} onChange={setUnit} allLabel={`All ${unitWord}`} />
             <ClearFiltersPill
-              active={filtered}
+              active={ownFilters}
               onClear={() => {
                 setStatus(ALL);
                 setUnit(ALL);
                 setVariety(ALL);
+                setLocalCrop(ALL);
                 setQ("");
               }}
             />

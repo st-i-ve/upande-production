@@ -6,6 +6,15 @@ import * as setup from "@/lib/cycle-setup-api";
 import * as varieties from "@/lib/varieties-api";
 import { CROP, renderPage } from "@/pages/__tests__/testkit";
 
+/** The cycle-setup sources, read as text for the no-crop-name check. */
+const SOURCES = {
+  ...import.meta.glob("../../../lib/cycle-setup-api.ts", { query: "?raw", import: "default", eager: true }),
+  ...import.meta.glob("../AddCycleDialog.tsx", { query: "?raw", import: "default", eager: true }),
+} as Record<string, string>;
+
+/** A section whose crops have the tree yield model (new cycles, planting date, trees, last season's kg). */
+const TREE = { ...CROP, properties: { tree_yield_model: 1 as const } };
+
 vi.mock("@/lib/api", async (orig) => ({ ...(await orig<typeof api>()), listProtocols: vi.fn() }));
 vi.mock("@/lib/varieties-api", async (orig) => ({ ...(await orig<typeof varieties>()), listVarieties: vi.fn() }));
 vi.mock("@/lib/cycle-setup-api", async (orig) => ({
@@ -43,6 +52,23 @@ describe("canAddCycle", () => {
   });
 });
 
+describe("hasNewCycleTab", () => {
+  it("follows the tree yield model property, never the section's key or name", () => {
+    expect(setup.hasNewCycleTab({ properties: { tree_yield_model: 1 } })).toBe(true);
+    expect(setup.hasNewCycleTab({ properties: { tree_yield_model: true } })).toBe(true);
+    expect(setup.hasNewCycleTab({ properties: { tree_yield_model: 0, dry_matter_testing: 1 } })).toBe(false);
+    expect(setup.hasNewCycleTab({ properties: {} })).toBe(false);
+    expect(setup.hasNewCycleTab({})).toBe(false);
+    // the old key alone no longer decides
+    expect(setup.hasNewCycleTab({ ...CROP, crop_key: "avocado" } as never)).toBe(false);
+  });
+
+  it("no crop name is left in cycle setup or the add dialog", () => {
+    expect(Object.keys(SOURCES)).toHaveLength(2);
+    for (const [file, text] of Object.entries(SOURCES)) expect(text, file).not.toMatch(/avocado/i);
+  });
+});
+
 describe("capacityWarnings", () => {
   it("is quiet while the cycles fit the block", () => {
     expect(capacityWarnings(unit(), 10, 1500)).toEqual([]);
@@ -74,7 +100,7 @@ describe("AddCycleDialog", () => {
   });
 
   it("offers the three ways in and the existing-cycle fields", async () => {
-    renderPage(<AddCycleDialog crop={CROP} units={[unit()]} defaultUnit="PH1-B1" open onOpenChange={() => {}} onSaved={() => {}} />);
+    renderPage(<AddCycleDialog crop={TREE} units={[unit()]} defaultUnit="PH1-B1" open onOpenChange={() => {}} onSaved={() => {}} />, true, TREE);
     expect(await screen.findByText("Add crop cycle")).toBeTruthy();
     expect(screen.getByRole("tab", { name: "Bulk import" })).toBeTruthy();
     fireEvent.click(screen.getByRole("tab", { name: /Existing cycle/ }));
@@ -86,7 +112,7 @@ describe("AddCycleDialog", () => {
   it("warns, and still lets the cycle be added, when the block is over capacity", async () => {
     const u = unit({ cycles: [{ name: "C1", unit: "PH1-B1", item: null, variety: "Fuerte", current_stage: null, status: "Active", start_date: "2026-01-01", area_ha: 6, plant_count: 900 }] });
     const onSaved = vi.fn();
-    renderPage(<AddCycleDialog crop={CROP} units={[u]} defaultUnit="PH1-B1" open onOpenChange={() => {}} onSaved={onSaved} />);
+    renderPage(<AddCycleDialog crop={TREE} units={[u]} defaultUnit="PH1-B1" open onOpenChange={() => {}} onSaved={onSaved} />, true, TREE);
     expect((await screen.findAllByRole("alert")).length).toBeGreaterThan(0);
     fireEvent.click(screen.getByRole("combobox", { name: "Variety" }));
     fireEvent.click(await screen.findByRole("option", { name: "Hass" }));
@@ -96,6 +122,13 @@ describe("AddCycleDialog", () => {
     await waitFor(() => expect(setup.addCycle).toHaveBeenCalled());
     expect(vi.mocked(setup.addCycle).mock.calls[0][0]).toMatchObject({ unit: "PH1-B1", variety: "Hass", protocol: "P1", existing: false });
     await waitFor(() => expect(onSaved).toHaveBeenCalled());
+  });
+
+  it("a section without the tree yield model gets the non-tree dialog, whatever its key", async () => {
+    renderPage(<AddCycleDialog crop={CROP} units={[unit()]} defaultUnit="PH1-B1" open onOpenChange={() => {}} onSaved={() => {}} />);
+    expect(screen.queryByRole("tab", { name: "New cycle" })).toBeNull();
+    expect(await screen.findByText("Planted / started on")).toBeTruthy();
+    expect(screen.queryByText("Planting date")).toBeNull();
   });
 
   it("for another crop asks the date it was started, an optional stage and says it picks up from today", async () => {

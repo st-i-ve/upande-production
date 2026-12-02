@@ -40,6 +40,8 @@ import { formatUoms, kes, sumByUom } from "@/lib/format";
 import { isError } from "@/lib/frappe";
 import { currentIsoWeek, weekStart, type IsoWeek } from "@/lib/weeks";
 import { cn, ymd } from "@/lib/utils";
+import { useCropScope } from "@/lib/crop-scope";
+import { byScope, effectiveCrop, switcherShown } from "@/lib/scope-filter";
 
 const NOT_DONE = ["Open", "In Progress", "Partly Done"];
 const CARD = "rounded-[var(--sd-radius-lg)] bg-[var(--sd-card)] shadow-[var(--sd-shadow-1)]";
@@ -48,6 +50,9 @@ const CARD = "rounded-[var(--sd-radius-lg)] bg-[var(--sd-card)] shadow-[var(--sd
 export function Plan() {
   const crop = useCurrentCrop();
   const { boot } = crop;
+  // The crop switcher: the tasks of one crop's cycles (by the crop the server annotates on each task), or all.
+  const { fieldCrop: scope, crops: scopeCrops } = useCropScope();
+  const switcher = switcherShown(scopeCrops);
   const accent = crop.accent_color || "#3f7d3a";
   const toast = useToast();
   const [week, setWeek] = useState<IsoWeek>(currentIsoWeek);
@@ -56,7 +61,8 @@ export function Plan() {
   const [farm, setFarm] = useState(cropFarms[0] ?? "");
   const [view, setView] = useState<"tasks" | "supervisors">("tasks");
   const [opFilter, setOpFilter] = useState("");
-  const [cropFilter, setCropFilter] = useState("");
+  const [localCrop, setCropFilter] = useState("");
+  const cropFilter = effectiveCrop(scope, localCrop, switcher);
   const [statusFilter, setStatusFilter] = useState("");
   const [plan, setPlan] = useState<PlanData | null>(null);
   const [loading, setLoading] = useState(true);
@@ -135,7 +141,7 @@ export function Plan() {
     };
   }, [crop.name, usesCycles, week.year, week.week, plan]);
 
-  const allTasks = useMemo(() => plan?.tasks ?? [], [plan]);
+  const allTasks = useMemo(() => byScope(plan?.tasks ?? [], scope), [plan, scope]);
   const tasks = useMemo(
     () =>
       allTasks.filter(
@@ -155,7 +161,8 @@ export function Plan() {
     });
   }, [allTasks, crop.field_crops]);
   const opOptions = useMemo(() => [...new Set(allTasks.map((t) => t.operation_name))].sort(), [allTasks]);
-  const awaitingPlan = allTasks.filter((t) => !!t.awaiting_approval).length;
+  // Approve all forwards the whole week's plan, so it counts every crop's tasks.
+  const awaitingPlan = (plan?.tasks ?? []).filter((t) => !!t.awaiting_approval).length;
   const approveAll = async () => {
     if (!plan?.plan) return;
     setForwarding(true);
@@ -170,7 +177,8 @@ export function Plan() {
   };
   const hasPending = allTasks.some((t) => (t.pending_qty ?? 0) > 0);
   const statusOptions = hasPending ? [...STATUSES, "Awaiting approval"] : [...STATUSES];
-  const dirty = !!opFilter || !!statusFilter || !!cropFilter;
+  // The switcher's scope is not one of the page's filters: Clear leaves it alone.
+  const dirty = !!opFilter || !!statusFilter || (!switcher && !!localCrop);
   const unitByName = useMemo(() => new Map(units.map((u) => [u.name, u])), [units]);
 
   const groups = useMemo(() => {
@@ -242,7 +250,7 @@ export function Plan() {
       <FilterSelect label="Farm" value={farm} options={farmOptions} onChange={setFarm} />
       {view === "tasks" && (
         <>
-          {withCrops && cropOptions.length > 0 && <FilterSelect label="Crop" value={cropFilter} options={cropOptions} onChange={setCropFilter} allLabel="All crops" />}
+          {withCrops && !switcher && cropOptions.length > 0 && <FilterSelect label="Crop" value={cropFilter} options={cropOptions} onChange={setCropFilter} allLabel="All crops" />}
           <FilterSelect label="Operation" value={opFilter} options={opOptions} onChange={setOpFilter} allLabel="All operations" />
           <FilterSelect label="Status" value={statusFilter} options={statusOptions} onChange={setStatusFilter} allLabel="All statuses" />
           <ClearFiltersPill

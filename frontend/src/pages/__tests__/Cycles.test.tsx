@@ -47,7 +47,7 @@ describe("Cycles", () => {
         },
       ],
     });
-    renderPage(<Cycles />);
+    renderPage(<Cycles />, true, { ...CROP, properties: { tree_yield_model: 1 } });
     expect(await screen.findByText("CYC-2026-0007")).toBeTruthy();
     expect(screen.getByText("Harvesting")).toBeTruthy();
     expect(screen.getByTestId("gantt-CYC-2026-0007")).toBeTruthy();

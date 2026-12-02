@@ -1,5 +1,6 @@
 import { cropUsesCycles, isFlowerCrop, type CurrentCrop } from "@/lib/crops";
 import { call, type Envelope } from "@/lib/frappe";
+import { hasProp } from "@/lib/properties";
 
 const rpc = <T>(name: string, args: Record<string, unknown> = {}): Promise<Envelope<T>> =>
   call<T>("upande_production.api.cycle_setup." + name, args);
@@ -32,7 +33,7 @@ export interface AddCycleInput {
 /** Warnings (a block over its area or trees) come back with the saved cycle: they never refuse it. */
 export const addCycle = (data: AddCycleInput) => rpc<{ name: string; warnings: string[] }>("add_cycle", { data });
 
-/** The template follows the crop: avocado keeps its tree columns, other crops get item, protocol and start date. */
+/** The template follows the section: a tree yield model keeps its tree columns, other crops get item, protocol and start date. */
 export const importTemplate = (crop?: string) =>
   rpc<{ filename: string; columns: string[]; content: string }>("import_template", crop ? { crop } : {});
 
@@ -222,10 +223,14 @@ type CropRef = CurrentCrop;
 export const canManageCycles = (crop: Pick<CurrentCrop, "boot">) => !!(crop.boot.can_manage ?? crop.boot.can_plan);
 
 /**
- * The Add crop cycle dialog (existing cycles and bulk import, and new ones too for avocado) covers every crop that
- * runs in cycles. Flower crops keep their own greenhouse screens.
+ * The Add crop cycle dialog (existing cycles and bulk import, and new ones too for a tree yield model) covers every
+ * crop that runs in cycles. Bed sections keep their own greenhouse screens.
  */
 export const canAddCycle = (crop: CropRef) => cropUsesCycles(crop) && !isFlowerCrop(crop) && canManageCycles(crop);
 
-/** Avocado has the full dialog, new cycles included; other crops add a new cycle in their own form. */
-export const hasNewCycleTab = (crop: Pick<CurrentCrop, "crop_key">) => crop.crop_key === "avocado";
+/**
+ * A section whose crops (any of them) have the tree yield model has the full dialog, new cycles included, with
+ * tree wording (planting date, trees standing, last season's kg per year); other sections add a new cycle in
+ * their own form.
+ */
+export const hasNewCycleTab = (crop: Pick<CurrentCrop, "properties">) => hasProp(crop.properties, "tree_yield_model");

@@ -17,7 +17,7 @@ import { SamplesPanel } from "@/components/forecast/SamplesPanel";
 import { SEASONS_CHART_HEIGHT, SeasonsChart } from "@/components/forecast/SeasonsChart";
 import { Card, CardContent, CardDescription, CardHeaderRow, CardHeading, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { forecastSummary, type ForecastSummary, type ForecastTotals } from "@/lib/api";
+import { forecastSummary, listUnits, type ForecastSummary, type ForecastTotals } from "@/lib/api";
 import { FilterSelect } from "@/components/FilterSelect";
 import { useVarietyFilter } from "@/lib/use-varieties";
 import { useCurrentCrop, viewLabel } from "@/lib/crops";
@@ -25,6 +25,8 @@ import { isError } from "@/lib/frappe";
 import { qty } from "@/lib/format";
 import { hasFieldCrops } from "@/lib/field-crops";
 import { matchesQuery, todayISO, ymd } from "@/lib/utils";
+import { useCropScope } from "@/lib/crop-scope";
+import { byScope, switcherShown, unitCrops } from "@/lib/scope-filter";
 
 const EMPTY_TOTALS: ForecastTotals = { forecast: 0, forecast_to_date: 0, actual: 0, committed: 0, error_pct: null };
 
@@ -44,6 +46,11 @@ const defaultRange = (): DateRange => ({ from: offsetDays(-56), to: offsetDays(5
  */
 export function Forecast() {
   const crop = useCurrentCrop();
+  // The crop switcher: one crop's lines, blocks, samples and commitments, or all (null).
+  const { fieldCrop: scope, crops: scopeCrops } = useCropScope();
+  const switcher = switcherShown(scopeCrops);
+  // Which crops grow on each block (forecast rows are per block): only needed while the switcher shows.
+  const [cropsByUnit, setCropsByUnit] = useState<Map<string, Set<string>> | null>(null);
   const toast = useToast();
   const [tab, setTab] = useState("overview");
   const [range, setRange] = useState<DateRange>(defaultRange);
@@ -74,24 +81,43 @@ export function Forecast() {
     void load();
   }, [load]);
 
+  useEffect(() => {
+    let live = true;
+    setCropsByUnit(null);
+    if (switcher) {
+      void listUnits(crop.name)
+        .then((r) => live && !isError(r) && setCropsByUnit(unitCrops((r as { units: Parameters<typeof unitCrops>[0] }).units)))
+        .catch(() => {});
+    }
+    return () => {
+      live = false;
+    };
+  }, [crop.name, switcher]);
+
   // A section with named crops: each crop is totalled in its own unit (Pieces, Kg), never into one number.
   const byCrop = hasFieldCrops(crop);
   const uom = byCrop ? "" : data?.uom || crop.yield_uom || "";
   const unitLabel = crop.unit_label || "Unit";
   const canEdit = crop.boot.can_plan || crop.boot.can_manage;
   const varietyUnits = useMemo(
-    () => (data?.units ?? []).filter((u) => !variety || vf.byUnit.get(u.unit) === variety),
-    [data, variety, vf.byUnit],
+    () =>
+      (data?.units ?? []).filter(
+        (u) => (!variety || vf.byUnit.get(u.unit) === variety) && (!scope || !!cropsByUnit?.get(u.unit)?.has(scope)),
+      ),
+    [data, variety, vf.byUnit, scope, cropsByUnit],
   );
-  // The weekly chart is crop-wide; with a variety chosen the totals are summed from its blocks.
+  const byCropRows = useMemo(() => byScope(data?.by_crop ?? [], scope), [data, scope]);
+  // The weekly chart is crop-wide; with a variety or a crop chosen the totals are summed from its blocks.
   const totals = useMemo<ForecastTotals>(() => {
     const base = data?.totals ?? EMPTY_TOTALS;
-    if (!variety) return base;
+    if (!variety && !scope) return base;
     const forecast = varietyUnits.reduce((t, u) => t + u.forecast, 0);
     const toDate = varietyUnits.reduce((t, u) => t + u.forecast_to_date, 0);
     const actual = varietyUnits.reduce((t, u) => t + u.actual, 0);
-    return { forecast, forecast_to_date: toDate, actual, committed: base.committed, error_pct: toDate > 0 ? Math.round(((actual - toDate) / toDate) * 1000) / 10 : null };
-  }, [data, variety, varietyUnits]);
+    // Commitments are per crop, not per block: a scoped crop takes its own line's.
+    const committed = scope ? byCropRows.reduce((t, r) => t + r.committed, 0) : base.committed;
+    return { forecast, forecast_to_date: toDate, actual, committed, error_pct: toDate > 0 ? Math.round(((actual - toDate) / toDate) * 1000) / 10 : null };
+  }, [data, variety, scope, varietyUnits, byCropRows]);
   const first = firstLoad(loading, !!data);
   const lim = errorLimits(data?.bands);
 
@@ -189,10 +215,10 @@ export function Forecast() {
                 </CardHeading>
               </CardHeaderRow>
               <CardContent className="pt-0">
-                {!data ? <RowsSkeleton rows={4} /> : (data.by_crop ?? []).length === 0 ? (
+                {!data ? <RowsSkeleton rows={4} /> : byCropRows.length === 0 ? (
                   <p className="px-1 py-6 text-center text-[13px] text-[var(--sd-muted)]">No forecasts or harvests for this period.</p>
                 ) : (
-                  <CropTotals rows={data.by_crop ?? []} bands={data.bands} crops={crop.field_crops} />
+                  <CropTotals rows={byCropRows} bands={data.bands} crops={crop.field_crops} />
                 )}
               </CardContent>
             </Card>
@@ -279,7 +305,7 @@ export function Forecast() {
         <TabsContent value="samples" className="mt-0">
           <Card>
             <CardContent className="pt-5">
-              <SamplesPanel crop={crop.name} unitLabel={unitLabel} canEdit={canEdit} onSaved={load} />
+              <SamplesPanel crop={crop.name} unitLabel={unitLabel} canEdit={canEdit} onSaved={load} scope={scope} />
             </CardContent>
           </Card>
         </TabsContent>
@@ -287,7 +313,7 @@ export function Forecast() {
         <TabsContent value="commitments" className="mt-0">
           <Card>
             <CardContent className="pt-5">
-              <CommitmentsPanel crop={crop.name} uom={uom} fieldCrops={byCrop ? crop.field_crops : undefined} canEdit={canEdit} canSeePay={crop.boot.can_see_pay} onSaved={load} />
+              <CommitmentsPanel crop={crop.name} uom={uom} fieldCrops={byCrop ? crop.field_crops : undefined} canEdit={canEdit} canSeePay={crop.boot.can_see_pay} onSaved={load} scope={scope} />
             </CardContent>
           </Card>
         </TabsContent>
