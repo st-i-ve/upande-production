@@ -44,6 +44,7 @@ import {
 import { APPROVALS_CHANGED } from "@/pages/Approvals";
 import { useCurrentCrop, viewLabel } from "@/lib/crops";
 import { isError } from "@/lib/frappe";
+import { routeHash } from "@/lib/router";
 import { kes } from "@/lib/format";
 import { matchesQuery } from "@/lib/utils";
 
@@ -73,7 +74,7 @@ export function Settings() {
   const [openFamily, setOpenFamily] = useState<string | null>(null);
   // The crops placed in this section ("Crops in this section"): from the bootstrap when it carries them, else read
   // from get_onboarding the first time the Crops or Crop properties tab opens.
-  const bootSectionCrops = (crop as typeof crop & { section_crops?: { name: string; crop_name?: string }[] }).section_crops;
+  const bootSectionCrops = crop.section_crops;
   const [sectionCrops, setSectionCropsState] = useState<{ name: string; crop_name: string }[] | null>(
     bootSectionCrops ? bootSectionCrops.map((c) => ({ name: c.name, crop_name: c.crop_name || c.name })) : null,
   );
@@ -282,7 +283,7 @@ export function Settings() {
             />
             <RefreshButton onClick={load} loading={loading} label="the settings" />
             {canManage && (
-              <ToolbarButton onClick={() => (window.location.hash = `#/${crop.crop_key}/setup`)}>
+              <ToolbarButton onClick={() => (window.location.hash = routeHash(crop.crop_key, "setup"))}>
                 <Wand2 className="h-4 w-4" /> Setup wizard
               </ToolbarButton>
             )}

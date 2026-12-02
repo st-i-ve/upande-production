@@ -79,11 +79,12 @@ describe("DryMatterTests", () => {
     expect(screen.getByRole("button", { name: "Save test" })).toBeDisabled(); // no unit yet
   });
 
-  it("is only offered when the crop tests dry matter, and never for avocado", () => {
-    expect(viewAllowed("dry-matter-tests", "potatoes", potatoes)).toBe(true);
-    expect(viewAllowed("dry-matter-tests", "potatoes", { dry_matter_testing: 0 })).toBe(false);
-    expect(viewAllowed("dry-matter-tests", "avocado", { dry_matter_testing: 1 })).toBe(false);
-    expect(viewAllowed("dry-matter", "avocado")).toBe(true);
+  it("is only offered for sample-based dry matter testing", () => {
+    const sec = (o: object) => ({ name: "Test Section A", crop_key: "test-a", layout: "fields", ...o }) as never;
+    expect(viewAllowed("dry-matter-tests", sec({ properties: { dry_matter_testing: 1 }, dry_matter_method: "Samples" }))).toBe(true);
+    expect(viewAllowed("dry-matter-tests", sec({ properties: { dry_matter_testing: 0 } }))).toBe(false);
+    expect(viewAllowed("dry-matter-tests", sec({ properties: { dry_matter_testing: 1 }, dry_matter_method: "Tagged fruit" }))).toBe(false);
+    expect(viewAllowed("dry-matter", sec({ properties: { dry_matter_testing: 1 }, dry_matter_method: "Tagged fruit" }))).toBe(true);
     void waitFor;
   });
 });

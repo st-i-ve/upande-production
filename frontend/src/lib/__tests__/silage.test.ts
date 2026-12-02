@@ -109,9 +109,10 @@ describe("pitTotals / openCount / statusTone", () => {
 describe("Silage view gate", () => {
   it("shows only for crops grown for silage, never for flower crops", async () => {
     const { viewAllowed } = await import("@/lib/nav");
-    expect(viewAllowed("silage", "maize", { dry_matter_testing: 0, grown_for_silage: 1 })).toBe(true);
-    expect(viewAllowed("silage", "avocado", { dry_matter_testing: 0, grown_for_silage: 0 })).toBe(false);
-    expect(viewAllowed("silage", "maize", { dry_matter_testing: 0 })).toBe(false);
-    expect(viewAllowed("silage", "standard-roses", { dry_matter_testing: 0, grown_for_silage: 1, desk_launcher: "Crop Production desk" })).toBe(false);
+    const sec = (o: object) => ({ name: "Test Section A", crop_key: "test-a", ...o }) as never;
+    expect(viewAllowed("silage", sec({ layout: "fields", properties: { grown_for_silage: 1 } }))).toBe(true);
+    expect(viewAllowed("silage", sec({ layout: "fields", properties: { grown_for_silage: 0 } }))).toBe(false);
+    expect(viewAllowed("silage", sec({ layout: "fields" }))).toBe(false);
+    expect(viewAllowed("silage", sec({ layout: "beds", properties: { grown_for_silage: 1 } }))).toBe(false);
   });
 });

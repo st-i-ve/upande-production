@@ -140,8 +140,8 @@ describe("machine views in the sidebar", () => {
   const crop = { name: "Avocado", crop_key: "avocado", unit_label: "Block" } as unknown as Crop;
   it("every crop has them, flower crops too", () => {
     for (const v of MACHINE_VIEWS) {
-      expect(viewAllowed(v, "avocado", crop)).toBe(true);
-      expect(viewAllowed(v, "spray-roses", { ...crop, crop_key: "spray-roses", desk_launcher: "Crop Production desk" } as never)).toBe(true);
+      expect(viewAllowed(v, crop)).toBe(true);
+      expect(viewAllowed(v, { ...crop, crop_key: "spray-roses", desk_launcher: "Crop Production desk" } as never)).toBe(true);
     }
     const group = navForCrop(crop).find((g) => g.label === "Machines");
     expect(group?.items.map((i) => i.view)).toEqual(["machines", "allocations", "scan"]);

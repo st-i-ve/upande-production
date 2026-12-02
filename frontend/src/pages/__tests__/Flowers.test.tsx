@@ -19,6 +19,7 @@ vi.mock("@/lib/flowers-api", async (orig) => ({
 const ROSES = {
   ...CROP, name: "Standard Roses", crop_key: "standard-roses", unit_label: "Greenhouse", sub_unit_label: "Bed",
   desk_launcher: "Crop Production desk",
+  properties: { uses_crop_cycles: 1 as const, has_cut_stages: 1 as const },
 };
 
 describe("flower crops", () => {
@@ -36,20 +37,20 @@ describe("flower crops", () => {
   });
 
   it("gives flower crops only their own screens, and the others none of them", () => {
-    expect(viewAllowed("farm-map", "standard-roses", ROSES)).toBe(true);
-    expect(viewAllowed("overview", "standard-roses", ROSES)).toBe(false);
-    expect(viewAllowed("farm-map", "avocado", CROP)).toBe(false);
-    expect(viewAllowed("overview", "avocado", CROP)).toBe(true);
+    expect(viewAllowed("farm-map", ROSES)).toBe(true);
+    expect(viewAllowed("overview", ROSES)).toBe(false);
+    expect(viewAllowed("farm-map", CROP)).toBe(false);
+    expect(viewAllowed("overview", CROP)).toBe(true);
     const items = navForCrop(ROSES).flatMap((g) => g.items.map((i) => i.label));
     expect(items).toEqual(["Overview", "Protocols", "Approvals", "Cut Stages", "Greenhouses", "Crop Cycles", "Bed Work Orders", "Block Changes", "Farm Map", "Planting Calendars", "Weekly Plan", "Harvesting", "Machines", "Allocations", "Scan a machine"]);
   });
 
   it("has no Protocol Versions (crop material planning) and keeps Approvals for flowers, with Approvals unchanged elsewhere", () => {
-    expect(viewAllowed("approvals", "standard-roses", ROSES)).toBe(true);
-    expect(viewAllowed("approvals", "avocado", CROP)).toBe(true);
-    expect(viewAllowed("protocols", "summer-flowers", ROSES)).toBe(true);
-    expect(viewAllowed("protocols", "avocado", CROP)).toBe(false);
-    expect(viewAllowed("protocol-versions" as never, "standard-roses", ROSES)).toBe(false);
+    expect(viewAllowed("approvals", ROSES)).toBe(true);
+    expect(viewAllowed("approvals", CROP)).toBe(true);
+    expect(viewAllowed("protocols", ROSES)).toBe(true);
+    expect(viewAllowed("protocols", CROP)).toBe(false);
+    expect(viewAllowed("protocol-versions" as never, ROSES)).toBe(false);
     const flower = navForCrop(ROSES).flatMap((g) => g.items.map((i) => i.view));
     expect(flower).not.toContain("protocol-versions");
     expect(flower).toContain("approvals");
