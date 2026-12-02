@@ -105,9 +105,17 @@ def tree_age_years(planting_date, on=None):
 # -- building a cycle ---------------------------------------------------------------------------
 
 
-def is_avocado(crop) -> bool:
-	"""Avocado keeps its own rules (a stage is required, last flowering date, tree columns)."""
-	return bool(crop) and frappe.db.get_value("Production Section", crop, "crop_key") == "avocado"
+def uses_tree_model(crop) -> bool:
+	"""A section whose crops use the tree yield model keeps its own rules (a stage is required, last
+	flowering date, tree columns). Decided by the "Tree yield model" property, never by the section's name."""
+	if not crop:
+		return False
+	from upande_production.production.logic import crop_properties
+
+	return bool(crop_properties.has_property(crop, "tree_yield_model"))
+
+
+is_avocado = uses_tree_model  # the old name, kept for callers and tests
 
 
 def _variety(name):
@@ -184,7 +192,7 @@ def build_values(data) -> dict:
 			frappe.throw(_("Item {0} not found").format(data.get("item")), frappe.ValidationError)
 		vals["item"] = data.get("item")
 	if existing:
-		avocado = is_avocado(unit.crop)
+		avocado = uses_tree_model(unit.crop)
 		planting = data.get("planting_date")
 		if not planting:
 			frappe.throw(_("Enter the planting date of an existing cycle.") if avocado
@@ -231,7 +239,7 @@ def create_cycle(data) -> dict:
 
 
 def template_columns(crop=None) -> list:
-	if not crop or is_avocado(crop):
+	if not crop or uses_tree_model(crop):
 		return TEMPLATE_COLUMNS
 	return TEMPLATE_COLUMNS_FIELD_CROPS if field_crops.has_field_crops(crop) else TEMPLATE_COLUMNS_OTHER
 
@@ -240,7 +248,7 @@ def template_csv(crop=None) -> str:
 	buf = io.StringIO()
 	w = csv.writer(buf)
 	w.writerow(template_columns(crop))
-	w.writerow(TEMPLATE_EXAMPLE if not crop or is_avocado(crop) else
+	w.writerow(TEMPLATE_EXAMPLE if not crop or uses_tree_model(crop) else
 		TEMPLATE_EXAMPLE_FIELD_CROPS if field_crops.has_field_crops(crop) else TEMPLATE_EXAMPLE_OTHER)
 	return buf.getvalue()
 
@@ -328,7 +336,7 @@ def check_rows(crop, rows) -> list:
 	"""[{row, values, errors, warnings}]: each import row normalised and validated. `values` is what
 	`create_cycle` takes. Capacity is counted across the rows of the same block."""
 	out, claimed = [], {}
-	avocado = is_avocado(crop)
+	avocado = uses_tree_model(crop)
 	for i, raw in enumerate(rows, start=2):  # 2: the sheet's first data row
 		errors, warnings, vals = [], [], {"existing": 1}
 		unit = _unit_for(crop, raw.get("block"))

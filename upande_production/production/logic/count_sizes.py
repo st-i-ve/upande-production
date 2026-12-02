@@ -60,29 +60,40 @@ def close_gaps(rows):
 	return [tuple(b) for b in bands]
 
 
-def _band_list(crop):
+def _band_list(crop, field_crop=None):
+	"""Bands of a section (document or name). With `field_crop`, the crop's own count sizes when it has the
+	Count sizes property and rows (crop_settings), else the section's."""
+	if field_crop:
+		section = crop if isinstance(crop, str) else (crop.get("name") if hasattr(crop, "get") else None)
+		if section:
+			from upande_production.production.logic import crop_settings
+
+			return _clean(crop_settings.rows(section, "count_sizes", field_crop))
 	rows = crop.get("count_sizes") if hasattr(crop, "get") else None
 	if rows is None and isinstance(crop, str):
 		import frappe
-		rows = frappe.get_all("Production Crop Count Size", filters={"parent": crop},
-							  fields=["count", "min_g", "max_g"], limit_page_length=0)
+
+		# the same child doctype also sits under Production Field Crop: read the section's rows only
+		rows = frappe.get_all("Production Crop Count Size",
+							  filters={"parent": crop, "parenttype": "Production Section", "parentfield": "count_sizes"},
+							  fields=["count", "min_g", "max_g"], order_by="idx asc", limit_page_length=0)
 	return _clean(rows)
 
 
-def count_for_weight(crop, grams):
+def count_for_weight(crop, grams, field_crop=None):
 	"""The count whose band holds `grams` (min <= grams < max), or None when it falls in a gap or outside every band.
-	`crop` is a Production Section document or name."""
+	`crop` is a Production Section document or name; `field_crop` reads that crop's own bands first."""
 	g = flt(grams)
-	for c, lo, hi, _r in _band_list(crop):
+	for c, lo, hi, _r in _band_list(crop, field_crop):
 		if lo <= g < hi:
 			return c
 	return None
 
 
-def nearest_counts(crop, grams):
+def nearest_counts(crop, grams, field_crop=None):
 	"""(bigger_fruit_count, smaller_fruit_count) either side of a weight that fits no band; either may be None."""
 	g = flt(grams)
-	bands = _band_list(crop)
+	bands = _band_list(crop, field_crop)
 	above = [c for c, lo, hi, _r in bands if lo >= g]
 	below = [c for c, lo, hi, _r in bands if hi <= g]
 	big = min(above, key=lambda c: next(lo for cc, lo, _h, _r in bands if cc == c) - g) if above else None
@@ -90,11 +101,11 @@ def nearest_counts(crop, grams):
 	return big, small
 
 
-def weight_warning(crop, grams):
+def weight_warning(crop, grams, field_crop=None):
 	"""None when the weight has a count; otherwise a sentence naming the nearest counts."""
-	if count_for_weight(crop, grams) is not None:
+	if count_for_weight(crop, grams, field_crop) is not None:
 		return None
-	big, small = nearest_counts(crop, grams)
+	big, small = nearest_counts(crop, grams, field_crop)
 	near = " and ".join(f"count {c}" for c in (big, small) if c)
 	g = _g(grams)
 	return (f"{g} g falls in no count size" + (f"; nearest are {near}" if near else "")

@@ -17,12 +17,22 @@ from upande_production.api.envelope import as_dict, run
 from upande_production.production.logic import bands as band_logic
 from upande_production.production.logic.units import unit_filter
 
-CROP = "Fruits & Vegetables"  # the pivot section's original name; looked up by its key, which survives a rename
-CROP_KEY = "fruits-vegetables"
+def _section(prop="has_irrigation"):
+	"""The section these logs belong to: the first enabled section (sidebar order) whose crops have `prop`
+	(has_irrigation for irrigation, harvest_grading for grading). Before crop properties are set up, the first
+	section with an irrigation target or grade rows. None when no section has either."""
+	from upande_production.production.logic import crop_properties
 
-
-def _section():
-	return frappe.db.get_value("Production Section", {"crop_key": CROP_KEY}) or CROP
+	sections = frappe.get_all("Production Section", filters={"enabled": 1}, fields=["name", "irrigation_mm_week"],
+		order_by="sort_order asc, crop_name asc")
+	for s in sections:
+		if crop_properties.has_property(s.name, prop):
+			return s.name
+	for s in sections:
+		if flt(s.irrigation_mm_week) > 0 or frappe.db.exists("Production Grade",
+				{"parent": s.name, "parenttype": "Production Section", "parentfield": "grades"}):
+			return s.name
+	return None
 
 # A pivot is "utilised" by the hours it ran against all the hours in the period.
 HOURS_PER_DAY = 24.0
@@ -57,21 +67,31 @@ def _weeks(frm, to):
 	return out
 
 
-def weekly_target_mm(variety=None):
-	"""Weekly irrigation target in mm: the variety's own, else the crop's. 0 when neither is set."""
+def weekly_target_mm(variety=None, crop=None):
+	"""Weekly irrigation target in mm: the variety's own, else its field crop's (when the crop has the
+	Irrigation property and a target), else the section's. 0 when none is set."""
+	from upande_production.production.logic import crop_settings
+
+	section, field_crop, sub_crop = crop, None, None
 	if variety:
-		v = flt(frappe.db.get_value("Production Variety", variety, "irrigation_mm_week"))
-		if v > 0:
-			return v
-	return flt(frappe.db.get_value("Production Section", _section(), "irrigation_mm_week"))
+		v = frappe.db.get_value("Production Variety", variety, ["irrigation_mm_week", "crop", "field_crop", "sub_crop"],
+			as_dict=True) or frappe._dict()
+		if flt(v.irrigation_mm_week) > 0:
+			return flt(v.irrigation_mm_week)
+		section, field_crop, sub_crop = section or v.crop, v.field_crop, v.sub_crop
+	section = section or _section("has_irrigation")
+	return flt(crop_settings.value(section, "irrigation_mm_week", field_crop, sub_crop))
 
 
-def grade_rules(crop=None):
-	"""The crop's Production Grade rows: [{grade, rank, is_top}] in rank order."""
-	crop = crop or _section()
-	rows = frappe.get_all("Production Grade", filters={"parent": crop, "parenttype": "Production Section"},
-						  fields=["grade", "rank", "is_top_grade"], order_by="rank asc, idx asc", limit_page_length=0)
-	return [{"grade": r.grade, "rank": r.rank, "is_top": bool(r.is_top_grade)} for r in rows]
+def grade_rules(crop=None, field_crop=None):
+	"""The grade rows of the field crop (when it is graded at harvest and has rows), else of the section:
+	[{grade, rank, is_top}] in rank order. Rows are read by parenttype, never by name alone."""
+	from upande_production.production.logic import crop_settings
+
+	crop = crop or _section("harvest_grading")
+	rows = crop_settings.rows(crop, "grades", field_crop) if crop or field_crop else []
+	rows = sorted(rows, key=lambda r: (r.get("rank") or 0, r.get("idx") or 0))
+	return [{"grade": r.get("grade"), "rank": r.get("rank"), "is_top": bool(r.get("is_top_grade"))} for r in rows]
 
 
 def is_top_grade(name, grades):
@@ -400,7 +420,7 @@ def grading(from_date=None, to_date=None, unit=None, item=None, field_crop=None)
 							 fields=["parent", "grade", "kg", "crates"], order_by="idx asc"):
 		lines[ln.parent].append({"grade": ln.grade, "kg": flt(ln.kg), "crates": flt(ln.crates)})
 	logs = [{**r, "grading_date": str(r.grading_date), "lines": lines.get(r.name, [])} for r in rows]
-	grades = grade_rules()
+	grades = grade_rules(field_crop=field_crop or None)
 	out = compute_grading(logs, frm, to, grades)
 	out["rows"] = [{**g, "class1_kg": round(sum(l["kg"] for l in g["lines"] if is_top_grade(l["grade"], grades)), 1)} for g in logs]
 	opts_rows = frappe.get_all("Harvest Grading Log", filters=unit_filter(), fields=["unit", "item", "field_crop"], limit_page_length=0)

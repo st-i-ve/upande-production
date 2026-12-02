@@ -17,16 +17,29 @@ from upande_production.api.production import MANAGE_ROLES, _need
 
 # Identity and layout fields of the crop: edited on the Production Section form, not here.
 SKIP = {"crop_name", "crop_key", "accent_color", "icon_key", "parent_unit_label", "unit_label", "sub_unit_label",
-	"yield_uom", "uses_crop_cycles", "default_cycle_type", "enabled", "sort_order"}
+	"yield_uom", "uses_crop_cycles", "default_cycle_type", "enabled", "sort_order", "section_crops"}
 LAYOUT = {"Section Break", "Column Break", "Tab Break"}
 EDITABLE_TYPES = {"Data", "Int", "Float", "Currency", "Check", "Select", "Percent", "Small Text"}
 INTRO_GROUP = "Harvest"
 
 
-def _crop_visible(depends_on, crop_key):
-	"""A section's `eval:doc.crop_key=='x'` rule; anything else is visible."""
-	m = re.fullmatch(r"eval:doc\.crop_key\s*==\s*'([^']+)'", depends_on or "")
-	return not m or m.group(1) == crop_key
+# Section breaks of Production Section shown only when a crop of the section has one of these properties
+# (or one of the section's fields already holds a value). Unlisted sections always show.
+SECTION_PROPERTIES = {
+	"fv_section": ("has_irrigation", "harvest_grading"),
+	"crop_model_section": ("tree_yield_model",),
+	"dry_matter_section": ("dry_matter_testing",),
+}
+
+
+def _section_visible(section_fieldname, props, group):
+	"""A section shows when it needs no property, the section's crops have one it needs, or it holds a value."""
+	need = SECTION_PROPERTIES.get(section_fieldname)
+	if not need or any(props.get(k) for k in need):
+		return True
+	# a Select always holds its first option, so it says nothing about use
+	return (any(f["value"] not in (None, "", 0, 0.0) for f in group["fields"] if f["fieldtype"] != "Select")
+		or any(t["rows"] for t in group["tables"]))
 
 
 def _is_manager():
@@ -53,21 +66,24 @@ def _table(f, doc):
 
 def _layout(doc):
 	"""[{label, fields, tables}] of the crop's model sections, plus the child doctype of each table."""
+	from upande_production.production.logic import crop_properties
+
 	meta = frappe.get_meta("Production Section")
-	groups = [{"label": INTRO_GROUP, "fields": [], "tables": []}]
-	current, visible = groups[0], True
+	props = crop_properties.section_properties(doc.name)
+	groups = [{"label": INTRO_GROUP, "fields": [], "tables": [], "section": None}]
+	current = groups[0]
 	for f in meta.fields:
 		if f.fieldtype == "Section Break":
-			visible = _crop_visible(f.depends_on, doc.crop_key)
-			current = {"label": f.label or f.fieldname, "fields": [], "tables": []}
+			current = {"label": f.label or f.fieldname, "fields": [], "tables": [], "section": f.fieldname}
 			groups.append(current)
-		elif f.fieldname in SKIP or f.fieldtype in LAYOUT or not visible:
+		elif f.fieldname in SKIP or f.fieldtype in LAYOUT:
 			continue
 		elif f.fieldtype == "Table":
 			current["tables"].append(_table(f, doc))
 		elif f.fieldtype in EDITABLE_TYPES:
 			current["fields"].append(_field(f, doc))
-	return [g for g in groups if g["fields"] or g["tables"]]
+	return [{k: v for k, v in g.items() if k != "section"} for g in groups
+		if (g["fields"] or g["tables"]) and _section_visible(g["section"], props, g)]
 
 
 @frappe.whitelist(methods=["POST"])
