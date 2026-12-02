@@ -20,11 +20,17 @@ def item_of(doc):
 
 
 def section_for(switch, item):
-	"""The Production Section: the variety's own when it has one, else read off the form's switch."""
+	"""The Production Section: the variety's own when it has one, else the site's mapping of its crop type,
+	else read off the form's switch."""
 	if item:
 		own = frappe.db.get_value("Production Variety", {"item": item}, "crop")
 		if own:
 			return own
+	# a crop type the site keeps (Upande Production Settings > Crop Type Sections), e.g. Spray Rose
+	from upande_production.summer_flowers import crop_type_map
+
+	if crop_type_map.is_kept(switch):
+		return crop_type_map.section_of(switch)
 	if switch == SUMMER_FLOWERS:
 		wanted = SUMMER_FLOWERS
 	elif switch == "Roses":

@@ -236,6 +236,8 @@ doc_events = {
 			"upande_production.crop_production.doctype.greenhouse.greenhouse.sync_bed_master",
 		],
 	},
+	# Crop types a site keeps on its Crop Protocols: crop_type accepts each mapped value
+	"Upande Production Settings": {"on_update": "upande_production.summer_flowers.crop_type_map.on_settings_update"},
 	"Production Plan Form": {
 		"before_save": "upande_production.controllers.production_plan_form_before_save",
 		"on_update": "upande_production.controllers.production_plan_form_on_update",
@@ -332,7 +334,15 @@ MOBILE_ENDPOINTS = (
 	"productionListGreenhouses", "productionListPlanForms", "productionListRejectionReasons",
 	"productionListVarieties", "productionRecordReplant", "productionRecordUproot", "productionSavePlanForm",
 	"productionSetGreenhouseGrower", "productionUpdatePlanTask", "reportDeviceTelemetry", "submitFieldRejects",
+	# upande_agriculture develop a9594e9: plan approval and the pickers its plan form uses, field rejects list
+	"productionPlanAction", "productionListCompanies", "productionListEmployees", "productionListTasks",
+	"productionListFieldRejects",
 )
+# Not overridden, so a site that still runs upande_agriculture keeps its own: the projection / forecast
+# endpoints (getProductionProjection, updateRevisedForecast, getWeekForecast: upande_crop_material_planning),
+# seedling requests and propagation (upande_propagation), sea freight orders (productionListSeaFreightOrders,
+# productionMarkSeaFreightDone, productionListUnderHarvestReasons) and the greenhouse audits
+# (productionListAudits, productionGetAudit, productionSaveAudit): packhouse / quality.
 override_whitelisted_methods.update({
 	f"upande_agriculture.mobile.api.{name}": f"upande_production.mobile.crop_production.{name}"
 	for name in MOBILE_ENDPOINTS

@@ -54,8 +54,7 @@ def mark_cycle_harvestable(crop_cycle_name: str) -> dict:
 def submit_production_plan(payload: str | dict) -> dict:
     """Insert a Production Plan Form from a JSON payload.
 
-    Note: Production Plan Form is NOT submittable (docstatus never set to 1).
-    We use insert() only; the on_update hook creates ToDos automatically.
+    Inserts a draft (docstatus 0); the on_update hook creates ToDos automatically.
     """
     if isinstance(payload, str):
         payload = json.loads(payload)

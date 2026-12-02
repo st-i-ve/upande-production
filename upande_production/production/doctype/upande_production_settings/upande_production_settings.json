@@ -39,7 +39,9 @@
   "attendance_required",
   "attendance_source",
   "max_backdate_days",
-  "pay_reference_prefix"
+  "pay_reference_prefix",
+  "crop_types_section",
+  "crop_type_sections"
  ],
  "fields": [
   {
@@ -268,11 +270,24 @@
    "label": "Pay Reference Prefix",
    "default": "PAY",
    "description": "Pay runs are numbered PREFIX-YEAR-00001."
+  },
+  {
+   "fieldname": "crop_types_section",
+   "fieldtype": "Section Break",
+   "label": "Crop Protocol crop types",
+   "collapsible": 1,
+   "description": "Crop types a site already keeps on its Crop Protocols (Kaitet: Rose, Spray Rose, Summer Flower, Other) stay as they are, and each maps to a Production Section here. Filled from the site's Crop Type list on migrate; change the sections as you need. Any crop type not listed is moved onto the form's Roses / Summer Flowers switch."
+  },
+  {
+   "fieldname": "crop_type_sections",
+   "fieldtype": "Table",
+   "label": "Crop Type Sections",
+   "options": "Production Crop Type Section"
   }
  ],
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-12-01 10:13:55.675550",
+ "modified": "2026-12-02 09:00:00.000000",
  "modified_by": "Administrator",
  "module": "Production",
  "name": "Upande Production Settings",

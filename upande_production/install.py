@@ -28,6 +28,7 @@ SETUP_PATCHES = (
 	"upande_production.patches.ensure_crop_production_defaults",
 	"upande_production.patches.ensure_production_desktop_icon",
 	"upande_production.patches.seed_default_bands",
+	"upande_production.patches.production_plan_approval_workflow",
 )
 
 

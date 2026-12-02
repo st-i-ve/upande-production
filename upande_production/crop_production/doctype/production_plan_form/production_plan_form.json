@@ -8,15 +8,28 @@
  "owner": "Administrator",
  "field_order": [
   "company",
-  "plan_period",
+  "farm",
+  "supervisor",
   "column_break_1",
-  "greenhouse",
-  "plan_year",
   "plan_week",
+  "greenhouse",
+  "plan_period",
+  "plan_year",
   "section_tasks",
   "tasks",
   "section_varieties",
-  "varieties"
+  "varieties",
+  "workflow_state",
+  "section_approval",
+  "approved_by",
+  "approved_on",
+  "column_break_approval",
+  "verified_by",
+  "verified_on",
+  "section_review",
+  "quality_rating",
+  "manager_comments",
+  "amended_from"
  ],
  "fields": [
   {
@@ -24,60 +37,156 @@
    "fieldtype": "Link",
    "label": "Company",
    "options": "Company",
-   "reqd": 1,
-   "in_list_view": 1
+   "in_standard_filter": 1,
+   "remember_last_selected_value": 1
   },
   {
-   "fieldname": "plan_period",
-   "fieldtype": "Data",
-   "label": "Plan Period"
+   "fieldname": "farm",
+   "fieldtype": "Link",
+   "label": "Farm",
+   "options": "Farm",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "fetch_from": "greenhouse.custom_farm",
+   "fetch_if_empty": 1
+  },
+  {
+   "fieldname": "supervisor",
+   "fieldtype": "Link",
+   "label": "Supervisor",
+   "options": "Employee"
   },
   {
    "fieldname": "column_break_1",
    "fieldtype": "Column Break"
   },
   {
+   "fieldname": "plan_week",
+   "fieldtype": "Int",
+   "label": "Week No.",
+   "reqd": 1,
+   "in_list_view": 1
+  },
+  {
    "fieldname": "greenhouse",
    "fieldtype": "Link",
    "label": "Greenhouse",
-   "options": "Warehouse"
+   "options": "Warehouse",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "plan_period",
+   "fieldtype": "Data",
+   "label": "Plan Period",
+   "hidden": 1
   },
   {
    "fieldname": "plan_year",
    "fieldtype": "Int",
    "label": "Year",
-   "reqd": 1
-  },
-  {
-   "fieldname": "plan_week",
-   "fieldtype": "Int",
-   "label": "ISO Week",
-   "reqd": 1
+   "hidden": 1
   },
   {
    "fieldname": "section_tasks",
-   "fieldtype": "Section Break",
-   "label": "Tasks"
+   "fieldtype": "Section Break"
   },
   {
    "fieldname": "tasks",
    "fieldtype": "Table",
-   "label": "Tasks",
+   "label": "Greenhouse Operations Task",
    "options": "Production Plan Task"
   },
   {
    "fieldname": "section_varieties",
    "fieldtype": "Section Break",
-   "label": "Variety Expectations"
+   "label": "Variety Expectations",
+   "hidden": 1
   },
   {
    "fieldname": "varieties",
    "fieldtype": "Table",
    "label": "Varieties",
-   "options": "Production Plan Variety"
+   "options": "Production Plan Variety",
+   "hidden": 1
+  },
+  {
+   "fieldname": "amended_from",
+   "fieldtype": "Link",
+   "label": "Amended From",
+   "options": "Production Plan Form",
+   "read_only": 1,
+   "no_copy": 1,
+   "print_hide": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "workflow_state",
+   "fieldtype": "Link",
+   "label": "Workflow State",
+   "options": "Workflow State",
+   "hidden": 1,
+   "read_only": 1,
+   "no_copy": 1,
+   "allow_on_submit": 1
+  },
+  {
+   "fieldname": "section_approval",
+   "fieldtype": "Section Break",
+   "label": "Approval"
+  },
+  {
+   "fieldname": "approved_by",
+   "fieldtype": "Link",
+   "label": "Approved By",
+   "options": "User",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "approved_on",
+   "fieldtype": "Datetime",
+   "label": "Approved On",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "column_break_approval",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "verified_by",
+   "fieldtype": "Link",
+   "label": "Verified By",
+   "options": "User",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "verified_on",
+   "fieldtype": "Datetime",
+   "label": "Verified On",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "section_review",
+   "fieldtype": "Section Break",
+   "label": "Manager's Review"
+  },
+  {
+   "fieldname": "quality_rating",
+   "fieldtype": "Rating",
+   "label": "Quality of Work",
+   "no_copy": 1
+  },
+  {
+   "fieldname": "manager_comments",
+   "fieldtype": "Small Text",
+   "label": "Manager's Comments",
+   "no_copy": 1
   }
  ],
- "modified": "2026-06-20 08:00:00",
+ "modified": "2026-11-12 09:00:00.000000",
  "modified_by": "Administrator",
  "permissions": [
   {
@@ -90,10 +199,51 @@
    "report": 1,
    "role": "System Manager",
    "share": 1,
+   "write": 1,
+   "submit": 1,
+   "cancel": 1,
+   "amend": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Agriculture User",
+   "share": 1,
+   "create": 1,
    "write": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Agriculture Manager",
+   "share": 1,
+   "create": 1,
+   "write": 1,
+   "submit": 1,
+   "cancel": 1,
+   "amend": 1,
+   "delete": 1
+  },
+  {
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Farm Manager",
+   "share": 1,
+   "write": 1,
+   "submit": 1
   }
  ],
  "sort_field": "modified",
  "sort_order": "DESC",
- "track_changes": 1
+ "track_changes": 1,
+ "is_submittable": 1
 }

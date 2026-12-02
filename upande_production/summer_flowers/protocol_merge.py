@@ -97,7 +97,12 @@ def drop_duplicate_custom_fields():
 
 
 def move_crop_type_to_the_switch():
+	from upande_production.summer_flowers import crop_type_map
+
 	for old, new in CROP_TYPE.items():
+		if crop_type_map.is_kept(old):
+			# the site keeps this value (Upande Production Settings > Crop Type Sections)
+			continue
 		n = frappe.db.count("Crop Protocol", {"crop_type": old})
 		if not n:
 			continue
@@ -131,6 +136,9 @@ def rescue_unmapped_crop_type():
 	                        where ifnull(crop_type, '') not in %%(ok)s"""
 	                     % ("variety_item" if has_item else "null"),
 	                     {"ok": SWITCH}, as_dict=True)
+	from upande_production.summer_flowers import crop_type_map
+
+	rows = [r for r in rows if not crop_type_map.is_kept(r.crop_type)]
 	if not rows:
 		return
 	has_flag = frappe.db.has_column("Crop Protocol", "custom_is_summer_flower")
@@ -303,5 +311,9 @@ def drop_shadowed_custom_fields(doctype="Crop Protocol"):
 
 
 def after_migrate():
+	from upande_production.summer_flowers import crop_type_map
+
 	drop_shadowed_custom_fields()
+	# crop types the site keeps (Kaitet's Rose, Spray Rose ...): seeded and accepted before reconcile
+	crop_type_map.after_migrate()
 	reconcile()

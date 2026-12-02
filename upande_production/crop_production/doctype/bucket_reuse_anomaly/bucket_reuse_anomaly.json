@@ -16,8 +16,10 @@
   "variety",
   "stems",
   "previous_shelf",
+  "order_pick_list",
   "discard_request",
-  "harvest_stock_entry"
+  "harvest_stock_entry",
+  "sales_order"
  ],
  "fields": [
   {
@@ -35,7 +37,7 @@
    "in_list_view": 1,
    "in_standard_filter": 1,
    "label": "Skipped Step",
-   "options": "Issuing Skipped\nDiscarding Skipped\nSkipped Transfer",
+   "options": "Issuing Skipped\nDiscarding Skipped\nSkipped Transfer\nReused Before Transfer\nStale Allocation\nTransfer Incomplete",
    "reqd": 1
   },
   {
@@ -83,6 +85,13 @@
    "label": "Previous Shelf"
   },
   {
+   "fieldname": "order_pick_list",
+   "fieldtype": "Data",
+   "in_standard_filter": 1,
+   "label": "Order Pick List",
+   "read_only": 1
+  },
+  {
    "description": "Set only when the bucket had a pending (undischarged) Discard Request row -- voided (marked discarded) as part of this cleanup.",
    "fieldname": "discard_request",
    "fieldtype": "Link",
@@ -95,12 +104,18 @@
    "fieldtype": "Link",
    "label": "Harvest Stock Entry",
    "options": "Stock Entry"
+  },
+  {
+   "description": "The order whose hold on the bucket was released.",
+   "fieldname": "sales_order",
+   "fieldtype": "Data",
+   "label": "Sales Order"
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-09-09 17:00:00.000000",
+ "modified": "2026-11-27 09:00:00.000000",
  "modified_by": "Administrator",
  "module": "Crop Production",
  "name": "Bucket Reuse Anomaly",

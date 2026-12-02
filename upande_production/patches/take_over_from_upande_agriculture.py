@@ -6,6 +6,11 @@ migrate adopts the existing tables and every record survives. Crop Type and Agri
 Settings may instead carry "Upande Propagation" (propagation shipped its own copies).
 
 No-op on a fresh site: nothing matches, nothing is touched.
+
+Crop Type is not taken over: this app retired it (retire_crop_type) and ships no definition for it, so
+a taken-over Crop Type would be removed as an orphan on the next migrate. Where upande_agriculture still
+runs (Kaitet) it keeps owning its Crop Type list, and Crop Protocol's crop_type keeps its values
+(summer_flowers/crop_type_map.py).
 """
 
 import frappe
@@ -24,7 +29,9 @@ DOCTYPES = [
 	"Cut Stage", "Bucket Reuse Anomaly", "Scan Location Mapping", "Scan Location Mapping Items",
 	"Production Plan Form", "Production Plan Task", "Production Plan Variety",
 	"Irrigation Plan Task", "Crop Protection Plan Task",
-	"Crop Type", "Agriculture Settings",
+	"Agriculture Settings",
+	# head size on harvests (upande_agriculture develop); its rules stay in upande_quality's Production Settings
+	"Head Size",
 ]
 # Rows of these doctypes that were exported with the roses workspaces.
 WORKSPACES = ["Agriculture", "Roses Production"]
