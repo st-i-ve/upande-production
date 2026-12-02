@@ -18,7 +18,21 @@ def slugify(text) -> str:
 class ProductionSection(Document):
 	def validate(self):
 		self.crop_key = slugify(self.crop_key or self.crop_name)
+		self.drop_duplicate_crops()
 		self.warn_count_size_bands()
+
+	def drop_duplicate_crops(self):
+		"""A crop sits once in a section's "Crops in this section": later repeats (and empty rows) are dropped."""
+		seen, keep = set(), []
+		for row in self.get("section_crops") or []:
+			if not row.field_crop or row.field_crop in seen:
+				continue
+			seen.add(row.field_crop)
+			keep.append(row)
+		if len(keep) != len(self.get("section_crops") or []):
+			self.set("section_crops", keep)
+			for i, row in enumerate(keep, start=1):
+				row.idx = i
 
 	def warn_count_size_bands(self):
 		"""Gaps and overlaps between count sizes are a warning, not an error: save still goes through."""
