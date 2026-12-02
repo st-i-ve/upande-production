@@ -326,7 +326,7 @@ MOBILE_ENDPOINTS = (
 	"productionSetGreenhouseGrower", "productionUpdatePlanTask", "reportDeviceTelemetry", "submitFieldRejects",
 	# upande_agriculture develop a9594e9: plan approval and the pickers its plan form uses, field rejects list
 	"productionPlanAction", "productionListCompanies", "productionListEmployees", "productionListTasks",
-	"productionListFieldRejects",
+	"productionListFieldRejects", "productionListGrowerCandidates",
 )
 # Not overridden, so a site that still runs upande_agriculture keeps its own: the projection / forecast
 # endpoints (getProductionProjection, updateRevisedForecast, getWeekForecast: upande_crop_material_planning),

@@ -3092,6 +3092,28 @@ def productionSetGreenhouseGrower():
 
 
 @frappe.whitelist()
+def productionListGrowerCandidates():
+	"""Active employees the grower picker offers (upande_agriculture develop a9594e9): those with the
+	designation "Grower", or every active employee when the site has no such designation."""
+	data = (frappe.request.get_json(silent=True) if frappe.request else None) or {}
+	search = (data.get("search") or "").strip()
+	limit = min(int(data.get("limit") or 50), 200)
+	try:
+		filters = {"status": "Active"}
+		if frappe.db.exists("Designation", "Grower"):
+			filters["designation"] = "Grower"
+		if search:
+			filters["employee_name"] = ["like", "%" + search + "%"]
+		rows = frappe.get_all("Employee", filters=filters, fields=["name", "employee_name"],
+			order_by="employee_name asc", limit=limit)
+		out = [{"employee": r.name, "employee_name": r.employee_name or r.name} for r in rows]
+		frappe.response["data"] = {"count": len(out), "candidates": out}
+	except Exception as e:
+		frappe.log_error("productionListGrowerCandidates error: " + str(e))
+		frappe.response["data"] = {"error": str(e)}
+
+
+@frappe.whitelist()
 def productionUpdatePlanTask():
 	data = frappe.request.get_json() or {}
 	plan = (data.get("plan") or "").strip()
