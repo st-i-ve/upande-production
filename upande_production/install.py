@@ -13,6 +13,9 @@ then syncs fixtures and customisations and runs after_sync. So:
   roles and the Crop Protocol state field exist by then.
 * after_migrate keeps the shared fields in step (a field pointing at another app's doctype appears once
   that app is installed and the site migrated).
+* both run the crop properties setup (production/setup/crop_properties.py): it copies today's section flags
+  onto the crops and fills each section's crop table, only where values are unset, so it is safe on every
+  migrate. A failure there is logged and never stops the install or migrate.
 
 Nothing here creates client records: no companies, farms, sections, varieties, warehouses or users.
 Returning None, never False: False from before_install would abort the install.
@@ -49,9 +52,24 @@ def after_sync():
 	bands.run(commit=False)
 	protocol_merge.after_migrate()
 	tours.sync_form_tours()
+	setup_crop_properties()
 
 
 def after_migrate():
 	from upande_production.production.setup import shared_fields
 
 	shared_fields.ensure_all()
+	setup_crop_properties()
+
+
+def setup_crop_properties():
+	"""Copy section flags onto crops (idempotent). Logged, never raised: install and migrate go on."""
+	# a savepoint, so a failure undoes only this step and keeps what the earlier steps wrote
+	frappe.db.savepoint("upande_crop_properties")
+	try:
+		from upande_production.production.setup import crop_properties
+
+		crop_properties.run(commit=False)
+	except Exception:
+		frappe.db.rollback(save_point="upande_crop_properties")
+		frappe.log_error(title="upande_production: crop properties setup")
