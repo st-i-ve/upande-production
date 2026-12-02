@@ -40,12 +40,19 @@ export function withFilter(hash: string, next: Partial<FarmBlock>): string {
   return s ? `${base}?${s}` : base;
 }
 
-/** Just the filter part of a hash's query ("farm=..&block=.." or ""), to carry across pages. */
+/** The hash query key of the crop scope (lib/crop-scope.ts SCOPE_KEY); spelled here too so this
+ *  module does not import the scope's React side. */
+const SCOPE_KEY = "fc";
+
+/** Just the part of a hash's query that the pages of one section share ("farm=..&block=..&fc=.."
+ *  or ""): the Farm / Block filter and the crop scope, to carry across pages. */
 export function filterQuery(hash: string = window.location.hash): string {
   const f = parseFilter(hash);
   const q = new URLSearchParams();
   if (f.farm) q.set("farm", f.farm);
   if (f.block) q.set("block", f.block);
+  const fc = queryOf(hash).get(SCOPE_KEY);
+  if (fc) q.set(SCOPE_KEY, fc);
   return q.toString();
 }
 

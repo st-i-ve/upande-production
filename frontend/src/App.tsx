@@ -1,4 +1,5 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from "react";
+import { createContext, lazy, Suspense, useCallback, useContext, useEffect, useState } from "react";
+import { CropSwitcher } from "@/components/CropSwitcher";
 import { AppSidebar } from "@/components/AppSidebar";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -6,7 +7,9 @@ import { ToastProvider } from "@/components/Toast";
 import { PageSkeleton } from "@/components/Loading";
 import { Page } from "@/components/PageShell";
 import { Button } from "@/components/ui/button";
-import { CropProvider, useCrops } from "@/lib/crops";
+import { CropProvider, useCrops, useCurrentCrop } from "@/lib/crops";
+import { useSectionScope } from "@/lib/crop-scope";
+import { filterQuery } from "@/lib/use-farm-block-filter";
 import { approvalCounts, type ApprovalCounts } from "@/lib/approvals-api";
 import { isError } from "@/lib/frappe";
 import { landingView, viewAllowed } from "@/lib/nav";
@@ -121,6 +124,20 @@ const Machines = page(() => import("@/pages/machines/Machines").then((m) => ({ d
 const Allocations = page(() => import("@/pages/machines/Allocations").then((m) => ({ default: m.Allocations })));
 const ScanMachine = page(() => import("@/pages/machines/ScanMachine").then((m) => ({ default: m.ScanMachine })));
 
+// Setup (onboarding wizard / review). Not through page(): it takes props.
+const loadOnboarding = () => import("@/pages/Onboarding").then((m) => ({ default: m.Onboarding }));
+CHUNKS.push(loadOnboarding);
+const Onboarding = lazy(loadOnboarding);
+
+/** Reloads the bootstrap (and so the sidebar, sections and properties) after setup is saved. */
+const ReloadContext = createContext<() => void>(() => undefined);
+
+function SetupPage() {
+  const { boot } = useCurrentCrop();
+  const reload = useContext(ReloadContext);
+  return <Onboarding boot={boot} onDone={reload} />;
+}
+
 const PAGES: Record<View, React.ComponentType> = {
   overview: Overview,
   blocks: Blocks,
@@ -160,6 +177,7 @@ const PAGES: Record<View, React.ComponentType> = {
   silage: Silage,
   "bed-work-orders": BedWorkOrders,
   "block-changes": BlockChanges,
+  setup: SetupPage,
 };
 
 /** Says why the workspace is empty, and what to do, in place of a blank page. */
@@ -204,9 +222,12 @@ export function App() {
     if (boot && !crop && boot.crops.length) replaceRoute(boot.crops[0].crop_key, route.view);
   }, [boot, crop, route.view]);
 
+  // A page this section (or the crop in scope) does not have: land on the section's first page,
+  // keeping the filter and the scope.
+  const scope = useSectionScope(crop);
   useEffect(() => {
-    if (crop && !viewAllowed(route.view, crop.crop_key, crop)) replaceRoute(crop.crop_key, landingView(crop));
-  }, [crop, route.view]);
+    if (crop && !viewAllowed(route.view, crop, scope)) replaceRoute(crop.crop_key, landingView(crop), filterQuery());
+  }, [crop, route.view, scope]);
 
   const Built = PAGES[route.view];
 
@@ -220,6 +241,13 @@ export function App() {
         <Button onClick={state.reload}>Try again</Button>
       </Notice>
     );
+  } else if (boot && !boot.crops.length && boot.onboarding?.needed) {
+    // First run: a manager on a site with no section yet sets the farm up here.
+    main = (
+      <Suspense fallback={<PageSkeleton />}>
+        <Onboarding boot={boot} onDone={state.reload} />
+      </Suspense>
+    );
   } else if (boot && !boot.crops.length) {
     main = (
       <Notice title="No crops yet">
@@ -230,11 +258,14 @@ export function App() {
     );
   } else if (boot && crop) {
     main = (
-      <CropProvider crop={crop} boot={boot}>
-        <Suspense fallback={<PageSkeleton />}>
-          <Built key={`${crop.crop_key}/${route.view}`} />
-        </Suspense>
-      </CropProvider>
+      <ReloadContext.Provider value={state.reload}>
+        <CropProvider crop={crop} boot={boot}>
+          <CropSwitcher />
+          <Suspense fallback={<PageSkeleton />}>
+            <Built key={`${crop.crop_key}/${route.view}`} />
+          </Suspense>
+        </CropProvider>
+      </ReloadContext.Provider>
     );
   }
 
@@ -246,6 +277,7 @@ export function App() {
             crop={crop}
             view={route.view}
             onNavigate={navigate}
+            scope={scope}
             pendingApprovals={pendingApprovals}
             plugins={boot?.plugin_nav ?? []}
           />

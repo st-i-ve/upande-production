@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseRoute, routeHash } from "@/lib/router";
+import { carriedQuery, parseRoute, routeHash } from "@/lib/router";
 
 describe("parseRoute", () => {
   it("reads crop and view", () => {
@@ -27,5 +27,22 @@ describe("parseRoute", () => {
   });
   it("round-trips with routeHash", () => {
     expect(parseRoute(routeHash("onion", "costs"))).toEqual({ crop: "onion", view: "costs" });
+  });
+  it("reads the setup view", () => {
+    expect(parseRoute("#/test-section-a/setup")).toEqual({ crop: "test-section-a", view: "setup" });
+  });
+});
+
+describe("carriedQuery", () => {
+  it("carries the farm/block filter and the crop scope within a section", () => {
+    expect(carriedQuery("s-a", undefined, "#/s-a/plan?farm=F1&fc=Crop%20X&other=1")).toBe("farm=F1&fc=Crop+X");
+  });
+  it("drops them on a section switch", () => {
+    expect(carriedQuery("s-b", undefined, "#/s-a/plan?farm=F1&fc=Crop+X")).toBe("");
+  });
+  it("puts in or takes out an explicit scope", () => {
+    expect(carriedQuery("s-a", { scope: "Crop Y" }, "#/s-a/plan?fc=Crop+X")).toBe("fc=Crop+Y");
+    expect(carriedQuery("s-a", { scope: null }, "#/s-a/plan?farm=F1&fc=Crop+X")).toBe("farm=F1");
+    expect(carriedQuery("s-b", { scope: "Crop Y" }, "#/s-a/plan?farm=F1")).toBe("fc=Crop+Y");
   });
 });

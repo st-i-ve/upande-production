@@ -13,6 +13,7 @@ import type { Bands } from "@/lib/bands";
 import { call, type Envelope } from "@/lib/frappe";
 import type { UomQty } from "@/lib/format";
 import type { LabourTerm } from "./labour-term";
+import type { DryMatterMethod, PropertyFlags, SectionCrop, SectionLayout } from "@/lib/properties";
 
 const PREFIX = "upande_production.api.production.";
 const rpc = <T>(name: string, args: Record<string, unknown> = {}): Promise<Envelope<T>> =>
@@ -47,6 +48,13 @@ export interface Crop {
   /** The named crops inside this section (Cabbage, Maize ... in Fruits & Vegetables); empty for the others. */
   field_crops?: FieldCropOption[];
   has_field_crops?: number | boolean;
+  /** "beds" (greenhouse -> bed screens) or "fields"; older servers leave it out (read desk_launcher). */
+  layout?: SectionLayout;
+  /** The section's properties: any of its crops (or sub-crops) has the property. */
+  properties?: PropertyFlags;
+  dry_matter_method?: DryMatterMethod | null;
+  /** The crops placed in this section ("Crops in this section"), with their own properties. */
+  section_crops?: SectionCrop[];
 }
 
 export interface FieldCropOption {
@@ -90,6 +98,8 @@ export interface Boot {
   labour_term?: LabourTerm;
   /** Sidebar entries from installed plug-in apps (e.g. UpandeCNP), already filtered by permission. */
   plugin_nav?: PluginNavItem[];
+  /** First-run setup: needed = a manager on a site with no section yet. */
+  onboarding?: { needed: boolean; completed: boolean };
 }
 
 /** One sidebar entry a plug-in app adds (its hooks.py `production_nav`). */

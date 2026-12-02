@@ -32,8 +32,11 @@ export function AppSidebar({
   onNavigate,
   pendingApprovals = 0,
   plugins = [],
+  scope = null,
 }: {
   crop: Crop | null;
+  /** The crop of the section in scope (the crop switcher); null = All. Hides pages that crop lacks. */
+  scope?: string | null;
   /** Entries from installed plug-in apps (Boot.plugin_nav). */
   plugins?: PluginNavItem[];
   view: View;
@@ -142,7 +145,7 @@ export function AppSidebar({
             )}
           >
             {crop &&
-              navForCrop(crop, plugins).map((g) => (
+              navForCrop(crop, plugins, scope).map((g) => (
                 <SidebarGroup key={g.label}>
                   <SidebarGroupLabel>{g.label}</SidebarGroupLabel>
                   <SidebarGroupContent>

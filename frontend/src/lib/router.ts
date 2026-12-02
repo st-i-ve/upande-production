@@ -66,6 +66,9 @@ export const VIEWS = [
   // Bed work (uproot / replant jobs) and block rearrangements, with their operations in the record modal.
   "bed-work-orders",
   "block-changes",
+  // Setup: the onboarding wizard / review of sections, crops and their properties (reached from
+  // Settings; never in the sidebar).
+  "setup",
 ] as const;
 
 export type View = (typeof VIEWS)[number];
@@ -104,7 +107,27 @@ export function routeHash(crop: string, view: View = DEFAULT_VIEW, query = ""): 
   return `#/${encodeURIComponent(crop)}/${view}${query ? `?${query}` : ""}`;
 }
 
-export function useRoute(): [Route, (crop: string, view?: View) => void] {
+export interface NavigateOptions {
+  /** The crop scope (a Production Field Crop of the section) to land with; null shows All.
+   *  Left out, the current scope is carried within the section and dropped on a section switch. */
+  scope?: string | null;
+}
+
+export type Navigate = (crop: string, view?: View, opts?: NavigateOptions) => void;
+
+/** The query to carry into `#/<crop>/<view>`: the farm/block filter and crop scope within the same
+ *  section (nothing across a section switch), with an explicit scope put in or taken out. */
+export function carriedQuery(crop: string, opts?: NavigateOptions, hash: string = window.location.hash): string {
+  const same = parseRoute(hash).crop === crop;
+  const q = new URLSearchParams(same ? filterQuery(hash) : "");
+  if (opts && "scope" in opts) {
+    if (opts.scope) q.set("fc", opts.scope);
+    else q.delete("fc");
+  }
+  return q.toString();
+}
+
+export function useRoute(): [Route, Navigate] {
   const [route, setRoute] = useState<Route>(() => parseRoute(window.location.hash));
 
   useEffect(() => {
@@ -120,10 +143,10 @@ export function useRoute(): [Route, (crop: string, view?: View) => void] {
     return () => window.removeEventListener("hashchange", onChange);
   }, []);
 
-  const navigate = useCallback((crop: string, view: View = DEFAULT_VIEW) => {
-    // the Farm / Block filter is shared by the pages of one crop: carried along, dropped on a crop switch
-    const same = parseRoute(window.location.hash).crop === crop;
-    const h = routeHash(crop, view, same ? filterQuery() : "");
+  const navigate = useCallback((crop: string, view: View = DEFAULT_VIEW, opts?: NavigateOptions) => {
+    // the Farm / Block filter and the crop scope are shared by the pages of one section: carried
+    // along, dropped on a section switch
+    const h = routeHash(crop, view, carriedQuery(crop, opts));
     if (window.location.hash !== h) window.location.hash = h;
   }, []);
 
@@ -131,8 +154,8 @@ export function useRoute(): [Route, (crop: string, view?: View) => void] {
 }
 
 /** Rewrite the hash without adding a history entry (used to land on a default). */
-export function replaceRoute(crop: string, view: View = DEFAULT_VIEW) {
-  const h = routeHash(crop, view);
+export function replaceRoute(crop: string, view: View = DEFAULT_VIEW, query = "") {
+  const h = routeHash(crop, view, query);
   if (window.location.hash !== h) {
     window.history.replaceState(null, "", h);
     window.dispatchEvent(new HashChangeEvent("hashchange"));
