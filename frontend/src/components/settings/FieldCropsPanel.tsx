@@ -13,6 +13,7 @@ import { Switch } from "@/components/ui/switch";
 import { RowsSkeleton } from "@/components/Loading";
 import { isError } from "@/lib/frappe";
 import { getCropTree, saveCropGroup, saveFieldCrop, saveSubCrop, type CropGroup, type FieldCrop, type SubCrop } from "@/lib/field-crops-api";
+import { setSectionCrops } from "@/lib/crop-properties-api";
 import { cn } from "@/lib/utils";
 
 /** Units a crop is usually harvested in; any other unit of measure can be typed. */
@@ -30,9 +31,41 @@ const NO_PARENT = "";
 /**
  * The crop classification: crop groups as a tree on the left (Summer Flowers inside Floriculture), the crops of the
  * selected group on the right, each with its sub-crops. Managers add and edit; everyone else reads.
+ * Given a `section` and its `sectionCrops`, managers also get an "In this section" switch per crop, saved with
+ * set_section_crops (the section's "Crops in this section" table).
  */
-export function FieldCropsPanel({ canEdit, onChanged }: { canEdit: boolean; onChanged?: () => void }) {
+export function FieldCropsPanel({
+  canEdit,
+  onChanged,
+  section,
+  sectionCrops,
+  onSectionCropsChange,
+}: {
+  canEdit: boolean;
+  onChanged?: () => void;
+  /** The current section (Production Section name). */
+  section?: string | null;
+  /** The crops placed in that section, in order; null while unknown. */
+  sectionCrops?: string[] | null;
+  onSectionCropsChange?: (next: string[]) => void;
+}) {
   const toast = useToast();
+  const [placing, setPlacing] = useState<string | null>(null);
+  const showPlacement = canEdit && !!section && Array.isArray(sectionCrops);
+
+  async function place(crop: FieldCrop, on: boolean) {
+    if (!section || !sectionCrops) return;
+    const next = on ? [...sectionCrops.filter((c) => c !== crop.name), crop.name] : sectionCrops.filter((c) => c !== crop.name);
+    setPlacing(crop.name);
+    const r = await setSectionCrops(section, next);
+    setPlacing(null);
+    if (isError(r)) {
+      toast(r.error, "error");
+      return;
+    }
+    toast(on ? `${crop.crop_name} added to ${section}.` : `${crop.crop_name} taken out of ${section}.`);
+    onSectionCropsChange?.(r.crops ?? next);
+  }
   const [tree, setTree] = useState<{ groups: CropGroup[]; crops: FieldCrop[] } | null>(null);
   const [selected, setSelected] = useState("");
   // undefined: closed; null: new; otherwise the one being edited.
@@ -138,6 +171,7 @@ export function FieldCropsPanel({ canEdit, onChanged }: { canEdit: boolean; onCh
                 <th className="py-2 pr-3 font-medium">Crop</th>
                 <th className="py-2 pr-3 font-medium">Product item</th>
                 <th className="py-2 pr-3 font-medium">Harvest unit</th>
+                {showPlacement && <th className="py-2 pr-3 font-medium">In this section</th>}
                 {canEdit && <th className="py-2"><span className="sr-only">Edit</span></th>}
               </tr>
             </thead>
@@ -152,6 +186,16 @@ export function FieldCropsPanel({ canEdit, onChanged }: { canEdit: boolean; onCh
                     </td>
                     <td className="py-2.5 pr-3 text-[var(--sd-muted)]">{c.product_name || c.product || "—"}</td>
                     <td className="py-2.5 pr-3">{c.harvest_uom}</td>
+                    {showPlacement && (
+                      <td className="py-2.5 pr-3">
+                        <Switch
+                          aria-label={`${c.crop_name} in this section`}
+                          checked={sectionCrops!.includes(c.name)}
+                          disabled={placing === c.name}
+                          onCheckedChange={(on) => void place(c, on)}
+                        />
+                      </td>
+                    )}
                     {canEdit && (
                       <td className="py-2.5 text-right">
                         <div className="flex justify-end gap-2">
@@ -170,6 +214,7 @@ export function FieldCropsPanel({ canEdit, onChanged }: { canEdit: boolean; onCh
                       <td className="py-1.5 pl-6 pr-3 text-[var(--sd-ink)]">{s.name}</td>
                       <td className="py-1.5 pr-3 text-[var(--sd-muted)]">{s.product || ""}</td>
                       <td className="py-1.5 pr-3">{s.harvest_uom}</td>
+                      {showPlacement && <td className="py-1.5 pr-3" />}
                       {canEdit && (
                         <td className="py-1.5 text-right">
                           <Button variant="outline" size="sm" aria-label={`Edit ${s.name}`} onClick={() => setSubForm({ crop: c, sub: s })}>
