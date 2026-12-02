@@ -41,7 +41,9 @@
   "max_backdate_days",
   "pay_reference_prefix",
   "crop_types_section",
-  "crop_type_sections"
+  "crop_type_sections",
+  "onboarding_section",
+  "onboarding_completed"
  ],
  "fields": [
   {
@@ -283,11 +285,24 @@
    "fieldtype": "Table",
    "label": "Crop Type Sections",
    "options": "Production Crop Type Section"
+  },
+  {
+   "fieldname": "onboarding_section",
+   "fieldtype": "Section Break",
+   "label": "Onboarding",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "onboarding_completed",
+   "fieldtype": "Check",
+   "label": "Onboarding completed",
+   "default": "0",
+   "description": "Set when a manager finishes the setup wizard (or confirms the review screen) in the Production app. Untick it to offer the wizard again."
   }
  ],
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-12-02 12:00:00.000000",
+ "modified": "2026-12-02 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "Production",
  "name": "Upande Production Settings",
