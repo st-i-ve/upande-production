@@ -67,7 +67,7 @@ export function UnitDrawer({
   cropName?: string;
   /** The section has more than one crop: only then do cycles show their crop. */
   withCrops?: boolean;
-  /** Shows an Add crop cycle button (avocado blocks). */
+  /** Shows an Add crop cycle button (sections that add cycles here). */
   onAddCycle?: () => void;
   /** Opens the Clear block dialog. */
   onClear?: () => void;
