@@ -4,7 +4,7 @@ from frappe import _
 from frappe.utils import getdate, today
 
 from upande_production.production.logic import supervisors, task_approval
-from upande_production.production.logic.settings import avocado_only_crop_keys, crop_allowed, is_assistant_manager
+from upande_production.production.logic.settings import crop_allowed, is_assistant_manager, limited_sections
 from upande_production.production.logic.units import unit_filter
 from upande_production.production.logic.weeks import iso_of
 
@@ -210,7 +210,7 @@ def save_supervisor(data) -> dict:
 	# a manager limited to some crops may only touch records whose crops are all theirs (no crops = every crop; a new record has no old crops to check)
 	new_crops = [c for c in dict.fromkeys(data["crops"]) if c] if "crops" in data else old_crops
 	for crops in ((new_crops,) if is_new else (old_crops, new_crops)):
-		if (not crops and avocado_only_crop_keys()) or not all(crop_allowed(c) for c in crops):
+		if (not crops and limited_sections() is not None) or not all(crop_allowed(c) for c in crops):
 			frappe.throw(_("You are not permitted to edit a supervisor for these crops."), frappe.PermissionError)
 	if "active" in data:
 		doc.active = 1 if data["active"] in (1, True, "1", "true") else 0

@@ -260,7 +260,7 @@ class TestSupervisorsPage(IntegrationTestCase):
 	def test_manager_limited_to_a_crop_cannot_edit_all_crop_supervisors(self):
 		e = _employee("SPGX", self.company)
 		with patch.object(supervisor_page, "crop_allowed", side_effect=lambda c: False), \
-				patch.object(supervisor_page, "avocado_only_crop_keys", return_value={"avocado"}):
+				patch.object(supervisor_page, "limited_sections", return_value={"Some Section"}):
 			with self.assertRaises(frappe.PermissionError):
 				supervisor_page.save_supervisor({"employee": e.name})  # empty crops = every crop
 			with self.assertRaises(frappe.PermissionError):
@@ -277,11 +277,14 @@ class TestSupervisorsPage(IntegrationTestCase):
 			wk = supervisor_page._Week(self.crop.name, self.year, self.week)
 		self.assertEqual(wk.tasks, [])
 
-	def test_avocado_only_manager_can_create_for_avocado_not_for_all_or_others(self):
-		avo = frappe.db.get_value("Production Section", {"crop_key": "avocado"}) or _make(
-			"Production Section", crop_name="SPG Avocado", crop_key="avocado", unit_label="Block", yield_uom="Kg").name
+	def test_section_limited_manager_can_create_for_their_section_not_for_all_or_others(self):
+		from upande_production.production.logic import settings
+
+		avo = frappe.db.get_value("Production Section", {"crop_key": "spg-limited"}) or _make(
+			"Production Section", crop_name="SPG Limited", crop_key="spg-limited", unit_label="Block", yield_uom="Kg").name
 		e = _employee("SPGAv", self.company)
 		with patch.multiple(frappe, get_roles=lambda u=None: ["Avocado Production Manager"]), \
+				patch.object(settings, "role_sections", return_value={"Avocado Production Manager": {avo}}), \
 				patch.dict(frappe.local.session, {"user": "spg.avo@x.test"}):
 			with self.assertRaises(frappe.PermissionError):
 				supervisor_page.save_supervisor({"employee": e.name, "crops": []})

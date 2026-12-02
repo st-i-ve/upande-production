@@ -40,27 +40,33 @@ def test_role_gates():
 	assert ROLE in settings.SUPERVISE_ROLES
 
 
-def test_crop_limit():
+def test_section_limit():
 	import frappe
 
 	roles = {"v": []}
 	user = {"v": "maina@x"}
 	frappe.session = type("S", (), {"user": property(lambda s: user["v"])})()
 	frappe.get_roles = lambda *a, **k: roles["v"]
+	settings.role_sections = lambda: {ROLE: {"Orchard"}}
 	roles["v"] = [ROLE, "Farm Manager"]
-	assert settings.avocado_only_crop_keys() == {"avocado"}
+	assert settings.limited_sections() == {"Orchard"}
+	assert settings.crop_allowed("Orchard") and not settings.crop_allowed("Pivots") and settings.crop_allowed(None)
 	for other in ("Production Manager", "System Manager", "Production Supervisor"):
 		roles["v"] = [ROLE, other]
-		assert settings.avocado_only_crop_keys() == set(), other
+		assert settings.limited_sections() is None, other
 	roles["v"] = ["Farm Manager"]
-	assert settings.avocado_only_crop_keys() == set()
-	user["v"] = "Administrator"
+	assert settings.limited_sections() is None
+	# a role with no rows in the table limits nothing
+	settings.role_sections = lambda: {}
 	roles["v"] = [ROLE]
-	assert settings.avocado_only_crop_keys() == set()
+	assert settings.limited_sections() is None
+	settings.role_sections = lambda: {ROLE: {"Orchard"}}
+	user["v"] = "Administrator"
+	assert settings.limited_sections() is None
 
 
 if __name__ == "__main__":
 	test_perms_table()
 	test_role_gates()
-	test_crop_limit()
+	test_section_limit()
 	print("avocado role: ok")

@@ -2,7 +2,7 @@
 
 The role only carries document rights. "Avocado only" comes from User Permissions on the user
 (Production Section = Avocado, Farm, Company); the app also limits the crop switcher for a user whose
-only production role is this one (see settings.avocado_only_crop_keys).
+only production role is this one (see settings.limited_sections and the "Sections a role may see" table).
 
 Rights are applied as Custom DocPerm (the doctype's standard rows are copied first, so no other role
 loses anything). A doctype that was renamed is listed under every

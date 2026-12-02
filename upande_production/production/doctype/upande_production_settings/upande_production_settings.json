@@ -42,6 +42,9 @@
   "pay_reference_prefix",
   "crop_types_section",
   "crop_type_sections",
+  "role_sections_section",
+  "role_sections",
+  "role_sections_set",
   "onboarding_section",
   "onboarding_completed"
  ],
@@ -287,6 +290,28 @@
    "options": "Production Crop Type Section"
   },
   {
+   "fieldname": "role_sections_section",
+   "fieldtype": "Section Break",
+   "label": "Sections a role may see",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "role_sections",
+   "fieldtype": "Table",
+   "label": "Role sections",
+   "options": "Production Role Section",
+   "description": "A user whose production roles are only roles listed here sees only the sections listed for them. Production Manager, Production Supervisor, Production Viewer and System Manager always see every section."
+  },
+  {
+   "fieldname": "role_sections_set",
+   "fieldtype": "Check",
+   "label": "Role sections set up",
+   "hidden": 1,
+   "read_only": 1,
+   "default": "0",
+   "description": "Set once the setup has filled the role table, so a row a manager removes is not put back."
+  },
+  {
    "fieldname": "onboarding_section",
    "fieldtype": "Section Break",
    "label": "Onboarding",
@@ -302,7 +327,7 @@
  ],
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-12-02 18:00:00.000000",
+ "modified": "2026-12-02 20:00:00.000000",
  "modified_by": "Administrator",
  "module": "Production",
  "name": "Upande Production Settings",

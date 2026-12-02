@@ -69,29 +69,46 @@ def is_supervisor() -> bool:
 	return frappe.session.user == "Administrator" or bool(SUPERVISE_ROLES & set(frappe.get_roles()))
 
 
-AVOCADO_MANAGER_ROLE = "Avocado Production Manager"
-AVOCADO_CROP_KEYS = {"avocado"}
+SETTINGS = "Upande Production Settings"
+ROLE_SECTION = "Production Role Section"
+# Roles that always see every section, whatever the role table says.
+UNLIMITED_ROLES = {"System Manager", "Production Manager", "Production Supervisor", "Production Viewer"}
 
 
-def avocado_only_crop_keys():
-	"""{'avocado'} when the user is limited to avocado, else an empty set (no limit).
+def role_sections() -> dict[str, set]:
+	"""{role: {section, ...}} from Upande Production Settings, "Sections a role may see"."""
+	if not frappe.db.table_exists(ROLE_SECTION):
+		return {}
+	out = {}
+	for r in frappe.get_all(ROLE_SECTION, filters={"parenttype": SETTINGS, "parent": SETTINGS, "parentfield": "role_sections"},
+			fields=["role", "section"], limit_page_length=0):
+		if r.role and r.section:
+			out.setdefault(r.role, set()).add(r.section)
+	return out
 
-	A user is limited when they hold Avocado Production Manager and no other role that already
-	sees every crop. Administrator and System Manager are never limited.
+
+def limited_sections(user=None):
+	"""None when the user sees every section; else the set of sections (Production Section names) they may see.
+
+	A user is limited when they hold a role listed in "Sections a role may see" and no role that always sees every
+	section; they then see the sections listed for each of their listed roles. Administrator is never limited.
 	"""
-	if frappe.session.user == "Administrator":
-		return set()
-	roles = set(frappe.get_roles())
-	if AVOCADO_MANAGER_ROLE not in roles:
-		return set()
-	if roles & {"System Manager", "Production Manager", "Production Supervisor", "Production Viewer"}:
-		return set()
-	return set(AVOCADO_CROP_KEYS)
+	user = user or frappe.session.user
+	if user == "Administrator":
+		return None
+	roles = set(frappe.get_roles(user))
+	if roles & UNLIMITED_ROLES:
+		return None
+	mapping = role_sections()
+	held = [r for r in roles if r in mapping]
+	if not held:
+		return None
+	return set().union(*(mapping[r] for r in held))
 
 
 def crop_allowed(crop) -> bool:
-	"""False when the user is avocado-only and `crop` (a Production Section name) is another crop."""
-	only = avocado_only_crop_keys()
-	if not only or not crop:
+	"""False when the user is limited to some sections and `crop` (a Production Section name) is not one of them."""
+	only = limited_sections()
+	if only is None or not crop:
 		return True
-	return frappe.db.get_value("Production Section", crop, "crop_key") in only
+	return crop in only
