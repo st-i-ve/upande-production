@@ -8,7 +8,7 @@ of the work. Idempotent: safe to run on every migrate.
 
 The plan is one greenhouse (or block) for one week, whatever the crop: the workflow is the same for every
 section. Ported from upande_agriculture (develop a9594e9); same workflow name, states and actions, so a site
-that already has it (Kaitet) keeps it unchanged.
+that already has it (from upande_agriculture) keeps the same names.
 """
 
 import frappe

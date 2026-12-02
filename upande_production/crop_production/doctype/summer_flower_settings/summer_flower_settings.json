@@ -190,7 +190,7 @@
   },
   {
    "default": "Farm Inputs",
-   "description": "The Material Request type to raise crop inputs under. Free text, not a link: Request Type is a doctype only some of these sites have, and a Link to a doctype that is not installed makes this whole settings record unsaveable -- which is what it did on marginpar, where every save failed with \"DocType Request Type not found\" whatever field was being changed.",
+   "description": "The Material Request type to raise crop inputs under. Free text, not a link: Request Type is a doctype only some of these sites have, and a Link to a doctype that is not installed makes this whole settings record unsaveable.",
    "fieldname": "default_request_type",
    "fieldtype": "Data",
    "label": "Default Request Type"
@@ -359,7 +359,7 @@
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2026-10-28 22:30:00.000000",
+ "modified": "2026-12-02 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Crop Production",
  "name": "Summer Flower Settings",

@@ -182,7 +182,7 @@
    "label": "Labour Term",
    "options": "Casual Labourers\nValue Adders",
    "default": "Casual Labourers",
-   "description": "The word this farm uses for its casual workers. Every screen, heading and the default designation follow it (Mutara: Casual Labourers; Margin Par: Value Adders)."
+   "description": "The word this farm uses for its casual workers. Every screen, heading and the default designation follow it (for example Casual Labourers or Value Adders)."
   },
   {
    "fieldname": "labour_mode",
@@ -276,7 +276,7 @@
    "fieldtype": "Section Break",
    "label": "Crop Protocol crop types",
    "collapsible": 1,
-   "description": "Crop types a site already keeps on its Crop Protocols (Kaitet: Rose, Spray Rose, Summer Flower, Other) stay as they are, and each maps to a Production Section here. Filled from the site's Crop Type list on migrate; change the sections as you need. Any crop type not listed is moved onto the form's Roses / Summer Flowers switch."
+   "description": "Crop types a site already keeps on its Crop Protocols (for example Rose, Spray Rose, Summer Flower, Other) stay as they are, and each maps to a Production Section here. Filled from the site's Crop Type list on migrate; change the sections as you need. Any crop type not listed is moved onto the form's Roses / Summer Flowers switch."
   },
   {
    "fieldname": "crop_type_sections",
@@ -287,7 +287,7 @@
  ],
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-12-02 09:00:00.000000",
+ "modified": "2026-12-02 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Production",
  "name": "Upande Production Settings",

@@ -206,7 +206,7 @@ def new_warehouse(name: str, company: str | None = None, parent: str | None = No
 	return doc.name
 
 
-def ensure_harvest_warehouse(name: str = "Mutara Harvest Store", company: str | None = None) -> str:
+def ensure_harvest_warehouse(name: str = "Harvest Store", company: str | None = None) -> str:
 	"""Create a warehouse under the company's group warehouse and make it the harvest warehouse
 	when none is set. Returns the warehouse that Upande Production Settings ends up using."""
 	current = frappe.db.get_single_value("Upande Production Settings", "harvest_warehouse")

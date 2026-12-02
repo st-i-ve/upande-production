@@ -3226,11 +3226,20 @@ def submitFieldRejects():
 	if qty <= 0:
 		frappe.throw("Number of stems must be greater than 0")
 
+	# the greenhouse's own company, and that company's rejects store: nothing named per site here
+	company = frappe.db.get_value("Warehouse", greenhouse, "company")
+	if not company:
+		frappe.throw(_("Warehouse {0} not found.").format(greenhouse))
 	cost_center = frappe.db.get_value("Warehouse", greenhouse, "custom_cost_center") or frappe.db.get_value(
-		"Company", "Karen Roses", "cost_center"
+		"Company", company, "cost_center"
 	)
 	if not cost_center:
 		frappe.throw(_("Set a Cost Center on warehouse {0}.").format(greenhouse))
+	rejects_warehouse = frappe.db.get_value(
+		"Warehouse", {"company": company, "is_group": 0, "warehouse_name": "Rejects"}
+	) or frappe.db.get_value("Warehouse", {"company": company, "is_group": 0, "warehouse_name": ("like", "%Reject%")})
+	if not rejects_warehouse:
+		frappe.throw(_("Create a Rejects warehouse for {0} first.").format(company))
 
 	doc = frappe.get_doc(
 		{
@@ -3238,12 +3247,12 @@ def submitFieldRejects():
 			"stock_entry_type": "Field Rejects",
 			"posting_date": frappe.utils.today(),
 			"posting_time": frappe.utils.nowtime(),
-			"company": "Karen Roses",
+			"company": company,
 			"farm": farm,
 			"items": [
 				{
 					"s_warehouse": greenhouse,
-					"t_warehouse": "Rejects - KR",
+					"t_warehouse": rejects_warehouse,
 					"farm": farm,
 					"item_code": variety,
 					"qty": qty,
