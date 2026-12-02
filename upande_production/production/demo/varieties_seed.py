@@ -200,7 +200,7 @@ def _field_crop(v):
 		return name
 	item_name = frappe.db.get_value("Item", product, "item_name") or product
 	doc = frappe.get_doc({"doctype": field_crops.DT, "crop_name": field_crops.singular(item_name),
-		"crop_group": crop_groups.group_of(field_crops.singular(item_name)), "product": product, "harvest_uom": "Kg", "enabled": 1})
+		"crop_group": crop_groups.group_for_item(product), "product": product, "harvest_uom": "Kg", "enabled": 1})
 	doc.flags.ignore_mandatory = True
 	doc.insert(ignore_permissions=True)
 	return doc.name

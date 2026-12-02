@@ -65,6 +65,22 @@ class TestCropProperties(IntegrationTestCase):
 		doc.save()
 		return doc
 
+	# -- crops made from varieties: unit and group from the item, never from the crop's name ------
+
+	def test_new_crop_unit_and_group_come_from_the_item(self):
+		self.assertEqual(field_crops._default_uom("Nos"), "Nos")
+		self.assertEqual(field_crops._default_uom(None), field_crops.DEFAULT_UOM)
+		code = f"CPX Product {frappe.generate_hash(length=6)}"
+		_make("Item", item_code=code, item_name="Cabbage", item_group="All Item Groups", stock_uom="Kg", is_stock_item=1)
+		self.assertIsNone(crop_groups.group_for_item(code))  # no crop group is named like the item group
+		self.assertIsNone(crop_groups.group_for_item(None))
+		if not frappe.db.exists("Item Group", GROUP):
+			_make("Item Group", item_group_name=GROUP, parent_item_group="All Item Groups")
+		frappe.db.set_value("Item", code, "item_group", GROUP)
+		self.assertEqual(crop_groups.group_for_item(code), GROUP)
+		self.assertFalse(hasattr(crop_groups, "group_of"))
+		self.assertFalse(hasattr(field_crops, "PIECE_CROPS"))
+
 	# -- crops of a section --------------------------------------------------------------------
 
 	def test_crops_in_section_table_order(self):

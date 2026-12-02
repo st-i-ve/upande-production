@@ -1,4 +1,4 @@
-"""The standard crop groups and the group each known crop belongs to. Used by the crop logic and the migration patches."""
+"""The standard crop groups every site gets, and the crop group an item's item group names."""
 
 import frappe
 
@@ -12,20 +12,13 @@ STANDARD_GROUPS = [
 	("Fodder Crops", None),
 ]
 
-# crop name (lower case) -> group, for the crops this app has met
-CROP_GROUPS = {
-	"avocado": "Fruit Crops",
-	"passion fruit": "Fruit Crops",
-	"onion": "Vegetable Crops",
-	"potato": "Vegetable Crops",
-	"cabbage": "Vegetable Crops",
-	"maize": "Fodder Crops",
-	"coffee": "Plantation Crops",
-}
 
-
-def group_of(crop_name):
-	return CROP_GROUPS.get((crop_name or "").strip().lower())
+def group_for_item(item):
+	"""The crop group named like the item's item group, else None. A crop's group is never guessed from its name."""
+	if not item:
+		return None
+	item_group = frappe.db.get_value("Item", item, "item_group")
+	return item_group if item_group and frappe.db.exists("Production Crop Group", item_group) else None
 
 
 def ensure_groups() -> int:

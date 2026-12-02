@@ -2,7 +2,7 @@
 
 A section (Production Section) that has Field Crops keeps its pivots, blocks, operations, labour and one weekly
 plan; every variety, protocol, cycle and harvest under it says which Field Crop it is, and harvests are
-counted in that crop's own unit (Pieces for cabbage, Kg for the rest). Totals are therefore always kept per
+counted in that crop's own unit (its harvest unit: Pieces, Kg ...). Totals are therefore always kept per
 Field Crop and per unit, never added across units.
 """
 
@@ -205,13 +205,8 @@ def totals_by_crop(rows, qty_key="qty", crop_key="field_crop", uom_key="uom") ->
 # -- creating Field Crops from varieties, and linking existing records (the patch) ------------------
 
 
-PIECE_CROPS = {"cabbage"}  # counted by the head
-PIECES = "Pieces"
-
-
-def _default_uom(item_name, stock_uom):
-	if (item_name or "").strip().lower() in PIECE_CROPS and frappe.db.exists("UOM", PIECES):
-		return PIECES
+def _default_uom(stock_uom):
+	"""A new crop's harvest unit: its product item's stock unit (Kg when the item has none)."""
 	return stock_uom or DEFAULT_UOM
 
 
@@ -249,9 +244,9 @@ def crop_for_product(product):
 
 def create_from_varieties(min_products=2) -> list:
 	"""A crop per distinct product item of each section whose varieties grow `min_products` or more products
-	(a mixed section such as Fruits & Vegetables). Crops are matched by name, not by section. A new crop gets its
-	group from the standard map when the name is known (else the crop_hierarchy patch lists it). Returns the names
-	of the crops made now."""
+	(a mixed section such as Fruits & Vegetables). Crops are matched by name, not by section. A new crop's harvest
+	unit is its product's stock unit; its group is the product's item group when a crop group has that name, else
+	left for the user to set. Returns the names of the crops made now."""
 	if not frappe.db.has_column("Production Variety", "product"):
 		return []  # a variety no longer has a product: crops carry it (see patches/move_variety_product_to_field_crop)
 	crop_groups.ensure_groups()
@@ -269,8 +264,8 @@ def create_from_varieties(min_products=2) -> list:
 				if not frappe.db.get_value(DT, name, "product"):
 					frappe.db.set_value(DT, name, "product", product)
 				continue
-			doc = frappe.get_doc({"doctype": DT, "crop_name": name, "crop_group": crop_groups.group_of(name), "product": product,
-				"harvest_uom": _default_uom(item_name, stock_uom), "enabled": 1})
+			doc = frappe.get_doc({"doctype": DT, "crop_name": name, "crop_group": crop_groups.group_for_item(product),
+				"product": product, "harvest_uom": _default_uom(stock_uom), "enabled": 1})
 			if not doc.crop_group:
 				doc.flags.ignore_mandatory = True  # only a crop whose group is unknown: set by hand
 			doc.insert(ignore_permissions=True)
