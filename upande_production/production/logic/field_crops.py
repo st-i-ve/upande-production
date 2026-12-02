@@ -10,7 +10,7 @@ import frappe
 from frappe import _
 from frappe.utils import flt
 
-from upande_production.production.logic import crop_groups
+from upande_production.production.logic import crop_groups, crop_properties
 
 DT = "Production Field Crop"
 SUB = "Production Sub Crop"
@@ -30,11 +30,9 @@ def only_crop(section):
 
 
 def crops_of(section) -> list:
-	"""The distinct enabled crops of a section's enabled varieties."""
-	if not section:
-		return []
-	names = frappe.get_all("Production Variety", filters={"crop": section, "field_crop": ("is", "set"), "enabled": 1}, pluck="field_crop", distinct=True)
-	return frappe.get_all(DT, filters={"name": ("in", names), "enabled": 1}, pluck="name", order_by="name asc") if names else []
+	"""The section's enabled crops: its "Crops in this section" table in order, else the distinct crops of its enabled
+	varieties (see crop_properties.crops_in_section)."""
+	return crop_properties.crops_in_section(section)
 
 
 def list_for(section, enabled_only=False) -> list:

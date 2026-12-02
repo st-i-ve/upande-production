@@ -9,7 +9,24 @@
   "field_crop",
   "product",
   "harvest_uom",
-  "enabled"
+  "enabled",
+  "properties_section",
+  "uses_crop_cycles",
+  "has_flowering",
+  "has_stem_lengths",
+  "has_cut_stages",
+  "harvested_in_buckets",
+  "properties_col1",
+  "has_head_size",
+  "harvested_in_crates",
+  "has_count_sizes",
+  "has_flushes",
+  "dry_matter_testing",
+  "properties_col2",
+  "grown_for_silage",
+  "has_irrigation",
+  "harvest_grading",
+  "tree_yield_model"
  ],
  "fields": [
   {
@@ -49,11 +66,109 @@
    "fieldtype": "Check",
    "label": "Enabled",
    "default": "1"
+  },
+  {
+   "fieldname": "properties_section",
+   "fieldtype": "Section Break",
+   "label": "Properties (blank = as the crop)",
+   "description": "Leave a property blank to use the crop's tick; Yes or No overrides it for this sub-crop."
+  },
+  {
+   "fieldname": "uses_crop_cycles",
+   "fieldtype": "Select",
+   "label": "Uses crop cycles",
+   "options": "\nYes\nNo"
+  },
+  {
+   "fieldname": "has_flowering",
+   "fieldtype": "Select",
+   "label": "Has flowering / buds",
+   "options": "\nYes\nNo"
+  },
+  {
+   "fieldname": "has_stem_lengths",
+   "fieldtype": "Select",
+   "label": "Stem length grading",
+   "options": "\nYes\nNo"
+  },
+  {
+   "fieldname": "has_cut_stages",
+   "fieldtype": "Select",
+   "label": "Has cut stages",
+   "options": "\nYes\nNo"
+  },
+  {
+   "fieldname": "harvested_in_buckets",
+   "fieldtype": "Select",
+   "label": "Harvested in buckets",
+   "options": "\nYes\nNo"
+  },
+  {
+   "fieldname": "properties_col1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "has_head_size",
+   "fieldtype": "Select",
+   "label": "Head size",
+   "options": "\nYes\nNo"
+  },
+  {
+   "fieldname": "harvested_in_crates",
+   "fieldtype": "Select",
+   "label": "Harvested in crates",
+   "options": "\nYes\nNo"
+  },
+  {
+   "fieldname": "has_count_sizes",
+   "fieldtype": "Select",
+   "label": "Count sizes",
+   "options": "\nYes\nNo"
+  },
+  {
+   "fieldname": "has_flushes",
+   "fieldtype": "Select",
+   "label": "Flushes (perennial cuts)",
+   "options": "\nYes\nNo"
+  },
+  {
+   "fieldname": "dry_matter_testing",
+   "fieldtype": "Select",
+   "label": "Dry matter testing",
+   "options": "\nYes\nNo"
+  },
+  {
+   "fieldname": "properties_col2",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "grown_for_silage",
+   "fieldtype": "Select",
+   "label": "Grown for silage",
+   "options": "\nYes\nNo"
+  },
+  {
+   "fieldname": "has_irrigation",
+   "fieldtype": "Select",
+   "label": "Irrigation",
+   "options": "\nYes\nNo"
+  },
+  {
+   "fieldname": "harvest_grading",
+   "fieldtype": "Select",
+   "label": "Graded at harvest",
+   "options": "\nYes\nNo"
+  },
+  {
+   "fieldname": "tree_yield_model",
+   "fieldtype": "Select",
+   "label": "Tree yield model (yield by tree age, fruit counts, picking plan)",
+   "options": "\nYes\nNo"
   }
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-11-25 10:00:00.000000",
+ "modified": "2026-12-02 09:00:00.000000",
  "modified_by": "Administrator",
  "module": "Production",
  "name": "Production Sub Crop",

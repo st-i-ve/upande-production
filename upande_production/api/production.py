@@ -5,7 +5,7 @@ from frappe import _
 from frappe.utils import flt
 
 from upande_production.api.envelope import as_dict, run
-from upande_production.production.logic import crop_groups, field_crops
+from upande_production.production.logic import crop_groups, crop_properties, field_crops
 from upande_production.production.logic import analytics, bands, blockcost, cycle_chain, labourers, plans, plugins, rules, stages, supervisors, work
 from upande_production.production.logic import drymatter as drymatter_logic
 from upande_production.production.logic import task_schedule
@@ -97,11 +97,12 @@ def _unit_rows(crop):
 
 
 def _dry_matter_by_unit(crop):
-	"""Latest dry matter per unit: generic Dry Matter Test, or Avocado Maturity Test for avocado."""
+	"""Latest dry matter per unit: generic Dry Matter Test, and the tree yield model's projection for a section whose
+	crops follow one."""
 	from upande_production.api import drymatter
 
 	out = drymatter.latest_by_unit(crop)
-	if frappe.db.get_value("Production Section", crop, "crop_key") == "avocado":
+	if crop_properties.has_property(crop, "tree_yield_model"):
 		try:
 			from upande_production.api import avocado_model, avocadoapi
 
@@ -162,6 +163,8 @@ def get_bootstrap():
 		has = bool(field_crops.crops_of(c["name"]))  # list_for falls back to every crop; the bootstrap wants the section's own
 		c["field_crops"] = field_crops.list_for(c["name"], enabled_only=True) if has else []
 		c["has_field_crops"] = int(field_crops.has_field_crops(c["name"]))
+	for c in crops:  # layout, properties and the section's crops with theirs (what the sidebar and crop switcher read)
+		c.update(crop_properties.section_payload(c["name"]))
 	return {
 		"crops": crops,
 		"crop_groups": crop_groups.tree(),
@@ -177,7 +180,27 @@ def get_bootstrap():
 		"can_read_cycle_requests": bool(frappe.has_permission("Production Cycle Change Request", "read")),
 		"labour_term": labour_term(),
 		"plugin_nav": plugin_nav(crops),
+		"onboarding": onboarding_state(admin or bool(MANAGE_ROLES & roles)),
 	}
+
+
+def onboarding_state(can_manage) -> dict:
+	"""needed: a manager on a site with no enabled section (the first-run wizard); completed: the wizard was finished."""
+	completed = False
+	if frappe.get_meta("Upande Production Settings").has_field("onboarding_completed"):
+		completed = bool(frappe.db.get_single_value("Upande Production Settings", "onboarding_completed"))
+	needed = bool(can_manage) and not frappe.db.exists("Production Section", {"enabled": 1})
+	return {"needed": needed, "completed": completed}
+
+
+@frappe.whitelist(methods=["POST"])
+@run
+def section_properties(section):
+	"""{properties: {key: 0|1}, layout} of a section (the Production Section form shows its fallback fields by them)."""
+	if not section or not frappe.db.exists("Production Section", section):
+		frappe.throw(_("Section {0} not found.").format(section or ""), frappe.DoesNotExistError)
+	frappe.has_permission("Production Section", "read", doc=section, throw=True)
+	return {"properties": crop_properties.section_properties(section), "layout": crop_properties.section_layout(section)}
 
 
 def plugin_nav(crops):
