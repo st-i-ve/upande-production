@@ -51,7 +51,8 @@ def ensure_stock_entry_fields():
 		return
 	from frappe.custom.doctype.custom_field.custom_field import create_custom_fields
 
-	create_custom_fields(field_spec(), update=True)
+	# validation off: on install frappe would validate every Link on Stock Entry, other apps' fields included
+	create_custom_fields(field_spec(), ignore_validate=True, update=True)
 	frappe.clear_cache(doctype="Stock Entry")
 
 
