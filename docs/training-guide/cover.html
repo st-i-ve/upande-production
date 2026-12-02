@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Upande Apps Training Guide</title>
+<style>
+  @page { size: A4; margin: 0; }
+  html, body { margin: 0; width: 210mm; height: 297mm; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { position: relative; overflow: hidden; background: #f4f7f1; font-family: "Nimbus Sans", sans-serif; color: #1d2a1f; }
+  .band { position: absolute; left: 0; right: 0; top: 0; height: 150mm; background: linear-gradient(160deg, #1f5e27 0%, #2e7d32 55%, #4e8f3f 100%); }
+  svg.leaves { position: absolute; left: 0; top: 0; width: 210mm; height: 150mm; }
+  .title { position: absolute; left: 18mm; right: 18mm; top: 34mm; color: #fff; }
+  .kicker { font-family: Poppins; font-size: 9pt; letter-spacing: 0.32em; text-transform: uppercase; opacity: 0.85; }
+  h1 { font-family: Poppins; font-weight: 600; font-size: 38pt; line-height: 1.05; margin: 5mm 0 4mm; letter-spacing: -0.02em; }
+  .sub { font-size: 13pt; line-height: 1.4; max-width: 140mm; opacity: 0.95; }
+  .apps { position: absolute; left: 18mm; right: 18mm; top: 166mm; display: grid; grid-template-columns: repeat(4, 1fr); gap: 4mm; }
+  .app { background: #fff; border-radius: 3mm; padding: 4mm; border-top: 4px solid var(--c); box-shadow: 0 1mm 3mm rgba(20,50,20,0.08); }
+  .app b { font-family: Poppins; font-size: 11pt; display: block; color: var(--c); }
+  .app code { font-family: "DejaVu Sans Mono"; font-size: 7.4pt; color: #4a5a4c; display: block; margin: 1mm 0 2mm; }
+  .app span { font-size: 8.6pt; color: #4a5a4c; line-height: 1.35; display: block; }
+  .meta { position: absolute; left: 18mm; right: 18mm; bottom: 20mm; display: flex; justify-content: space-between; align-items: flex-end; font-size: 9pt; color: #4a5a4c; border-top: 1px solid #c9d6c4; padding-top: 4mm; }
+  .meta b { font-family: Poppins; color: #1d2a1f; }
+</style>
+</head>
+<body>
+  <div class="band"></div>
+  <svg class="leaves" viewBox="0 0 210 150" preserveAspectRatio="none">
+    <g fill="#ffffff" fill-opacity="0.07">
+      <path d="M150 140 C150 90 175 60 205 52 c0 40-22 78-55 88z"/>
+      <path d="M170 18 C185 5 200 4 210 8 c-4 16-20 24-40 10z"/>
+      <path d="M120 150 C125 120 140 104 162 100 c-4 26-18 44-42 50z"/>
+    </g>
+    <g fill="none" stroke="#ffffff" stroke-opacity="0.18" stroke-width="0.5">
+      <path d="M150 140 L 196 64"/><path d="M120 150 L 156 106"/>
+      <path d="M0 132 C 40 120, 80 140, 120 128 S 190 110, 210 116"/>
+    </g>
+  </svg>
+  <div class="title">
+    <div class="kicker">Upande · developer training</div>
+    <h1>Production, SCP, CNP<br>and Work Management</h1>
+    <div class="sub">How the four Frappe apps work on their own and how they link: one shared master-data spine and three plug-in pieces.</div>
+  </div>
+  <div class="apps">
+    <div class="app" style="--c:#2e7d32"><b>Production</b><code>upande_production</code><span>Farms, sections, blocks, varieties, cycles, protocols, weekly plans, casual labour, harvest, block costs.</span></div>
+    <div class="app" style="--c:#d9822b"><b>SCP</b><code>upande_scp</code><span>Scouting, traps, alerts, spray plans, chemicals, stock gate, re-entry and harvest safety.</span></div>
+    <div class="app" style="--c:#1c5fa8"><b>CNP</b><code>upandecnp</code><span>Fertiliser programmes, block plans, store requests, applications, leaf analysis, fertigation, labour needs.</span></div>
+    <div class="app" style="--c:#c2477d"><b>Work Management</b><code>work_management</code><span>Master plans, planners, assigners, actuals, payments and payroll.</span></div>
+  </div>
+  <div class="meta">
+    <div><b>Training guide</b><br>For the trainer and the developers they train</div>
+    <div style="text-align:right"><b>2 December 2026</b><br>Code: bench frappe16-mutara · Demo site: mutara.local</div>
+  </div>
+</body>
+</html>

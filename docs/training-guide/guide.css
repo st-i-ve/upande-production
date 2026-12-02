@@ -1,0 +1,111 @@
+/* Upande Apps Training Guide - print stylesheet (A4, Chromium page.pdf) */
+:root {
+  --ink: #1d2a1f;
+  --ink-2: #4a5a4c;
+  --ink-3: #7a887b;
+  --rule: #d9e2d6;
+  --paper: #ffffff;
+  --wash: #f4f7f1;
+  --leaf: #2e7d32;
+  --leaf-2: #5f9e4f;
+  --leaf-3: #cfe5c6;
+  --prod: #2e7d32;
+  --scp: #d9822b;
+  --cnp: #1c5fa8;
+  --wm: #c2477d;
+  --warn: #9a5b00;
+  --warn-bg: #fff5e1;
+  --info-bg: #eef4fb;
+}
+@page { size: A4; margin: 20mm 16mm 18mm 16mm; }
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; background: var(--paper); color: var(--ink); }
+body { font-family: "Nimbus Sans", "Nimbus Sans L", "DejaVu Sans", sans-serif; font-size: 9.6pt; line-height: 1.45; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+h1, h2, h3, h4, .poppins { font-family: "Poppins", "Nimbus Sans", sans-serif; letter-spacing: -0.01em; }
+h1 { font-size: 22pt; font-weight: 600; margin: 0 0 4mm; line-height: 1.15; }
+h2 { font-size: 13.5pt; font-weight: 600; margin: 6mm 0 2.5mm; color: var(--ink); break-after: avoid; }
+h3 { font-size: 10.8pt; font-weight: 600; margin: 4.5mm 0 1.8mm; color: var(--ink); break-after: avoid; }
+h4 { font-size: 9.6pt; font-weight: 600; margin: 3mm 0 1mm; break-after: avoid; }
+p { margin: 0 0 2.4mm; }
+ul, ol { margin: 0 0 2.6mm; padding-left: 5mm; }
+li { margin: 0 0 0.9mm; }
+code, .mono { font-family: "DejaVu Sans Mono", monospace; font-size: 7.9pt; background: #eef2ec; padding: 0 2px; border-radius: 2px; word-break: break-word; }
+pre { font-family: "DejaVu Sans Mono", monospace; font-size: 7.6pt; background: #f1f4ef; border-left: 3px solid var(--leaf-2); padding: 2.2mm 3mm; white-space: pre-wrap; word-break: break-word; margin: 0 0 3mm; break-inside: avoid; }
+pre code { background: none; padding: 0; }
+a { color: var(--cnp); text-decoration: none; }
+.marker { display: inline-block; width: 0; height: 0; overflow: visible; white-space: nowrap; font-size: 4px; line-height: 0; color: #fff; vertical-align: top; }
+
+/* chapters */
+.chapter { break-before: page; }
+.chapter-head { display: flex; align-items: flex-end; gap: 5mm; border-bottom: 2px solid var(--ink); padding-bottom: 3mm; margin-bottom: 5mm; }
+.chapter-head .num { font-family: "Poppins"; font-size: 34pt; font-weight: 600; line-height: 0.9; color: var(--chap, var(--leaf)); }
+.chapter-head h1 { margin: 0; }
+.chapter-head .kicker { font-family: "Poppins"; font-size: 7.5pt; letter-spacing: 0.18em; text-transform: uppercase; color: var(--ink-3); margin-bottom: 1mm; }
+.chapter-head svg.leafmark { margin-left: auto; width: 16mm; height: 16mm; }
+.lede { font-size: 10.6pt; color: var(--ink-2); margin-bottom: 4mm; }
+
+/* tables */
+table { width: 100%; border-collapse: collapse; margin: 1mm 0 4mm; font-size: 8.3pt; line-height: 1.35; }
+thead { display: table-header-group; }
+th { text-align: left; font-family: "Poppins"; font-weight: 600; font-size: 7.4pt; letter-spacing: 0.04em; text-transform: uppercase; color: var(--ink-2); border-bottom: 1.5px solid var(--ink); padding: 1.4mm 1.6mm; vertical-align: bottom; }
+td { border-bottom: 0.6px solid var(--rule); padding: 1.3mm 1.6mm; vertical-align: top; }
+tr { break-inside: avoid; }
+td code { font-size: 7.4pt; }
+table.compact td, table.compact th { padding: 0.9mm 1.4mm; }
+table.kv td:first-child { width: 30%; font-weight: 600; }
+
+/* call-outs */
+.box { border-radius: 2.5mm; padding: 3mm 4mm; margin: 2mm 0 4mm; break-inside: avoid; }
+.box > :last-child { margin-bottom: 0; }
+.box.note { background: var(--info-bg); border-left: 3px solid var(--cnp); }
+.box.warn { background: var(--warn-bg); border-left: 3px solid var(--warn); }
+.box.leafy { background: var(--wash); border-left: 3px solid var(--leaf); }
+.box .t { font-family: "Poppins"; font-weight: 600; font-size: 8.2pt; letter-spacing: 0.06em; text-transform: uppercase; display: block; margin-bottom: 1mm; color: var(--ink-2); }
+.inf { display: inline-block; font-family: "Poppins"; font-size: 6.6pt; font-weight: 600; letter-spacing: 0.05em; color: var(--warn); background: var(--warn-bg); border: 0.5px solid #e6c48a; border-radius: 1.2mm; padding: 0 1.2mm; vertical-align: 1px; }
+
+/* app tags */
+.tag { display: inline-block; font-family: "Poppins"; font-size: 6.8pt; font-weight: 600; color: #fff; border-radius: 1.2mm; padding: 0.1mm 1.4mm; vertical-align: 1px; }
+.tag.prod { background: var(--prod); } .tag.scp { background: var(--scp); } .tag.cnp { background: var(--cnp); } .tag.wm { background: var(--wm); }
+.dir { font-family: "Poppins"; font-weight: 600; white-space: nowrap; }
+
+/* figures */
+figure { margin: 2mm 0 5mm; break-inside: avoid; }
+figure svg { display: block; width: 100%; height: auto; }
+figcaption { font-size: 7.8pt; color: var(--ink-2); margin-top: 1.5mm; padding-left: 5mm; position: relative; }
+figcaption::before { content: ""; position: absolute; left: 0; top: 0.9mm; width: 3mm; height: 3mm; background: no-repeat center/contain url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M4 20C4 10 10 4 20 4c0 10-6 16-16 16z' fill='%235f9e4f'/%3E%3Cpath d='M4 20L14 10' stroke='%23fff' stroke-width='1.4'/%3E%3C/svg%3E"); }
+figcaption b { color: var(--ink); }
+.shot { border: 0.6px solid #c9d3c6; border-radius: 2mm; overflow: hidden; box-shadow: 0 0.6mm 2mm rgba(30,50,30,0.12); }
+.shot img { display: block; width: 100%; }
+.shots2 { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; }
+.shots2 figure { margin-bottom: 2mm; }
+
+/* two-column blocks */
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 6mm; }
+.cols3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 4mm; }
+.card { border: 0.6px solid var(--rule); border-top: 3px solid var(--c, var(--leaf)); border-radius: 2mm; padding: 2.6mm 3.2mm; break-inside: avoid; background: #fff; }
+.card h4 { margin-top: 0; }
+.card p, .card ul { font-size: 8.5pt; }
+
+/* steps */
+ol.steps { list-style: none; padding: 0; counter-reset: s; }
+ol.steps > li { counter-increment: s; position: relative; padding: 0 0 2.2mm 10mm; margin: 0; break-inside: avoid; }
+ol.steps > li::before { content: counter(s); position: absolute; left: 0; top: -0.3mm; width: 6.4mm; height: 6.4mm; border-radius: 50%; background: var(--step, var(--leaf)); color: #fff; font-family: "Poppins"; font-weight: 600; font-size: 8pt; text-align: center; line-height: 6.4mm; }
+ol.steps > li::after { content: ""; position: absolute; left: 3.1mm; top: 6.6mm; bottom: 0; width: 0.3mm; background: var(--rule); }
+ol.steps > li:last-child::after { display: none; }
+ol.steps > li b.app { font-family: "Poppins"; }
+
+/* TOC */
+.toc { columns: 1; }
+.toc .row { display: flex; align-items: baseline; gap: 2mm; padding: 1.1mm 0; border-bottom: 0.5px dotted #c7d2c4; break-inside: avoid; }
+.toc .row.l1 { font-family: "Poppins"; font-weight: 600; font-size: 10pt; padding-top: 2.6mm; border-bottom: 0.8px solid var(--ink-3); }
+.toc .row.l2 { padding-left: 9mm; font-size: 8.8pt; color: var(--ink-2); }
+.toc .row .n { width: 7mm; color: var(--leaf); }
+.toc .row .label { flex: 1; }
+.toc .row .pg { font-family: "Poppins"; font-variant-numeric: tabular-nums; min-width: 8mm; text-align: right; }
+
+.legend { display: flex; flex-wrap: wrap; gap: 4mm; font-size: 8pt; color: var(--ink-2); margin: 1mm 0 2mm; }
+.legend span { display: inline-flex; align-items: center; gap: 1.4mm; }
+.legend i { display: inline-block; width: 3.2mm; height: 3.2mm; border-radius: 0.8mm; }
+.small { font-size: 8pt; color: var(--ink-2); }
+.nobreak { break-inside: avoid; }
+.pb { break-before: page; }

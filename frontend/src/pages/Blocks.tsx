@@ -18,7 +18,9 @@ import { ClearBlockDialog } from "@/components/cycles/ClearBlockDialog";
 import { AddCycleDialog } from "@/components/cycles/AddCycleDialog";
 import { UnitDrawer } from "@/components/blocks/UnitDrawer";
 import { BODY_ROW, TD, TDR, TH, THEAD_ROW, THR } from "@/components/blocks/tableStyles";
-import { EmptyNote, Panel } from "@/components/overview/Panel";
+import { Panel } from "@/components/overview/Panel";
+import { LeafEmpty } from "@/components/LeafArt";
+import { BlockFigure } from "@/components/BlockFigure";
 import { cycleFlags, getOverview, listUnits, type OverviewBlock, type UnitRow } from "@/lib/api";
 import { canAddCycle, canManageCycles, hasNewCycleTab } from "@/lib/cycle-setup-api";
 import { blockLinks } from "@/lib/blockcost-api";
@@ -227,9 +229,21 @@ export function Blocks() {
         bodyClassName="px-3 pb-3"
       >
         {units && units.length === 0 ? (
-          <EmptyNote>
-            No {plural.toLowerCase()} recorded for {crop.name} yet.
-          </EmptyNote>
+          <div className="grid items-center gap-2 md:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
+            <LeafEmpty title={`No ${plural.toLowerCase()} recorded for ${crop.name} yet.`}>
+              Once a {crop.unit_label.toLowerCase()} is recorded, this page shows each one like this.
+            </LeafEmpty>
+            <BlockFigure
+              title={`What this page shows for each ${crop.unit_label.toLowerCase()}`}
+              accent={accent}
+              callouts={[
+                { label: "Area", value: "ha of the bed" },
+                { label: "Plants", value: "counted" },
+                { label: usesCycles ? "Stage" : "Status", value: usesCycles ? "of its cycle" : "today" },
+                { label: "Work", value: "open tasks, harvest" },
+              ]}
+            />
+          </div>
         ) : (
           <ScrollTable tall>
             <table className="w-full min-w-[900px] text-[13px]">

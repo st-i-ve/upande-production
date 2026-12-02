@@ -151,7 +151,7 @@ export function Allocations() {
                         {r.reference_name ? <span className="text-[var(--sd-muted)]"> · {r.reference_name}</span> : null}
                         <div className="text-[11.5px] text-[var(--sd-quiet)]">{r.cost_center}</div>
                       </td>
-                      <td className={TD}>{r.start_time.slice(0, 16)}</td>
+                      <td className={TD}>{r.start_time ? r.start_time.slice(0, 16) : "—"}</td>
                       <td className={TDR}>{durationLabel(r.end_time ? r.duration_hours : r.running_hours)}</td>
                       <td className={TDR}>{r.diesel_litres ? n(r.diesel_litres, 1) : "—"}</td>
                       <td className={TDR}>{r.diesel_stock_entry ? n(r.diesel_cost, 0) : "—"}</td>

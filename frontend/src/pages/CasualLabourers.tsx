@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { BarChart3, ChevronLeft, Download, Layers, MapPinned, Settings2, UserPlus } from "lucide-react";
+import { BarChart3, ChevronLeft, Download, Layers, MapPinned, Settings, UserPlus } from "lucide-react";
 import { ClearFiltersPill } from "@/components/ClearFiltersPill";
 import { DateRangePicker, type DateRange } from "@/components/DateRangePicker";
 import { Figure, FigureRow } from "@/components/Figure";
@@ -230,7 +230,7 @@ export function CasualLabourers() {
                       Compare
                     </Button>
                     <Button variant="outline" size="sm" onClick={() => setManaging(selected)}>
-                      <Settings2 className="mr-1.5 h-3.5 w-3.5" />
+                      <Settings className="mr-1.5 h-3.5 w-3.5" />
                       Manage
                     </Button>
                   </div>

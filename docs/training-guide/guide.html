@@ -1,0 +1,677 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Upande Apps Training Guide</title>
+<link rel="stylesheet" href="guide.css">
+<script src="specs.js"></script>
+<script src="diagrams.js"></script>
+</head>
+<body>
+
+<!-- ================================================================ CONTENTS -->
+<section id="toc">
+  <div class="chapter-head" style="--chap: var(--leaf)">
+    <div><div class="kicker">Upande apps training guide</div><h1>Contents</h1></div>
+    <svg class="leafmark" viewBox="0 0 64 64"><path d="M10 54C10 26 26 10 54 10c0 28-16 44-44 44z" fill="#cfe5c6"/><path d="M10 54L40 24M24 40h10M30 34V24" stroke="#2e7d32" stroke-width="2.2" fill="none" stroke-linecap="round"/></svg>
+  </div>
+  <div class="toc" id="toc-list"></div>
+  <div class="box leafy" style="margin-top:6mm">
+    <span class="t">How to read this guide</span>
+    <p>Chapter 1 gives the big picture: one shared spine (Production) and three plug-in apps. Chapters 2 to 5 cover each app on its own. Chapter 6 lists every place the apps touch, in both directions. Chapter 7 follows two real stories end to end. The back of the guide has the gaps, a glossary, a "where to look in the code" table and a training plan.</p>
+    <p>Names of doctypes, fields, hooks and functions are written exactly as they appear in the code. Anything not read directly from code or data is marked <span class="inf">INFERRED</span>. Personal data (names, pay, phone numbers) and credentials are left out on purpose; screenshots have people's names masked as ••••.</p>
+    <p class="small">Sources: bench <code>/mnt/data/code/frappe16-mutara</code> on 2 December 2026 (upande_production main @ b62a626, upandecnp, upande_scp, work_management), the demo site mutara.local, <code>apps/upandecnp/docs/production-contract.md</code> and the Production Operations Workbook of the same date.</p>
+  </div>
+</section>
+
+<!-- ================================================================ 1 BIG PICTURE -->
+<section class="chapter" id="s1" data-toc="1|The big picture: one spine, three plug-ins">
+  <span class="marker">§S1§</span>
+  <div class="chapter-head" style="--chap: var(--leaf)">
+    <div class="num">1</div>
+    <div><div class="kicker">Architecture</div><h1>The big picture</h1></div>
+    <svg class="leafmark" viewBox="0 0 64 64"><path d="M10 54C10 26 26 10 54 10c0 28-16 44-44 44z" fill="#cfe5c6"/><path d="M10 54L40 24" stroke="#2e7d32" stroke-width="2.2"/></svg>
+  </div>
+  <p class="lede">Four Frappe apps run a farm together. <b>Production</b> is the spine: it owns the farm's structure and the shared records. <b>SCP</b> (crop protection), <b>CNP</b> (crop nutrition) and <b>Work Management</b> (labour, cash and payroll) are lego pieces that plug in. Each piece works on its own and talks to the others only through a small set of named, guarded hooks and APIs.</p>
+
+  <figure>
+    <svg viewBox="0 0 760 486" role="img">
+      <defs>
+        <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,1 L10,5 L0,9z" fill="#4a5a4c"/></marker>
+        <radialGradient id="hub" cx="50%" cy="45%" r="60%"><stop offset="0" stop-color="#f1f8ee"/><stop offset="1" stop-color="#dcebd5"/></radialGradient>
+      </defs>
+      <!-- vine -->
+      <path d="M380 236 C 250 200, 190 120, 130 98" stroke="#cfe5c6" stroke-width="10" fill="none" stroke-linecap="round"/>
+      <path d="M380 236 C 510 200, 570 120, 630 98" stroke="#cfe5c6" stroke-width="10" fill="none" stroke-linecap="round"/>
+      <path d="M380 236 C 380 320, 380 360, 380 384" stroke="#cfe5c6" stroke-width="10" fill="none" stroke-linecap="round"/>
+      <!-- hub -->
+      <ellipse cx="380" cy="236" rx="150" ry="100" fill="url(#hub)" stroke="#2e7d32" stroke-width="2"/>
+      <path d="M318 168 C 318 150, 332 140, 350 140 c0 18-14 28-32 28z" fill="#5f9e4f"/>
+      <text x="380" y="176" text-anchor="middle" font-family="Poppins" font-weight="600" font-size="17" fill="#2e7d32">Production</text>
+      <text x="380" y="192" text-anchor="middle" font-family="DejaVu Sans Mono" font-size="9.5" fill="#4a5a4c">upande_production · /production_app</text>
+      <text x="380" y="214" text-anchor="middle" font-size="10.5" fill="#1d2a1f">Farm (upande_core) · Production Section</text>
+      <text x="380" y="229" text-anchor="middle" font-size="10.5" fill="#1d2a1f">Production Unit (groups + blocks) · Variety</text>
+      <text x="380" y="244" text-anchor="middle" font-size="10.5" fill="#1d2a1f">Production Crop Cycle · Production Protocol</text>
+      <text x="380" y="259" text-anchor="middle" font-size="10.5" fill="#1d2a1f">Casual Labour Work / Attendance · Harvest</text>
+      <text x="380" y="274" text-anchor="middle" font-size="10.5" fill="#1d2a1f">Cost centre per block (block costing)</text>
+      <text x="380" y="296" text-anchor="middle" font-family="Poppins" font-size="8.5" letter-spacing="1.5" fill="#7a887b">SHARED MASTER-DATA SPINE</text>
+      <!-- SCP -->
+      <rect x="20" y="40" width="220" height="112" rx="14" fill="#fff" stroke="#d9822b" stroke-width="2"/>
+      <rect x="20" y="40" width="220" height="26" rx="13" fill="#d9822b"/><rect x="20" y="54" width="220" height="12" fill="#d9822b"/>
+      <text x="130" y="58" text-anchor="middle" font-family="Poppins" font-weight="600" font-size="12.5" fill="#fff">SCP · crop protection</text>
+      <text x="32" y="84" font-family="DejaVu Sans Mono" font-size="9" fill="#4a5a4c">upande_scp · /scp_app</text>
+      <text x="32" y="100" font-size="10" fill="#1d2a1f">Scouting, traps, alerts</text>
+      <text x="32" y="114" font-size="10" fill="#1d2a1f">Spray plans (Work Order AFP)</text>
+      <text x="32" y="128" font-size="10" fill="#1d2a1f">Chemicals, stock gate, transfers</text>
+      <text x="32" y="142" font-size="10" fill="#1d2a1f">Re-entry (REI) and PHI clock</text>
+      <!-- CNP -->
+      <rect x="520" y="40" width="220" height="112" rx="14" fill="#fff" stroke="#1c5fa8" stroke-width="2"/>
+      <rect x="520" y="40" width="220" height="26" rx="13" fill="#1c5fa8"/><rect x="520" y="54" width="220" height="12" fill="#1c5fa8"/>
+      <text x="630" y="58" text-anchor="middle" font-family="Poppins" font-weight="600" font-size="12.5" fill="#fff">CNP · crop nutrition</text>
+      <text x="532" y="84" font-family="DejaVu Sans Mono" font-size="9" fill="#4a5a4c">upandecnp · /nutrition_app</text>
+      <text x="532" y="100" font-size="10" fill="#1d2a1f">Fertiliser programmes, budgets</text>
+      <text x="532" y="114" font-size="10" fill="#1d2a1f">Block plans, store requests</text>
+      <text x="532" y="128" font-size="10" fill="#1d2a1f">Applications, leaf analysis</text>
+      <text x="532" y="142" font-size="10" fill="#1d2a1f">Fertigation, labour needs</text>
+      <!-- WM -->
+      <rect x="270" y="372" width="220" height="90" rx="14" fill="#fff" stroke="#c2477d" stroke-width="2"/>
+      <rect x="270" y="372" width="220" height="26" rx="13" fill="#c2477d"/><rect x="270" y="386" width="220" height="12" fill="#c2477d"/>
+      <text x="380" y="390" text-anchor="middle" font-family="Poppins" font-weight="600" font-size="12.5" fill="#fff">Work Management</text>
+      <text x="282" y="414" font-family="DejaVu Sans Mono" font-size="9" fill="#4a5a4c">work_management · /work-*</text>
+      <text x="282" y="430" font-size="10" fill="#1d2a1f">Master plan, planner, assigner</text>
+      <text x="282" y="444" font-size="10" fill="#1d2a1f">Actuals, payment, payroll (HRMS)</text>
+      <!-- arrows SCP -->
+      <path d="M240 120 C 270 150, 270 175, 262 190" stroke="#d9822b" stroke-width="1.6" fill="none" marker-end="url(#ar)"/>
+      <text x="40" y="176" font-size="9" fill="#1d2a1f" font-family="DejaVu Sans Mono">planting.py reads</text>
+      <text x="40" y="188" font-size="9" fill="#1d2a1f" font-family="DejaVu Sans Mono">Unit + Crop Cycle ▶</text>
+      <text x="40" y="222" font-size="9" fill="#7a887b" font-family="DejaVu Sans Mono">get_entry_status() offered,</text>
+      <text x="40" y="234" font-size="9" fill="#7a887b" font-family="DejaVu Sans Mono">not read by production yet</text>
+      <!-- arrows CNP -->
+      <path d="M520 122 C 500 140, 495 160, 500 178" stroke="#1c5fa8" stroke-width="1.6" fill="none" marker-end="url(#ar)"/>
+      <text x="548" y="176" font-size="9" fill="#1d2a1f" font-family="DejaVu Sans Mono">production_nav</text>
+      <text x="548" y="188" font-size="9" fill="#1d2a1f" font-family="DejaVu Sans Mono">production_record_doctypes</text>
+      <text x="548" y="200" font-size="9" fill="#1d2a1f" font-family="DejaVu Sans Mono">production_protocol_feeding</text>
+      <text x="548" y="212" font-size="9" fill="#1d2a1f" font-family="DejaVu Sans Mono">production_unit_activity</text>
+      <text x="548" y="230" font-size="9" fill="#2e7d32" font-family="DejaVu Sans Mono">◀ units_context(), master data</text>
+      <!-- arrows WM -->
+      <path d="M350 336 L 350 368" stroke="#2e7d32" stroke-width="1.6" fill="none" marker-end="url(#ar)"/>
+      <path d="M410 368 L 410 336" stroke="#c2477d" stroke-width="1.6" fill="none" marker-end="url(#ar)"/>
+      <text x="190" y="350" font-size="9" fill="#1d2a1f" font-family="DejaVu Sans Mono">wm_bridge: plan, assign,</text>
+      <text x="190" y="362" font-size="9" fill="#1d2a1f" font-family="DejaVu Sans Mono">actuals (labour_mode)</text>
+      <text x="420" y="348" font-size="9" fill="#1d2a1f" font-family="DejaVu Sans Mono">CONFIRMED / paid flow back</text>
+      <text x="420" y="360" font-size="9" fill="#1d2a1f" font-family="DejaVu Sans Mono">to Casual Labour Work</text>
+      <path d="M720 152 C 750 330, 600 428, 494 428" stroke="#1c5fa8" stroke-width="1.6" fill="none" stroke-dasharray="5 4" marker-end="url(#ar)"/>
+      <text x="560" y="446" font-size="9" fill="#1d2a1f" font-family="DejaVu Sans Mono">CNP labour needs -> planner;</text>
+      <text x="560" y="458" font-size="9" fill="#1d2a1f" font-family="DejaVu Sans Mono">work_management_labour_sources</text>
+      <!-- ERP -->
+      <text x="20" y="270" font-family="Poppins" font-size="9" font-weight="600" fill="#6b7a6d">ERPNext / HRMS underneath all four:</text>
+      <text x="20" y="284" font-size="9.5" fill="#4a5a4c">Item, Warehouse, Stock Entry,</text>
+      <text x="20" y="297" font-size="9.5" fill="#4a5a4c">Material Request, Cost Center, GL,</text>
+      <text x="20" y="310" font-size="9.5" fill="#4a5a4c">Employee, Additional Salary,</text>
+      <text x="20" y="323" font-size="9.5" fill="#4a5a4c">Salary Slip</text>
+    </svg>
+    <figcaption><b>Figure 1.1 The four apps around the production spine.</b> Solid arrows are live calls in the code; the dashed arrow is CNP's labour push into Work Management. Colours: green Production, orange SCP, blue CNP, pink Work Management.</figcaption>
+  </figure>
+
+  <h2>The rules of the plug-in model</h2>
+  <div class="cols">
+    <div class="card" style="--c: var(--leaf)"><h4>1. Production runs alone</h4><p>Production never imports a plug-in. It asks for plug-in content only through <code>frappe.get_hooks(...)</code>, which reads the hooks of <b>installed</b> apps. With no plug-in installed every hook returns an empty list and the screen simply shows nothing extra.</p></div>
+    <div class="card" style="--c: var(--leaf)"><h4>2. Every call is guarded</h4><p>Each hook call on production's side runs in its own <code>try/except</code> and logs with <code>frappe.log_error</code>. A broken plug-in loses only its own rows; the production page still loads (<code>plugins.unit_activity</code>, <code>protocols._feeding</code>).</p></div>
+    <div class="card" style="--c: var(--cnp)"><h4>3. Plug-ins read the spine, never copy it</h4><p>CNP keeps no farms, blocks or varieties (<code>required_apps = ["upande_production"]</code>); one module, <code>upandecnp/production.py</code>, reads them. SCP reads blocks and cycles only when <code>production_available()</code> is true and falls back to its own <code>Warehouse.custom_crop</code>.</p></div>
+    <div class="card" style="--c: var(--wm)"><h4>4. Differences are settings, not forks</h4><p>One app on main; farm differences are switches: <code>Production Settings.labour_mode</code>, the section flag <code>uses_crop_nutrition</code>, CNP's <code>labour_to_work_management</code>, WM's configurable approval stages, SCP's per-rule modes.</p></div>
+  </div>
+
+  <h2>The standard doctypes every app reuses</h2>
+  <table class="compact">
+    <thead><tr><th style="width:24%">Doctype (owner)</th><th>What it is</th><th style="width:30%">Reused by</th></tr></thead>
+    <tbody>
+      <tr><td><b>Farm</b> <span class="small">(upande_core)</span></td><td>The estate. Every record is farm-scoped.</td><td><span class="tag scp">SCP</span> rosters on Farm; <span class="tag cnp">CNP</span> Settings.farms; <span class="tag wm">WM</span> WM Farm rows</td></tr>
+      <tr><td><b>Production Section</b></td><td>Part of a farm run as one unit (Mutara: Phases = avocado, Pivots = fruit &amp; vegetables). Not a crop. Its <code>crop_key</code> namespaces app routes.</td><td><span class="tag cnp">CNP</span> adds the Check <code>uses_crop_nutrition</code>; Fertigation Programme and Nutrition Profile link to it</td></tr>
+      <tr><td><b>Production Unit</b> (tree)</td><td>Groups (Pivot, Phase) and leaf blocks (Orchard Block, Pivot Block, Pond...), with area, plant count, GeoJSON, <code>warehouse</code> and an auto-created <code>cost_center</code>.</td><td><span class="tag cnp">CNP</span> block = leaf unit, section = group unit; <span class="tag scp">SCP</span> via <code>Warehouse.custom_production_unit</code>; <span class="tag wm">WM</span> block = <code>Production Unit.warehouse</code></td></tr>
+      <tr><td><b>Production Variety</b></td><td>The crop model: stages, yields, flowering, harvest pattern, dry matter rules.</td><td><span class="tag cnp">CNP</span> fertigation programme per variety</td></tr>
+      <tr><td><b>Production Crop Cycle</b></td><td>One crop on a block (Season or Planting), with variety, protocol, dates, current stage.</td><td><span class="tag scp">SCP</span> crop of a house today; <span class="tag cnp">CNP</span> crop week for fertigation, stage in <code>units_context</code></td></tr>
+      <tr><td><b>Production Protocol</b></td><td>How a farm grows a variety: key and cultural activities, versioned and approved.</td><td><span class="tag cnp">CNP</span> fills its read-only feeding section</td></tr>
+      <tr><td><b>Production Harvest</b></td><td>Harvest quantity and value per block / cycle.</td><td><span class="tag cnp">CNP</span> previous-year yield per ha for programme tiers</td></tr>
+      <tr><td><b>Casual Labour Attendance</b></td><td>Production's own attendance mark per person per day.</td><td><span class="tag cnp">CNP</span> writes it for applicators (<code>production.mark_attendance</code>)</td></tr>
+      <tr><td><b>Casual Labour Work</b></td><td>One person's quantity on one task, rate, pay value, approval and pay status.</td><td><span class="tag wm">WM</span> mirrored to Work Management Actuals; <code>units_context</code> labour figures</td></tr>
+      <tr><td><b>Field Operation</b></td><td>An activity of a section (type, category, work UOM, rate, daily target).</td><td><span class="tag wm">WM</span> <code>Field Operation.wm_task</code> links to a WM Task</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Size and responsibilities at a glance</h2>
+  <figure>
+    <div class="legend"><span><i style="background:#555"></i>solid: documents (incl. singles)</span><span><i style="background:repeating-linear-gradient(45deg,#555 0 2px,#ccc 2px 4px)"></i>hatched: child tables</span></div>
+    <div data-chart="doctypes"></div>
+    <figcaption><b>Figure 1.2 Doctypes per app</b> (counted from each app's doctype JSON on 2 December 2026). Production's 131 include 53 flower doctypes (Crop Production module) and 9 avocado-yield doctypes; the generic production core is 69.</figcaption>
+  </figure>
+  <figure>
+    <div class="legend"><span><i style="background:#2e7d32"></i>Production</span><span><i style="background:#d9822b"></i>SCP</span><span><i style="background:#1c5fa8"></i>CNP</span><span><i style="background:#c2477d"></i>Work Management</span></div>
+    <div data-chart="radar"></div>
+    <figcaption><b>Figure 1.3 Who owns what.</b> Editorial scoring by the author from the code (3 = owns the records and rules, 2 = shares or computes, 1 = reads, 0 = not involved); it is a teaching aid, not a measurement. Note SCP has no labour, Work Management has no stock, and Production is the only app strong on master data.</figcaption>
+  </figure>
+</section>
+
+<!-- ================================================================ 2 PRODUCTION -->
+<section class="chapter" id="s2" data-toc="2|Production (upande_production)">
+  <span class="marker">§S2§</span>
+  <div class="chapter-head" style="--chap: var(--prod)">
+    <div class="num">2</div>
+    <div><div class="kicker">The spine</div><h1>Production</h1></div>
+    <svg class="leafmark" viewBox="0 0 64 64"><path d="M10 54C10 26 26 10 54 10c0 28-16 44-44 44z" fill="#cfe5c6"/><path d="M10 54L40 24" stroke="#2e7d32" stroke-width="2.2"/></svg>
+  </div>
+  <p class="lede">Multi-crop production planning, field tracking, block costing and forecasting. One React app at <code>/production_app</code> with hash routes <code>#/&lt;crop_key&gt;/&lt;view&gt;</code>, a supervisor phone API and desk workspaces.</p>
+
+  <h2 data-toc2="Core concepts">Core concepts</h2>
+  <div class="cols3">
+    <div class="card"><h4>Where: the place tree</h4><p><b>Production Section</b> names its units on screen (Group / Block / Part of a block) and switches features on and off. <b>Production Unit</b> is the tree of groups and leaf blocks; each gets a cost centre and may link a warehouse. Retiring a unit closes its open work.</p></div>
+    <div class="card"><h4>What: the crop model</h4><p><b>Production Field Crop</b> (Potato, Avocado...) and <b>Production Variety</b> (stages, yields, flowering, dry matter). A <b>Production Protocol</b> is a versioned recipe: key activities in a cycle week, cultural activities on an interval, a harvest split.</p></div>
+    <div class="card"><h4>When: cycles and plans</h4><p>A <b>Production Crop Cycle</b> is one crop on one block. The weekly <b>Production Work Plan</b> (farm x section x ISO week) holds <b>Work Plan Task</b> rows generated from protocols, checked by <b>Production Activity Rules</b> (Block / Warn).</p></div>
+    <div class="card"><h4>Who: people and labour</h4><p>Supervisors run tasks on the phone and key each casual labourer's quantity as <b>Casual Labour Work</b> (qty x rate = pay value). Assistant managers check, managers approve. Pay by <b>Casual Labour Pay Run</b> or, in Automatic mode, through Work Management.</p></div>
+    <div class="card"><h4>Harvest and quality</h4><p>Crates are scanned to teams and blocks; a <b>Harvest Batch</b> on submit posts a "Harvesting" Material Receipt, a <b>Production Harvest</b> and picker work. Grading logs, dry matter tests, yield samples and forecasts sit around it.</p></div>
+    <div class="card"><h4>Money</h4><p>Block costs = approved labour pay + GL expense on the block's cost centre (inputs, diesel; capital accounts excluded) against harvest value. Establishment costs, opening balances and break-even per block.</p></div>
+  </div>
+
+  <h2 data-toc2="Lifecycles: protocol and labour approval">Lifecycles</h2>
+  <figure><div data-states="protocol"></div>
+    <figcaption><b>Figure 2.1 Production Protocol versions</b> (<code>version_status</code>, production/logic/protocols.py). Active versions are never edited in place: a change is a new Draft version; approving it supersedes the old one. Retired can be unretired while no other version of the family is Active.</figcaption></figure>
+  <figure><div data-states="clw"></div>
+    <figcaption><b>Figure 2.2 Casual Labour Work approval</b> (<code>approval_status</code> + docstatus, logic/approvals.py). Only Approved (submitted) work counts toward done quantity, pay and protocol compliance. Pending work older than <code>approval_stale_days</code> shows as Stale. In WM Automatic mode Work Management's own chain replaces this step.</figcaption></figure>
+
+  <h2 data-toc2="Roles">Roles</h2>
+  <table class="compact">
+    <thead><tr><th style="width:30%">Role</th><th>What it can do (code-level checks in production/logic/settings.py)</th></tr></thead>
+    <tbody>
+      <tr><td>Production Manager, Avocado Production Manager, System Manager</td><td>Manage: approve work and protocols, edit or delete cycles directly, forward awaiting tasks, manage supervisor assignments. Avocado Production Manager is limited to the avocado section by User Permissions.</td></tr>
+      <tr><td>Production Assistant Manager</td><td>Assigns tasks (they wait for a manager to approve &amp; forward), checks work on tasks they assigned, may reschedule.</td></tr>
+      <tr><td>Production Supervisor</td><td>Runs the week on the phone: start / finish tasks, record crew work, progress notes; raises cycle change requests.</td></tr>
+      <tr><td>Production Plan Editor</td><td>Move, postpone and delete planned tasks (refused once work is recorded).</td></tr>
+      <tr><td>Production Viewer</td><td>Read-only dashboards; never sees rates or pay (returned as None).</td></tr>
+      <tr><td>Agriculture User / Manager, Farm Manager</td><td>Flower (Crop Production) desk workflows: Planting Calendar and Crop Protocol approval.</td></tr>
+    </tbody>
+  </table>
+
+  <h2 data-toc2="The React app">The React app <code>/production_app</code></h2>
+  <p>The sidebar groups are Overview (Overview, Approvals), Field work (Weekly Plan, Coverage Map, Supervisors, Casual Labourers, Attendance, Silage), Field logs (pivot irrigation, grading: fruits-vegetables only), Blocks (Blocks, Crop Cycles, Block Costs, Setup Costs, Break-even), Forecast (Forecast; avocado: Season Outlook, Block Forecast, Harvest Calendar, Picking Plan, Dry Matter), Machines and Setup (Settings). Plug-ins add their own groups: on Mutara the <b>Crop Nutrition</b> group appears under sections with <code>uses_crop_nutrition</code> on.</p>
+  <div class="shots2">
+    <figure><div class="shot"><img src="shots/prod_overview.jpg"></div><figcaption><b>Overview</b> <code>#/avocado/overview</code>: week done, deviations, labour, harvest, forecast vs committed.</figcaption></figure>
+    <figure><div class="shot"><img src="shots/prod_cycles.jpg"></div><figcaption><b>Crop Cycles</b> <code>#/avocado/cycles</code>: stage timeline per block, flags when flowering or harvest drift.</figcaption></figure>
+    <figure><div class="shot"><img src="shots/prod_plan.jpg"></div><figcaption><b>Weekly Plan</b> <code>#/fruits-vegetables/plan</code>: generate the week from protocols or add tasks by hand.</figcaption></figure>
+    <figure><div class="shot"><img src="shots/prod_settings.jpg"></div><figcaption><b>Settings</b> <code>#/avocado/settings</code>: activities &amp; rates, protocols, varieties, activity rules, labour &amp; pay.</figcaption></figure>
+  </div>
+  <figure><div class="shot"><img src="shots/prod_drawer_other.jpg"></div>
+    <figcaption><b>Figure 2.3 Block drawer with "From other apps"</b> (<code>#/avocado/blocks</code>, block PH1-AV1B1 on Mutara). Running cycles and rotation history are production's own; the rows at the bottom come from CNP through the <code>production_unit_activity</code> hook: fertiliser due (plan lines) and fertiliser applied.</figcaption></figure>
+
+  <h2 data-toc2="Scheduled jobs">Scheduled jobs and automations</h2>
+  <table class="compact">
+    <thead><tr><th style="width:22%">When</th><th style="width:38%">Method</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td>cron <code>*/15 * * * *</code></td><td><code>wm_bridge.scheduled_reconcile</code></td><td>Safety net for the Work Management sync (only acts when WM is installed and active).</td></tr>
+      <tr><td>daily</td><td><code>stages.refresh_all_open</code></td><td>Refresh <code>current_stage</code> of every open crop cycle.</td></tr>
+      <tr><td>daily</td><td><code>cycle_chain.refresh_flags_all</code></td><td>Flag cycles whose flowering / harvest drift beyond <code>cycle_flag_tolerance_weeks</code>.</td></tr>
+      <tr><td>daily</td><td><code>scheduled.release_stale_buckets</code>, <code>rollup_plan_tasks</code></td><td>Flowers: release harvest buckets; roll harvest totals onto plan tasks.</td></tr>
+      <tr><td>before_request</td><td><code>wm_bridge.watch_request</code></td><td>On a POST to WM actuals / assigner / payment screens, queue a reconcile before commit.</td></tr>
+      <tr><td>doc_events</td><td><code>wm_bridge.on_*</code></td><td>Production Work Plan, WM Actuals / Payment, Salary Slip, Additional Salary (chapter 6).</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- ================================================================ 3 SCP -->
+<section class="chapter" id="s3" data-toc="3|SCP: scouting and crop protection (upande_scp)">
+  <span class="marker">§S3§</span>
+  <div class="chapter-head" style="--chap: var(--scp)">
+    <div class="num">3</div>
+    <div><div class="kicker">Plug-in · crop protection</div><h1>SCP</h1></div>
+    <svg class="leafmark" viewBox="0 0 64 64"><path d="M10 54C10 26 26 10 54 10c0 28-16 44-44 44z" fill="#f6dcc2"/><path d="M10 54L40 24" stroke="#d9822b" stroke-width="2.2"/><circle cx="40" cy="30" r="4" fill="#d9822b"/></svg>
+  </div>
+  <p class="lede">Scouting &amp; Crop Protection: scouts record pests, diseases and traps; thresholds raise alerts; spray plans are built, approved, issued from the chemical store, mixed, sprayed and tracked; re-entry and pre-harvest intervals are timed and announced. React app at <code>/scp_app</code>, routes <code>#/&lt;crop-slug&gt;/&lt;view&gt;</code>.</p>
+
+  <h2 data-toc2="Core doctypes">Core doctypes</h2>
+  <table class="compact">
+    <thead><tr><th style="width:18%">Area</th><th style="width:34%">Doctypes</th><th>Notes</th></tr></thead>
+    <tbody>
+      <tr><td>Scouting</td><td>Scouting Entry (+ Pests / Diseases / Trap / Predators / Weeds / Incidents rows), Crop Scouted, Pest, Plant Disease, Pest Filter, Disease Filter, Scouting Alert, Scout Assignment</td><td>Filters hold low / moderate / high and cumulative-per-ha thresholds. Alert action: Alarming / Spray advised / Scout first / Hot spot; status Open / Acknowledged / Resolved / Converted to plan.</td></tr>
+      <tr><td>Spray plans</td><td><b>Work Order</b> with <code>custom_type = "Application Floor Plan"</code> (AFP), its BOM, Spray Plan Block, Spray Plan Postponement, Spray Application Logsheet (SAL, the only submittable SCP doctype)</td><td>There is no "Spray Plan" doctype: a plan is an ERPNext Work Order, 1:1 with a new BOM for traceability. State lives in <code>Work Order.workflow_state</code>, written by SCP code (no Frappe Workflow).</td></tr>
+      <tr><td>Chemicals &amp; stock</td><td>Spray Product (1:1 sidecar to Item), Active Ingredient MoA, FRAC / IRAC codes, Chemical Transfer Request, Chemical Procurement Cycle, Chemical QR Label</td><td>Spray Product carries <code>reentry_interval_hrs</code> and <code>phi_days</code>. Stock Entry class is overridden (<code>SprayStockEntry</code>).</td></tr>
+      <tr><td>Traps</td><td>Trap (+ Trap Filter, Trap Photo Rule)</td><td>Named <code>{farm} - {trap_number}</code>; types General, FCM, McPhail, Delta and lure types.</td></tr>
+      <tr><td>Sprayers</td><td>Spray Team, Sprayer, Sprayer Movement Session, Sprayer GPS Log, Sprayer Exposure</td><td>GPS track per session; exposure written on SAL submit / cancel.</td></tr>
+      <tr><td>Settings &amp; geo</td><td>Scouting and Crop Protection Settings, Map Settings, Field Unit Automation</td><td>Compliance rule modes Off / Warn / Block (GM override) / Block. Farm, Zone, Bed, Triad live in upande_core.</td></tr>
+    </tbody>
+  </table>
+
+  <h2 data-toc2="Spray plan lifecycle">Spray plan lifecycle</h2>
+  <figure><div data-states="spray"></div>
+    <figcaption><b>Figure 3.1 The seven Work Order states of a spray plan</b> (fixtures; timeline in spray_plan_creator/lifecycle.py). Postponement is allowed up to Chemical Issued; dormant plans in Awaiting Approval can be auto-stopped daily when <code>auto_cancel_enabled</code> is on.</figcaption></figure>
+  <ol class="steps" style="--step: var(--scp)">
+    <li><b>Finding to alert.</b> <code>thresholds_check.run_threshold_check</code> (hourly) compares the latest week's scouting with the Pest / Disease Filter bands and upserts a Scouting Alert per house, kind, observation, stage and ISO week.</li>
+    <li><b>Draft.</b> <code>drafts.create_draft_spray_plan</code> builds the Work Order (production item = the tank-mix item, fg warehouse = greenhouse), runs <code>spray_compliance.api.enforce_on_save</code> (a hard Block throws), creates the plan's BOM and marks the alert "Converted to plan". Classification Curative or Preventive (Preventive needs a reason).</li>
+    <li><b>Submit.</b> <code>bulk.submit_drafts_for_approval</code> (role SCP Spray Plan Creator, farm scope) sets Awaiting Approval.</li>
+    <li><b>Approve.</b> <code>spray_plan_approval.approve_single_work_order</code> (SCP General Manager or SCP Spray Plan Approver in scope) locks the row, re-runs compliance (fails closed), drafts the "Material Transfer for Manufacture" Stock Entry and sets Approved. Approvers get realtime <code>scp:spray_plan</code> events.</li>
+    <li><b>Stock gate.</b> On every Work Order validate, <code>reservations.enforce_stock_gate</code> refuses a plan when stock minus other plans' reservations is short ("Insufficient chemical stock") and names the plans holding it.</li>
+    <li><b>Issue, mix, spray.</b> The store submits the transfer: Chemical Issued. The last chemical scan submits a Manufacture entry: Tank Mix Manufactured. <code>start_spray_session</code>: Spraying In Progress. <code>end_spray_session</code> submits the Material Issue and the SAL, sets Completed and starts the re-entry clock.</li>
+  </ol>
+
+  <h2 data-toc2="Re-entry and harvest safety">Re-entry and harvest safety</h2>
+  <p>The clock starts at the <b>actual end</b> of the spray. <code>reentry.apply_spray_end(wo, ended_at)</code> stores <code>custom_reentry_time</code> = end + the largest <code>reentry_interval_hrs</code> in the tank mix, and <code>custom_harvest_after</code> = end + the largest <code>phi_days</code> (none when PHI is 0). <code>classify()</code> gives <b>no_entry</b> while the REI runs, then <b>harvest_held</b> while the PHI runs, then <b>clear</b>. Notices go to the farm's Production Supervisor roster and the plan owner (bell + email); <code>notify_cleared</code> runs every 10 minutes. <code>get_entry_status(farm, crop)</code> returns one row per house sprayed in the last 30 days and is the documented integration point for a harvest module (chapter 6).</p>
+  <div class="shots2">
+    <figure><div class="shot"><img src="shots/scp_reentry.jpg"></div><figcaption><b>Re-entry board</b> <code>#/avocado/reentry</code>: No entry, Harvest held, Cleared in the last 24 h.</figcaption></figure>
+    <figure><div class="shot"><img src="shots/scp_heatmaps.jpg"></div><figcaption><b>Application Floor Plan</b>: draft batch and plans in progress with their state (Approved, Tank Mix Manufactured, Completed) and ticket.</figcaption></figure>
+    <figure><div class="shot"><img src="shots/scp_dashboard.jpg"></div><figcaption><b>Scouting Dashboard</b> <code>#/avocado/dashboard</code>: scouts, zones, blocks monitored, alerts, activity timeline.</figcaption></figure>
+    <figure><div class="shot"><img src="shots/scp_appplan.jpg"></div><figcaption><b>Application Floor Plan</b> <code>#/potato/application-plan</code>: pick blocks on the farm map (pivots and slices), one spray programme per block.</figcaption></figure>
+  </div>
+
+  <h2 data-toc2="Roles, scope and jobs">Roles, farm scope and scheduled jobs</h2>
+  <p><b>Roles</b> (fixtures/role.json): SCP General Manager, SCP Spray Supervisor, SCP Spray Plan Creator, SCP Spray Plan Approver, SCP Scout, SCP Chemical Store Keeper, SCP Scouting User, SCP Production Supervisor, SCP Farm Manager. <b>Scope</b> is per farm: Farm carries five roster tables (<code>spray_plan_creators</code>, <code>spray_plan_approvers</code>, <code>spray_supervisors</code>, <code>store_keepers</code>, <code>production_supervisors</code>); a rostered user must hold the matching role. Only Administrator and System Manager are unscoped.</p>
+  <table class="compact">
+    <thead><tr><th style="width:22%">Schedule</th><th>Job</th></tr></thead>
+    <tbody>
+      <tr><td><code>*/10 * * * *</code></td><td><code>reentry.notify_cleared</code>; dashboard aggregates prewarm</td></tr>
+      <tr><td>hourly</td><td><code>thresholds_check.run_threshold_check</code>, alert digest, <code>loaning.expire_dormant_requests</code>, chemical progress email, prewarm</td></tr>
+      <tr><td>daily</td><td><code>maintenance.auto_cancel_dormant_plans</code>, trap location refresh, sprayer register, scouting prewarm</td></tr>
+      <tr><td>weekly / daily crons</td><td>Daily scouting report (14:00 UTC), weekly trap report (Mon 05:00), weekly block report (Mon 04:00), FCM Excel (Tue 08:00), lifetime baseline (Sun 22:00)</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- ================================================================ 4 CNP -->
+<section class="chapter" id="s4" data-toc="4|CNP: crop nutrition (upandecnp)">
+  <span class="marker">§S4§</span>
+  <div class="chapter-head" style="--chap: var(--cnp)">
+    <div class="num">4</div>
+    <div><div class="kicker">Plug-in · crop nutrition</div><h1>CNP</h1></div>
+    <svg class="leafmark" viewBox="0 0 64 64"><path d="M10 54C10 26 26 10 54 10c0 28-16 44-44 44z" fill="#cfdcf0"/><path d="M10 54L40 24" stroke="#1c5fa8" stroke-width="2.2"/><path d="M46 40c0 4-3 7-6 7s-6-3-6-7 6-11 6-11 6 7 6 11z" fill="#1c5fa8"/></svg>
+  </div>
+  <p class="lede">Crop Nutrition Planning: a season's fertiliser programme per farm, calculated from block yields, nutrition profiles, the nutrition calendar and leaf analysis; split into monthly block plans; requested from and issued by the store; applied in the field; plus fertigation programmes and the labour those activities need. React app at <code>/nutrition_app</code>.</p>
+
+  <h2 data-toc2="Core doctypes">Core doctypes</h2>
+  <table class="compact">
+    <thead><tr><th style="width:16%">Area</th><th style="width:30%">Doctype</th><th>Purpose and key fields</th></tr></thead>
+    <tbody>
+      <tr><td rowspan="4">Master data</td><td>Nutrition Profile</td><td>A crop linked to a Production Section: compost dose and N%, leaf adjustment %, <b>yield tiers</b> (15T/18T/20T/24T by kg/ha) and <b>nutrient rules</b> (product, nutrient, rate per tonne, bag weight, nutrient %).</td></tr>
+      <tr><td>Fertilizer Product, Leaf Analysis Norm</td><td>Products by nutrient (N, P, K, Ca, Mg, S, Mn, B, Mo, Zn); low / high / midpoint per crop and nutrient.</td></tr>
+      <tr><td>Nutrition Calendar</td><td><code>PC-{farm}-{season}</code>: monthly fertiliser schedule by nutrient, potassium schedule by product, calendar events.</td></tr>
+      <tr><td>Crop Nutrition Planning Settings</td><td>Single: season start, alert days, variance threshold, approval switch, <b>farms</b> table (warehouse, manager, default profile), approvers, labour norms and <code>labour_to_work_management</code>.</td></tr>
+      <tr><td rowspan="3">Planning</td><td>Fertilizer Programme</td><td>Submittable, <code>FP-{season}-####</code>. Scope Entire Farm / Section / Block, block yield data, programme lines, sign-offs; Standard or Micro.</td></tr>
+      <tr><td>Fertilizer Budget</td><td>Budget vs actual (updated from Purchase Receipts).</td></tr>
+      <tr><td>Block Fertilizer Plan</td><td>One line per block, product and month: kg required, dose per tree; status Planned / Issued / Applied / Verified.</td></tr>
+      <tr><td rowspan="3">Execution</td><td>Material Request (ERPNext)</td><td>The <b>store request</b> today, with <code>custom_cost_center</code> = block cost centre. Fertilizer Store Request is kept but superseded.</td></tr>
+      <tr><td>Fertilizer Application</td><td>Submittable: planned vs applied kg, variance, method, applicators table, stock entry.</td></tr>
+      <tr><td>Correction Request</td><td>Pending / Approved / Rejected by CNP Correction Approver; approval cancels and replaces the original.</td></tr>
+      <tr><td>Analysis</td><td>Leaf Analysis</td><td>Submittable, <code>LA-{block}-{season}</code>: nutrient results Deficient / Adequate / Excess.</td></tr>
+      <tr><td>Fertigation</td><td>Fertigation Programme</td><td>One active per section / variety / farm. Rows by cycle (First / Later) and week range: stage, EC, pH, irrigation, base feeding, foliar, drench, PHI days.</td></tr>
+      <tr><td>Labour</td><td>Crop Nutrition Labour Need</td><td>One need per farm, block, activity and period; man-days; WM planner link and state; planned / actual / confirmed / paid cost.</td></tr>
+    </tbody>
+  </table>
+
+  <h2 data-toc2="How a programme is calculated">How a programme is calculated</h2>
+  <figure>
+    <svg viewBox="0 0 760 210">
+      <defs><marker id="an" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,1 L10,5 L0,9z" fill="#1c5fa8"/></marker></defs>
+      <g font-size="10" fill="#1d2a1f">
+        <rect x="6" y="10" width="160" height="54" rx="10" fill="#eef4fb" stroke="#1c5fa8"/><text x="86" y="32" text-anchor="middle" font-family="Poppins" font-weight="600">Block yield</text><text x="86" y="48" text-anchor="middle" font-size="9">previous-year kg/ha (production)</text>
+        <rect x="6" y="80" width="160" height="54" rx="10" fill="#eef4fb" stroke="#1c5fa8"/><text x="86" y="102" text-anchor="middle" font-family="Poppins" font-weight="600">Nutrition Profile</text><text x="86" y="118" text-anchor="middle" font-size="9">tiers + nutrient rules</text>
+        <rect x="6" y="150" width="160" height="54" rx="10" fill="#eef4fb" stroke="#1c5fa8"/><text x="86" y="172" text-anchor="middle" font-family="Poppins" font-weight="600">Leaf Analysis</text><text x="86" y="188" text-anchor="middle" font-size="9">below midpoint / above high</text>
+        <rect x="216" y="44" width="200" height="124" rx="10" fill="#fff" stroke="#1c5fa8" stroke-width="1.6"/>
+        <text x="316" y="64" text-anchor="middle" font-family="Poppins" font-weight="600">calculate_programme</text>
+        <text x="226" y="84" font-size="9">tier from yield; group by section x tier</text>
+        <text x="226" y="100" font-size="9">need/ha = rate_per_tonne x tonnage</text>
+        <text x="226" y="116" font-size="9">- compost netting (if set)</text>
+        <text x="226" y="132" font-size="9">kg/ha = need / (bag x nutrient%) x bag</text>
+        <text x="226" y="148" font-size="9">x area, +/- leaf_adjustment_pct</text>
+        <text x="226" y="162" font-size="9">round half-up to whole kg</text>
+        <rect x="466" y="44" width="130" height="124" rx="10" fill="#eef4fb" stroke="#1c5fa8"/>
+        <text x="531" y="70" text-anchor="middle" font-family="Poppins" font-weight="600">Nutrition</text><text x="531" y="86" text-anchor="middle" font-family="Poppins" font-weight="600">Calendar</text>
+        <text x="531" y="108" text-anchor="middle" font-size="9">annual kg split</text><text x="531" y="122" text-anchor="middle" font-size="9">by month (nutrient;</text><text x="531" y="136" text-anchor="middle" font-size="9">potassium by product)</text>
+        <rect x="640" y="44" width="114" height="124" rx="10" fill="#1c5fa8"/>
+        <text x="697" y="76" text-anchor="middle" font-family="Poppins" font-weight="600" fill="#fff">Programme</text><text x="697" y="92" text-anchor="middle" font-family="Poppins" font-weight="600" fill="#fff">lines</text>
+        <text x="697" y="118" text-anchor="middle" font-size="9" fill="#fff">per block,</text><text x="697" y="132" text-anchor="middle" font-size="9" fill="#fff">product, month:</text><text x="697" y="146" text-anchor="middle" font-size="9" fill="#fff">kg and g / tree</text>
+      </g>
+      <g stroke="#1c5fa8" stroke-width="1.5" fill="none">
+        <path d="M166 37 C 190 37, 190 80, 214 86" marker-end="url(#an)"/><path d="M166 107 L 214 107" marker-end="url(#an)"/><path d="M166 177 C 190 177, 190 135, 214 128" marker-end="url(#an)"/>
+        <path d="M416 106 L 464 106" marker-end="url(#an)"/><path d="M596 106 L 638 106" marker-end="url(#an)"/>
+      </g>
+    </svg>
+    <figcaption><b>Figure 4.1 The programme calculation</b> (utils/calculation_engine.py; Micro programmes use utils/micro_programme.py). Blocks without a same-season leaf analysis are calculated without adjustment and listed in <code>leaf_warning</code>. A Custom Period drops months outside its window; they are not redistributed.</figcaption>
+  </figure>
+
+  <h2 data-toc2="Approval and the block plan lifecycle">Approval and the block plan lifecycle</h2>
+  <figure><div data-states="fp"></div>
+    <figcaption><b>Figure 4.2 Fertilizer Programme Approval</b> (built by <code>utils/approval.build_workflow</code> on migrate; active only when Settings <code>require_programme_approval</code> is on). Each active farm gets its own transition for "Farm Manager &lt;Farm&gt;"; the bare Farm Manager role approves on any farm. Submit also requires every sign-off row signed and product choices made. On submit: one Block Fertilizer Plan per line (Planned) and a Purchase Material Request per short block.</figcaption></figure>
+  <figure><div data-states="bfp"></div>
+    <figcaption><b>Figure 4.3 Block Fertilizer Plan status.</b> Issued is set by <code>integration.mark_plan_issued_from_stock_entry</code> when the store's Stock Entry completes the Material Request; Applied by the Fertilizer Application on submit (variance above <code>variance_threshold_pct</code>, default 15, emails the farm manager). Verified is read as "done" but nothing sets it.</figcaption></figure>
+
+  <h2 data-toc2="The React app and jobs">The React app <code>/nutrition_app</code> and scheduled jobs</h2>
+  <p>Routes <code>#/&lt;view&gt;?farm=&amp;open=&lt;doctype&gt;/&lt;name&gt;</code>. Views: overview, programmes (step-by-step builder: pull blocks, products, calculate, send, sign, workflow, submit), plans, budgets, applications, store-requests, corrections, attendance (applicator register), labour (needs vs Work Management), leaf, calendars, profiles, norms, fertigation, <b>blocks</b> (production's blocks with their figures), products, settings. Shaded columns on list pages are production's context (<code>ctx_*</code>).</p>
+  <div class="shots2">
+    <figure><div class="shot"><img src="shots/cnp_home.jpg"></div><figcaption><b>Overview</b>: applied %, fertiliser planned, overdue plans, cost vs budget; due next and overdue.</figcaption></figure>
+    <figure><div class="shot"><img src="shots/cnp_programmes.jpg"></div><figcaption><b>Programmes</b>: one per farm and season, scope, blocks, hectares and state.</figcaption></figure>
+    <figure><div class="shot"><img src="shots/cnp_blocks.jpg"></div><figcaption><b>Blocks</b>: area, trees, variety, stage and week from production (<code>units_context</code>), with plans applied and last leaf sample.</figcaption></figure>
+    <figure><div class="shot"><img src="shots/cnp_applications.jpg"></div><figcaption><b>Applications</b>: planned vs applied kg per block, applicators (masked), production context columns.</figcaption></figure>
+    <figure><div class="shot"><img src="shots/cnp_fertigation.jpg"></div><figcaption><b>Fertigation</b>: one programme per section / variety / farm, with blocks growing it.</figcaption></figure>
+    <figure><div class="shot"><img src="shots/cnp_labour.jpg"></div><figcaption><b>Labour</b>: needed, planned, done, confirmed, paid. On Mutara no labour norms are set yet, so nothing counts.</figcaption></figure>
+  </div>
+  <table class="compact">
+    <thead><tr><th style="width:36%">Daily job</th><th>What it does</th></tr></thead>
+    <tbody>
+      <tr><td><code>alerts.check_upcoming_applications</code></td><td>Emails each farm manager the Planned plans due within <code>upcoming_alert_days</code> (default 14).</td></tr>
+      <tr><td><code>alerts.check_low_stock</code></td><td>Compares Bin stock in the farm warehouse with the latest submitted programme's totals.</td></tr>
+      <tr><td><code>alerts.check_missed_applications</code></td><td>Planned plans whose month has passed.</td></tr>
+      <tr><td><code>labour.scheduled_sync</code></td><td>Recompute labour needs, push to and pull from Work Management (chapter 6).</td></tr>
+    </tbody>
+  </table>
+  <p><b>Roles</b>: CNP Agronomist (main role), CNP Farm Manager, CNP Correction Approver, Field Worker, Storekeeper, and one "&lt;Farm&gt; Agronomist" per farm in Settings. Farm scoping (utils/farm_permissions.py) applies to programmes, plans, budgets, applications, calendars, leaf analyses and store requests: "&lt;Farm&gt; Agronomist" and "Farm Manager &lt;Farm&gt;" are limited to their farm; bare Farm Manager and System Manager see all.</p>
+</section>
+
+<!-- ================================================================ 5 WM -->
+<section class="chapter" id="s5" data-toc="5|Work Management (work_management)">
+  <span class="marker">§S5§</span>
+  <div class="chapter-head" style="--chap: var(--wm)">
+    <div class="num">5</div>
+    <div><div class="kicker">Plug-in · labour, cash and payroll</div><h1>Work Management</h1></div>
+    <svg class="leafmark" viewBox="0 0 64 64"><path d="M10 54C10 26 26 10 54 10c0 28-16 44-44 44z" fill="#f3d3e1"/><path d="M10 54L40 24" stroke="#c2477d" stroke-width="2.2"/><circle cx="44" cy="40" r="7" fill="none" stroke="#c2477d" stroke-width="2.4"/></svg>
+  </div>
+  <p class="lede">The work management command centre: plan task work against a budget, assign crews, capture actuals per worker per day, and pay workers through payroll. It needs upande_core and HRMS, not production; production and CNP feed it through the bridge.</p>
+
+  <h2 data-toc2="The pipeline">The pipeline</h2>
+  <figure><div data-states="wm"></div>
+    <figcaption><b>Figure 5.1 The five approval chains</b> (default stages seeded from <code>approvals.CATALOGUE</code>; each stage's role, scope and on/off are configured in Work Management Settings, and <code>build_workflows()</code> rewrites the Workflows on migrate). Every chain also has Rejected with a Re-submit action. A Paid payment can still be cancelled.</figcaption></figure>
+  <div class="cols">
+    <div class="card" style="--c: var(--wm)"><h4>Plan</h4><ul>
+      <li><b>Work Management Master Plan</b> (WMMP-): a farm's period budget of activities: man-days, quantity, rate, cost, team leader. Approved plans give <b>headroom</b> that planners draw down.</li>
+      <li><b>Work Management Planner</b> (WM-{farm}-): one task on one or more blocks for a date range: quantity, daily target, people per day, person-days, cost. Status Planning / Assigned / Actuals / Closed.</li></ul></div>
+    <div class="card" style="--c: var(--wm)"><h4>Staff and capture</h4><ul>
+      <li><b>Work Management Assigner</b> (WMA-): the crew for an approved planner (Work Assignment Employee rows; Active / Left).</li>
+      <li><b>Work Management Actuals</b> (WMAC-): one row per person-day (Work Actuals Employee: quantity, hours, amount). <code>duplicate_guard</code>: one worker, one day, one task; nobody approves their own entry.</li></ul></div>
+    <div class="card" style="--c: var(--wm)"><h4>Rates</h4><ul>
+      <li>Task custom fields <code>custom_rate</code>, <code>custom_uom</code>, <code>custom_daily_target</code>; changing them needs the <code>set_rates</code> capability.</li>
+      <li><b>Work Task Rate</b> (WTR-): effective-dated rate history written by <code>rates.task_on_update</code>; <b>Work Rate Recalc Run</b> for corrections.</li></ul></div>
+    <div class="card" style="--c: var(--wm)"><h4>Pay</h4><ul>
+      <li><b>Pay workers</b> creates one <b>Work Management Payment</b> per worker per completed pay week (Unpaid) and at once raises and submits an HRMS <b>Additional Salary</b>.</li>
+      <li>Salary Slip submit marks the payment <b>Paid</b> and the actuals rows paid. There is no cash payout path inside WM.</li>
+      <li><b>Payroll Check</b>: optional Farm / HR / GM review before sending; the payroll pack emails a breakdown when a Payroll Entry reaches "Pending Accounts".</li></ul></div>
+  </div>
+
+  <h2 data-toc2="Pages, roles and jobs">Pages, roles and jobs</h2>
+  <table class="compact">
+    <thead><tr><th style="width:18%">Route</th><th style="width:16%">Page</th><th>What it does (endpoint)</th></tr></thead>
+    <tbody>
+      <tr><td><code>/work-management</code></td><td>Command Centre</td><td>Planned vs staffed vs delivered, field intelligence, master plans' progress and money (<code>wm_dashboard</code>).</td></tr>
+      <tr><td><code>/work-planner</code></td><td>Planner</td><td>New request, my requests, master plan, rates, team leaders (<code>wm_planner</code>, <code>wm_masterplan</code>, <code>wm_rates</code>).</td></tr>
+      <tr><td><code>/work-assigner</code></td><td>Assigner</td><td>Staff approved plans with workers and route them through approval (<code>wm_assigner</code>).</td></tr>
+      <tr><td><code>/work-actuals</code></td><td>Actuals</td><td>Enter work per worker per day, approvals, close requests, off-day requests, history (<code>wm_actuals</code>).</td></tr>
+      <tr><td><code>/work-payment</code></td><td>Payment</td><td>Payroll checks, pay workers, awaiting payroll, issues, history, audit (<code>wm_payment</code>).</td></tr>
+    </tbody>
+  </table>
+  <div class="shots2">
+    <figure><div class="shot"><img src="shots/wm_home.jpg"></div><figcaption><b>Command Centre</b> <code>/work-management</code>.</figcaption></figure>
+    <figure><div class="shot"><img src="shots/wm_planner.jpg"></div><figcaption><b>Planner</b> <code>/work-planner</code>: farm, blocks, task, quantity and period with a live crew-size and cost estimate.</figcaption></figure>
+  </div>
+  <p><b>Roles</b>: WM ships no roles of its own. Each approval stage names a role (default System Manager); <code>sync_roles()</code> grants it to the users listed as stage approvers. Capabilities (<code>edit_master_plan</code>, <code>set_rates</code>, <code>send_payment</code>, <code>enter_work</code>, <code>repair_payments</code>, <code>handle_payments</code>) map to roles in Settings. <b>Jobs</b>: daily <code>rates.sync_active_periods</code> only; production's <code>*/15</code> reconcile and CNP's daily labour sync act on WM from outside. The payroll pack is enqueued from the Payroll Entry event.</p>
+  <div class="box note"><span class="t">Not wired yet</span><p><code>labour_sources.get_labour_demand</code> (the reader of the <code>work_management_labour_sources</code> hook) is whitelisted and tested, but no WM screen calls it yet; CNP's weekly demand reaches WM through planner "submit" instead. <span class="inf">INFERRED</span> the master-plan UI wiring is unfinished (module added in the latest WM commit).</p></div>
+</section>
+
+<!-- ================================================================ 6 INTEGRATIONS -->
+<section class="chapter" id="s6" data-toc="6|Every integration point">
+  <span class="marker">§S6§</span>
+  <div class="chapter-head" style="--chap: var(--leaf)">
+    <div class="num">6</div>
+    <div><div class="kicker">Contracts, both directions</div><h1>Every integration point</h1></div>
+    <svg class="leafmark" viewBox="0 0 64 64"><path d="M10 54C10 26 26 10 54 10c0 28-16 44-44 44z" fill="#cfe5c6"/><path d="M10 54L40 24M30 34l12 4M24 40l4 12" stroke="#2e7d32" stroke-width="2.2" fill="none"/></svg>
+  </div>
+  <p class="lede">The catalogue first, then one diagram per integration. The column "Without the other app" is what to say in training when somebody asks "what if X is not installed?".</p>
+
+  <h2 data-toc2="Catalogue">Catalogue</h2>
+  <table class="compact">
+    <thead><tr><th style="width:9%">Dir.</th><th style="width:22%">Contract</th><th style="width:20%">Where</th><th style="width:27%">Payload</th><th>Without the other app</th></tr></thead>
+    <tbody>
+      <tr><td class="dir"><span class="tag cnp">CNP</span>→<span class="tag prod">Prod</span></td><td><code>production_nav</code> hook</td><td>P <code>api/production.py: plugin_nav</code> in <code>get_bootstrap</code></td><td><code>[{group, label, icon, url, doctype, section_flag}]</code>; dropped without read permission on <code>doctype</code> or when no section has the flag</td><td>No Crop Nutrition sidebar group</td></tr>
+      <tr><td class="dir"><span class="tag cnp">CNP</span>→<span class="tag prod">Prod</span></td><td><code>production_record_doctypes</code></td><td>P <code>api/record.py: record_doctypes</code></td><td>List of 14 CNP doctypes the record modal may open</td><td>The modal refuses CNP doctypes</td></tr>
+      <tr><td class="dir"><span class="tag cnp">CNP</span>→<span class="tag prod">Prod</span></td><td><code>production_protocol_feeding</code></td><td>P <code>logic/protocols.py: _feeding</code>; CNP <code>fertigation.protocol_feeding</code></td><td><code>fn(section, variety, farm) → {rows, source:{label,url}}</code> or None; last answer wins</td><td>Protocol shows no feeding</td></tr>
+      <tr><td class="dir"><span class="tag cnp">CNP</span>→<span class="tag prod">Prod</span></td><td><code>production_unit_activity</code></td><td>P <code>logic/plugins.py: unit_activity</code> in <code>get_unit</code>; CNP <code>contract.unit_activity</code></td><td><code>fn(unit, limit) → [{date, title, detail, source, url}]</code>, merged, newest first, max 20</td><td><code>plugin_activity: []</code>, section hidden</td></tr>
+      <tr><td class="dir"><span class="tag prod">Prod</span>→<span class="tag cnp">CNP</span></td><td><code>units_context(names)</code></td><td>P <code>logic/plugins.py</code>; CNP <code>production.context()</code> (only caller)</td><td><code>{unit: {unit_name, farm, section, section_name, production_section, variety, area_ha, plant_count, cycle, cycle_status, current_stage, cycle_week, days_to_harvest, labour}}</code></td><td>CNP returns <code>{}</code> on an older production; columns empty</td></tr>
+      <tr><td class="dir"><span class="tag prod">Prod</span>→<span class="tag cnp">CNP</span></td><td>Master data</td><td>CNP <code>production.py</code> (only reader)</td><td><code>block(name)</code>: name, section, farm, area_ha, tree_count, variety, planting_year, previous_year_yield_kg_ha, cost_center, crop</td><td>CNP cannot be installed (<code>required_apps</code>)</td></tr>
+      <tr><td class="dir"><span class="tag cnp">CNP</span>→<span class="tag prod">Prod</span></td><td>Casual Labour Attendance</td><td>CNP <code>production.mark_attendance</code>, <code>attendance_status</code></td><td>One row per employee per day: status, farm, note "Block &lt;name&gt;", marked_by</td><td>(production always present)</td></tr>
+      <tr><td class="dir"><span class="tag cnp">CNP</span>→<span class="tag prod">Prod</span></td><td>Section flag <code>uses_crop_nutrition</code></td><td>CNP <code>install.ensure_section_flag</code></td><td>Check on Production Section</td><td>Production ignores a missing column</td></tr>
+      <tr><td class="dir"><span class="tag cnp">CNP</span>→<span class="tag prod">Prod</span></td><td>Fertiliser cost on the block (implicit)</td><td>P <code>analytics._inputs_by_cc</code></td><td>GL expense on the block cost centre from Material Issue Stock Entries made from CNP Material Requests</td><td>No other path</td></tr>
+      <tr><td class="dir"><span class="tag cnp">CNP</span>→<span class="tag wm">WM</span></td><td>Labour needs to Planner</td><td>CNP <code>labour.push</code> via P <code>wm_bridge.call("planner","submit")</code></td><td>Task per activity under the farm's WM project; quantity, dates, blocks</td><td>Needs stored, not pushed; <code>pull()</code> returns zeros</td></tr>
+      <tr><td class="dir"><span class="tag wm">WM</span>→<span class="tag cnp">CNP</span></td><td><code>work_management_labour_sources</code></td><td>WM <code>labour_sources.collect</code>; CNP <code>labour.wm_labour_demand</code></td><td><code>fn(farm, period_from, period_to) → [{task, task_subject, work_qty, man_days, uom, source, detail}]</code>; WM adds rate and cost</td><td>WM: empty demand (each source guarded)</td></tr>
+      <tr><td class="dir"><span class="tag prod">Prod</span>→<span class="tag wm">WM</span></td><td>Plan → Planner, work → Assigner + Actuals</td><td>P <code>wm_bridge.on_plan_update</code>, <code>before_task_work</code>, <code>push_actuals</code></td><td><code>Work Plan Task.wm_planner / wm_assigner</code>; <code>Casual Labour Work.wm_actuals</code>; <code>Field Operation.wm_task</code></td><td>Built-in only: production pay run, attendance, rate periods</td></tr>
+      <tr><td class="dir"><span class="tag wm">WM</span>→<span class="tag prod">Prod</span></td><td>Decisions and pay back</td><td>P <code>on_wm_actuals</code>, <code>on_wm_payment</code>, <code>on_salary_slip</code>, <code>on_additional_salary_cancel</code>, <code>watch_request</code>, <code>scheduled_reconcile</code></td><td>CONFIRMED → work submitted; Rejected → Sent Back; paid → <code>paid</code>, <code>paid_on</code>, <code>payroll_reference</code></td><td>doc_events on WM doctypes never fire</td></tr>
+      <tr><td class="dir"><span class="tag prod">Prod</span>→<span class="tag scp">SCP</span></td><td>Crop of a station</td><td>SCP <code>common/planting.py: crops_for_stations</code></td><td><code>Warehouse.custom_production_unit</code> → open Production Crop Cycle → item → Crop Scouted</td><td>Falls back to <code>Warehouse.custom_crop</code></td></tr>
+      <tr><td class="dir"><span class="tag prod">Prod</span>→<span class="tag scp">SCP</span></td><td>Crop stage on the spray ticket</td><td>SCP <code>spray_ticket._live_cycle</code></td><td>Cycle <code>current_stage</code>, <code>variety</code>, <code>item</code></td><td>Lines show a hint; <span class="inf">INFERRED</span> ticket cannot reach 100%</td></tr>
+      <tr><td class="dir"><span class="tag scp">SCP</span>→people</td><td>Re-entry notices</td><td>SCP <code>reentry.notify_sprayed</code>, <code>notify_cleared</code> (*/10)</td><td>"No entry until ...", "safe to re-enter", "harvest may resume"</td><td>Notices only; no data in production</td></tr>
+      <tr><td class="dir"><span class="tag scp">SCP</span>→?</td><td><code>get_entry_status(farm, crop)</code></td><td>SCP <code>spray_plan_creator/reentry.py</code></td><td><code>[{house, house_label, farm, status, reentry_time, harvest_after, work_order, ended_at, cleared_at, products}]</code></td><td>Offered; production does not read it yet</td></tr>
+      <tr><td class="dir"><span class="tag scp">SCP</span>→<span class="tag prod">Prod</span></td><td>Chemical cost on the block</td><td>P <code>blockcost.links</code>, GL on cost centre</td><td>Stock Entries on the cost centre named like the block warehouse</td><td>No other path</td></tr>
+      <tr><td class="dir"><span class="tag scp">SCP</span>→<span class="tag prod">Prod</span></td><td>Farm map geometry</td><td>P <code>farm_map.py</code></td><td>Map Settings, Zone / Bed GeoJSON, read when present</td><td>Guarded by table / app checks</td></tr>
+    </tbody>
+  </table>
+
+  <h2 data-toc2="Production and CNP">Production and CNP</h2>
+  <figure><div data-seq="bootstrap"></div><figcaption><b>Figure 6.1 Plug-in sidebar</b> (<code>production_nav</code>). The same pattern serves <code>production_record_doctypes</code>: a list read with <code>get_hooks</code>, unioned with production's own.</figcaption></figure>
+  <figure><div data-seq="activity"></div><figcaption><b>Figure 6.2 "From other apps" on a block</b> (<code>production_unit_activity</code>). The hook is generic: SCP could answer it with sprays and re-entry (not done yet).</figcaption></figure>
+  <figure><div data-seq="feeding"></div><figcaption><b>Figure 6.3 Feeding on a protocol</b> (<code>production_protocol_feeding</code>). Production no longer stores feeding; CNP's Fertigation Programme is the source.</figcaption></figure>
+  <figure><div data-seq="context"></div><figcaption><b>Figure 6.4 Production context on CNP pages</b> (<code>units_context</code>, production's read API; it never writes).</figcaption></figure>
+  <figure><div data-seq="stock"></div><figcaption><b>Figure 6.5 Inputs reach the block's cost through the GL</b>, not through a hook. Planned programme cost and the CNP budget do not reach production (proposed <code>production_unit_costs</code> hook).</figcaption></figure>
+
+  <h2 data-toc2="Labour: CNP, production and Work Management">Labour: CNP, production and Work Management</h2>
+  <figure><div data-seq="cnpLabour"></div><figcaption><b>Figure 6.6 CNP labour needs into Work Management</b> (upandecnp/labour.py; work_management/labour_sources.py). Only activities that have a labour norm in CNP Settings produce labour. Push errors run in a savepoint and are stored in <code>wm_note</code>.</figcaption></figure>
+  <figure><div data-seq="wmBridge"></div><figcaption><b>Figure 6.7 The production ↔ Work Management bridge</b> (production/logic/wm_bridge.py, "jigsaw mode"). <code>wm_active()</code> = WM installed and <code>Production Settings.labour_mode == "Automatic"</code>. Mutara runs "Built-in only" today.</figcaption></figure>
+
+  <h2 data-toc2="SCP and production">SCP and production</h2>
+  <figure><div data-seq="scpCrop"></div><figcaption><b>Figure 6.8 Which crop is in a house?</b> SCP keeps no planting record; it reads production's cycles when production is installed.</figcaption></figure>
+  <figure><div data-seq="reentry"></div><figcaption><b>Figure 6.9 Re-entry and harvest safety.</b> Production's own Activity Rules (e.g. "Not within 7 days after a Spraying operation" on Harvesting) are a separate, production-side check.</figcaption></figure>
+</section>
+
+<!-- ================================================================ 7 WALKTHROUGHS -->
+<section class="chapter" id="s7" data-toc="7|End-to-end walkthroughs">
+  <span class="marker">§S7§</span>
+  <div class="chapter-head" style="--chap: var(--leaf)">
+    <div class="num">7</div>
+    <div><div class="kicker">Stories to tell in training</div><h1>End-to-end walkthroughs</h1></div>
+    <svg class="leafmark" viewBox="0 0 64 64"><path d="M10 54C10 26 26 10 54 10c0 28-16 44-44 44z" fill="#cfe5c6"/><path d="M10 54L40 24" stroke="#2e7d32" stroke-width="2.2"/></svg>
+  </div>
+
+  <h2 data-toc2="A. A block from planting to cost">A. A block from planting to cost on the block</h2>
+  <p>Example: avocado block PH1-AV1B1 in section Phases on Mutara. App tags show who does each step.</p>
+  <ol class="steps">
+    <li><span class="tag prod">Production</span> <b>The block exists.</b> A manager creates Production Unit PH1-AV1B1 under group "Phase 1" (5 ha, trees, GeoJSON). <code>units.ensure_unit_cost_center</code> creates its cost centre; Settings &gt; Block links checks that warehouse and cost centre share a name (SCP depends on that).</li>
+    <li><span class="tag prod">Production</span> <b>Planting.</b> A Production Crop Cycle (Season, variety Hass, protocol version, start date, area, plants). The daily job keeps <code>current_stage</code> fresh; flags show drift.</li>
+    <li><span class="tag prod">Production</span> <b>Protocol.</b> The cycle follows the Active protocol version. Its feeding section is read live from CNP's Fertigation Programme for section / variety / farm (<code>production_protocol_feeding</code>).</li>
+    <li><span class="tag cnp">CNP</span> <b>Programme.</b> The agronomist builds the season's Fertilizer Programme: pulls the blocks (CNP <code>production.block()</code> reads area, trees, variety and last year's yield from Production Harvest), chooses products, calculates, collects sign-offs and sends it through Draft → Pending Consultant → Pending Farm Manager → Approved.</li>
+    <li><span class="tag cnp">CNP</span> <b>Block plans.</b> Submit creates one Block Fertilizer Plan per block, product and month (Planned) and purchase Material Requests for short blocks. <code>on_plan_change</code> recomputes the block's labour needs.</li>
+    <li><span class="tag cnp">CNP</span> + ERPNext <b>Store request.</b> For the month, <code>create_store_request</code> raises a Material Request (Material Issue) with <code>custom_cost_center</code> = the block's cost centre. The store submits the Stock Entry; <code>mark_plan_issued_from_stock_entry</code> sets the plan to Issued. GL: expense on PH1-AV1B1's cost centre.</li>
+    <li><span class="tag cnp">CNP</span> <b>Application.</b> The supervisor marks applicators present (writes production's Casual Labour Attendance) and records the Fertilizer Application: applied kg, variance, method. The plan becomes Applied; the block drawer in production shows "Fertiliser applied" under "From other apps".</li>
+    <li><span class="tag cnp">CNP</span> → <span class="tag wm">WM</span> <b>Labour planned.</b> The labour norm turns the plan into man-days; <code>push()</code> submits a Work Management Planner for the farm's "Fertiliser application" Task; WM's approvers approve it.</li>
+    <li><span class="tag wm">WM</span> <b>Crew and actuals.</b> The planner is staffed in the Assigner, the crew's person-days are entered in Actuals and approved to CONFIRMED. <code>pull()</code> brings planned, actual, confirmed and paid cost back onto the Labour Need.</li>
+    <li><span class="tag wm">WM</span> + HRMS <b>Paid.</b> Pay workers creates a Work Management Payment per worker per week (Unpaid) and an Additional Salary; when the Salary Slip is submitted the payment becomes Paid and the actuals rows paid.</li>
+    <li><span class="tag prod">Production</span> <b>Cost on the block.</b> Block Costs shows the fertiliser via GL on the cost centre. Labour on the block in production counts approved <b>Casual Labour Work</b>; labour paid through CNP's WM planners is not a Casual Labour Work row, so it is not in production's labour cost per block today (gap 3 in the contract).</li>
+  </ol>
+  <div class="box warn"><span class="t">Alternative labour road</span><p>If the fertiliser round is planned in production instead (a "Fertiliser Application" task on the Weekly Plan) and <code>labour_mode = Automatic</code>, the bridge in Figure 6.7 carries it: plan → WM Planner, crew work → Assigner + Actuals, CONFIRMED → Casual Labour Work submitted, Salary Slip → paid flags. That labour <i>does</i> land in production's block costs. With "Built-in only" (Mutara today), production's own approval and Casual Labour Pay Run pay it.</p></div>
+
+  <h2 data-toc2="B. A scouting finding to a safe harvest">B. A scouting finding to a safe harvest</h2>
+  <ol class="steps" style="--step: var(--scp)">
+    <li><span class="tag scp">SCP</span> <b>Scout.</b> A scout records thrips in a house on the phone (Scouting Entry with Pests rows, GPS). <code>planting.crops_for_stations</code> resolves the crop from production's open cycle on the house's Production Unit.</li>
+    <li><span class="tag scp">SCP</span> <b>Alert.</b> The hourly threshold check finds the count above the Pest Filter's high band: a Scouting Alert "Spray advised" (Open).</li>
+    <li><span class="tag scp">SCP</span> <b>Plan.</b> A spray plan creator drafts an Application Floor Plan from the alert: tank mix, rates, water, blocks. Compliance rules check target match, MoA rotation, max sprays and tank-mix compatibility (Warn or Block). The alert becomes "Converted to plan".</li>
+    <li><span class="tag scp">SCP</span> <b>Approve and issue.</b> Submitted to Awaiting Approval; an approver for that farm approves (compliance re-run, stock gate passes); the store submits the chemical transfer (Chemical Issued) on the block's cost centre.</li>
+    <li><span class="tag scp">SCP</span> <b>Mix and spray.</b> Chemical scans make the tank mix; the spray session tracks the sprayers' GPS; ending it issues the chemicals, submits the logsheet and sets Completed.</li>
+    <li><span class="tag scp">SCP</span> <b>Re-entry.</b> <code>apply_spray_end</code> computes no-entry-until (largest REI) and harvest-from (largest PHI). Supervisors get "No entry until 14:00. Harvest from 9 Dec"; later "safe to re-enter" and "harvest may resume". The Re-entry board shows the house as No entry, then Harvest held, then cleared.</li>
+    <li><span class="tag prod">Production</span> <b>Harvest safety today.</b> Production's Activity Rules refuse a harvest task within the configured days after a Spraying operation recorded <i>in production</i>, and the protocol skips cultural activities inside their PHI. Production does not yet read SCP's <code>get_entry_status</code>; the proposed <code>production_harvest_holds</code> hook would let <code>save_harvest</code> and <code>logic/rules.py</code> warn or block inside either app's interval.</li>
+    <li><span class="tag prod">Production</span> <b>Cost.</b> The chemical Stock Entries carry the block's cost centre, so Block Costs shows them as inputs.</li>
+  </ol>
+</section>
+
+<!-- ================================================================ 8 GAPS -->
+<section class="chapter" id="s8" data-toc="8|Gaps, traps and things to verify">
+  <span class="marker">§S8§</span>
+  <div class="chapter-head" style="--chap: var(--warn)">
+    <div class="num" style="color:#9a5b00">8</div>
+    <div><div class="kicker">Be honest in training</div><h1>Gaps, traps and things to verify</h1></div>
+  </div>
+  <h2 data-toc2="Known gaps (by design, not done yet)">Known gaps (from the contract document)</h2>
+  <ol>
+    <li><b>Harvest safety from SCP and fertigation.</b> Nothing records when a foliar or drench feed went on a block (<code>Fertigation Programme Row.pre_harvest_interval_days</code> exists), and production does not read SCP's <code>get_entry_status</code>. Proposed hook: <code>production_harvest_holds(units, on_date) → {unit: {until, reason, source}}</code>.</li>
+    <li><b>Planned fertiliser cost in production.</b> Only issued stock reaches block costing (GL). Proposed hook: <code>production_unit_costs(units, from, to) → {unit: {planned, actual, source}}</code>.</li>
+    <li><b>Applications as production work.</b> Applicators are marked as attendance only, so fertiliser labour is not Casual Labour Work on the block. Overlaps the CNP → WM labour module; to be decided there.</li>
+    <li><b>Stage-driven nutrition.</b> CNP plans by calendar month; production knows each cycle's stage and week. Calendar events could follow production stages.</li>
+    <li><b>SCP on the block.</b> <code>production_unit_activity</code> is generic; SCP does not answer it yet (sprays, re-entry on the block drawer).</li>
+    <li><b>WM labour demand screen.</b> <code>get_labour_demand</code> exists but no WM screen calls it yet. <span class="inf">INFERRED</span></li>
+  </ol>
+  <h2 data-toc2="Traps found while reading the code">Traps found while reading the code</h2>
+  <table class="compact">
+    <thead><tr><th style="width:26%">Where</th><th>What</th></tr></thead>
+    <tbody>
+      <tr><td>upande_scp <code>hooks.py</code> lines 216 and 529</td><td><code>permission_query_conditions</code> is assigned twice; the second dict replaces the first, so the Chemical Transfer Request row-level query (<code>loaning_v2.permission_query</code>) is not registered. <span class="inf">INFERRED</span> CTR rows may be readable over REST beyond the intended farms.</td></tr>
+      <tr><td>upandecnp <code>install.set_site_config</code></td><td>Sets <code>ignore_csrf = 1</code> for the whole site on install (for the token-based field app). Worth a security decision per site.</td></tr>
+      <tr><td>CNP Block Fertilizer Plan</td><td>Status Verified is read as done but nothing sets it. The Block Plans list on Mutara shows progress 25 on Applied plans in the seeded demo data <span class="inf">INFERRED</span>: likely seeded without the status hooks; check before demoing progress.</td></tr>
+      <tr><td>CNP Fertilizer Store Request</td><td>Superseded by ERPNext Material Request; the doctype and its fixture states remain. Teach Material Request.</td></tr>
+      <tr><td>WM Work Management Payment</td><td>Marked submittable but its docstatus never leaves 0 by design; state lives in the workflow (Unpaid / Paid / Cancelled).</td></tr>
+      <tr><td>SCP spray plan submit</td><td><code>submit_drafts_for_approval</code> sets docstatus 1 and the state by SQL, deliberately bypassing ERPNext's Work Order <code>on_submit</code>.</td></tr>
+      <tr><td>Production on Mutara</td><td><code>labour_mode</code> = Built-in only, so the WM bridge does not run on the demo site; CNP has no labour norms, so its Labour page is empty. Set both before demoing chapter 6's labour figures.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- ================================================================ 9 GLOSSARY -->
+<section class="chapter" id="s9" data-toc="9|Glossary">
+  <span class="marker">§S9§</span>
+  <div class="chapter-head" style="--chap: var(--leaf)">
+    <div class="num">9</div>
+    <div><div class="kicker">Words used in the apps</div><h1>Glossary</h1></div>
+  </div>
+  <table class="compact">
+    <thead><tr><th style="width:22%">Term</th><th style="width:7%">App</th><th>Meaning</th></tr></thead>
+    <tbody>
+      <tr><td>AFP (Application Floor Plan)</td><td><span class="tag scp">SCP</span></td><td>A spray plan: an ERPNext Work Order with <code>custom_type = "Application Floor Plan"</code> and its own BOM.</td></tr>
+      <tr><td>Activity Rule</td><td><span class="tag prod">Prod</span></td><td>Production Activity Rule: Not in stage / Only in stage / Not within days before harvest / Not within days after operation; Block or Warn.</td></tr>
+      <tr><td>Additional Salary</td><td><span class="tag wm">WM</span></td><td>HRMS record WM raises per payment run so the amount lands on the worker's Salary Slip.</td></tr>
+      <tr><td>Assigner</td><td><span class="tag wm">WM</span></td><td>Work Management Assigner: the crew for an approved planner.</td></tr>
+      <tr><td>Block / Production Unit</td><td><span class="tag prod">Prod</span></td><td>A leaf unit of the place tree; groups are Pivot, Phase. Has area, plants, cost centre, warehouse.</td></tr>
+      <tr><td>Block Fertilizer Plan</td><td><span class="tag cnp">CNP</span></td><td>One block, product and month of a programme: Planned → Issued → Applied.</td></tr>
+      <tr><td>Bridge / jigsaw mode</td><td><span class="tag prod">Prod</span>/<span class="tag wm">WM</span></td><td><code>wm_bridge.py</code>: production stays the screen; WM planner, assigner and actuals mirror it when <code>labour_mode</code> is Automatic.</td></tr>
+      <tr><td>Casual Labour Work</td><td><span class="tag prod">Prod</span></td><td>One person's quantity on one task, qty x rate = pay value; Pending → Checked → Approved / Sent Back. The farm's word follows <code>labour_term</code> (Casual Labourers or Value Adders).</td></tr>
+      <tr><td>CONFIRMED</td><td><span class="tag wm">WM</span></td><td>Terminal state of Work Management Actuals: the work is approved and payable.</td></tr>
+      <tr><td>Crop Cycle</td><td><span class="tag prod">Prod</span></td><td>Production Crop Cycle: one crop on a block; Season or Planting; Planned / Active / Harvesting / Closed.</td></tr>
+      <tr><td>Crop Scouted</td><td><span class="tag scp">SCP</span></td><td>SCP's crop record; <code>production_items</code> maps production items to it.</td></tr>
+      <tr><td>Fertigation Programme</td><td><span class="tag cnp">CNP</span></td><td>Week-by-week feeding and watering per section / variety / farm (EC, pH, base feeding, foliar, drench, PHI).</td></tr>
+      <tr><td>Fertilizer Programme</td><td><span class="tag cnp">CNP</span></td><td>A season's feeding plan for a farm (or section / block), calculated, signed off, approved, then split into block plans.</td></tr>
+      <tr><td>get_hooks</td><td>Frappe</td><td><code>frappe.get_hooks(name)</code> returns a hook's values from installed apps only; the basis of the plug-in model.</td></tr>
+      <tr><td>Headroom</td><td><span class="tag wm">WM</span></td><td>What is left of an approved master plan line that planners can still draw.</td></tr>
+      <tr><td>Labour Need / norm</td><td><span class="tag cnp">CNP</span></td><td>Man-days an activity needs on a block in a period; a norm says man-days per ha, tree, kg or application.</td></tr>
+      <tr><td>Leaf Analysis</td><td><span class="tag cnp">CNP</span></td><td>Lab results per block and season; adjusts the programme up or down by <code>leaf_adjustment_pct</code>.</td></tr>
+      <tr><td>Master Plan</td><td><span class="tag wm">WM</span></td><td>A farm's period budget of activities (man-days, quantity, rate, cost).</td></tr>
+      <tr><td>Nutrition Profile / Calendar</td><td><span class="tag cnp">CNP</span></td><td>Crop rules and yield tiers / monthly split of the year's nutrients.</td></tr>
+      <tr><td>PHI</td><td><span class="tag scp">SCP</span>/<span class="tag prod">Prod</span></td><td>Pre-harvest interval: days after a spray (or feed) before harvest. SCP: <code>Spray Product.phi_days</code>.</td></tr>
+      <tr><td>Planner</td><td><span class="tag wm">WM</span></td><td>Work Management Planner: one task on blocks for a period, with crew size and cost.</td></tr>
+      <tr><td>Plug-in</td><td>all</td><td>An app that adds to production through hooks (<code>production_nav</code>, <code>production_record_doctypes</code>, <code>production_protocol_feeding</code>, <code>production_unit_activity</code>).</td></tr>
+      <tr><td>Production Section</td><td><span class="tag prod">Prod</span></td><td>Part of a farm run as one unit (Phases, Pivots); not a crop. <code>crop_key</code> appears in routes.</td></tr>
+      <tr><td>Protocol</td><td><span class="tag prod">Prod</span></td><td>Production Protocol: versioned recipe of key and cultural activities; Draft → Pending Approval → Active → Superseded.</td></tr>
+      <tr><td>REI</td><td><span class="tag scp">SCP</span></td><td>Re-entry interval in hours (<code>Spray Product.reentry_interval_hrs</code>); the house is no-entry until it passes.</td></tr>
+      <tr><td>SAL</td><td><span class="tag scp">SCP</span></td><td>Spray Application Logsheet, submitted when the spray ends.</td></tr>
+      <tr><td>Scouting Alert</td><td><span class="tag scp">SCP</span></td><td>Threshold crossing per house, observation and ISO week; can be converted to a plan.</td></tr>
+      <tr><td>Section flag</td><td><span class="tag cnp">CNP</span></td><td><code>Production Section.uses_crop_nutrition</code>, added by CNP.</td></tr>
+      <tr><td>Stock gate</td><td><span class="tag scp">SCP</span></td><td>Validation that refuses a spray plan when stock minus other plans' reservations is short.</td></tr>
+      <tr><td>units_context</td><td><span class="tag prod">Prod</span></td><td>Production's read API for plug-ins: where each unit stands today.</td></tr>
+      <tr><td>Work Plan / Task</td><td><span class="tag prod">Prod</span></td><td>Production Work Plan (farm x section x ISO week) and its Work Plan Task rows.</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- ================================================================ 10 CODE MAP -->
+<section class="chapter" id="s10" data-toc="10|Where to look in the code">
+  <span class="marker">§S10§</span>
+  <div class="chapter-head" style="--chap: var(--leaf)">
+    <div class="num">10</div>
+    <div><div class="kicker">Paths relative to apps/</div><h1>Where to look in the code</h1></div>
+  </div>
+  <table class="compact">
+    <thead><tr><th style="width:28%">Question</th><th>File (function)</th></tr></thead>
+    <tbody>
+      <tr><td colspan="2"><span class="tag prod">Production</span> <code>upande_production/upande_production/</code></td></tr>
+      <tr><td>What plug-ins can use / what production reads</td><td><code>production/logic/plugins.py</code> (<code>units_context</code>, <code>unit_activity</code>)</td></tr>
+      <tr><td>Sidebar from plug-ins</td><td><code>api/production.py</code> (<code>plugin_nav</code>, <code>get_bootstrap</code>, <code>get_unit</code>); frontend <code>lib/nav.ts</code></td></tr>
+      <tr><td>Record modal doctypes</td><td><code>api/record.py</code> (<code>record_doctypes</code>)</td></tr>
+      <tr><td>Protocols, feeding, approval</td><td><code>production/logic/protocols.py</code> (<code>_feeding</code>, FEEDING_FIELDS)</td></tr>
+      <tr><td>Work Management bridge</td><td><code>production/logic/wm_bridge.py</code>; <code>labour.py</code> (<code>wm_installed</code>, <code>wm_active</code>)</td></tr>
+      <tr><td>Labour approval / pay run</td><td><code>production/logic/approvals.py</code>, <code>work.py</code>, <code>payrun.py</code>, <code>labour_guards.py</code></td></tr>
+      <tr><td>Block costs</td><td><code>production/logic/analytics.py</code> (<code>_inputs_by_cc</code>), <code>blockcost.py</code>, <code>breakeven.py</code></td></tr>
+      <tr><td>Rules (PHI, stage)</td><td><code>production/logic/rules.py</code>; stages <code>stages.py</code></td></tr>
+      <tr><td>Block drawer UI</td><td><code>frontend/src/components/blocks/UnitDrawer.tsx</code></td></tr>
+      <tr><td colspan="2"><span class="tag cnp">CNP</span> <code>upandecnp/</code> (package <code>upandecnp/upandecnp/</code>)</td></tr>
+      <tr><td>The contract</td><td><code>docs/production-contract.md</code> (start here); <code>upandecnp/contract.py</code></td></tr>
+      <tr><td>Production reads</td><td><code>upandecnp/production.py</code> (<code>block</code>, <code>context</code>, <code>mark_attendance</code>, <code>attendance_status</code>)</td></tr>
+      <tr><td>Feeding for protocols</td><td><code>upandecnp/fertigation.py</code> (<code>protocol_feeding</code>, ROW_FIELDS)</td></tr>
+      <tr><td>Labour and WM</td><td><code>upandecnp/labour.py</code> (<code>wm_labour_demand</code>, <code>sync</code>, <code>push</code>, <code>pull</code>, <code>scheduled_sync</code>)</td></tr>
+      <tr><td>Calculation</td><td><code>upandecnp/utils/calculation_engine.py</code>, <code>micro_programme.py</code></td></tr>
+      <tr><td>Stock, MR, budget</td><td><code>upandecnp/utils/integration.py</code>; approval <code>utils/approval.py</code>; scoping <code>utils/farm_permissions.py</code>; alerts <code>utils/alerts.py</code></td></tr>
+      <tr><td>Install, flags, roles</td><td><code>upandecnp/install.py</code>; frontend <code>frontend/src/lib/router.ts</code>, <code>nav.ts</code></td></tr>
+      <tr><td colspan="2"><span class="tag scp">SCP</span> <code>upande_scp/upande_scp/serverscripts/</code></td></tr>
+      <tr><td>Crop from production</td><td><code>common/planting.py</code> (<code>production_available</code>, <code>crops_for_stations</code>); fields <code>common/custom_fields.py</code></td></tr>
+      <tr><td>Spray plan lifecycle</td><td><code>spray_plan_creator/drafts.py</code>, <code>bulk.py</code>, <code>reservations.py</code>, <code>spray_session.py</code>, <code>lifecycle.py</code>; <code>spray_plan_ops/spray_plan_approval.py</code></td></tr>
+      <tr><td>Re-entry</td><td><code>spray_plan_creator/reentry.py</code> (<code>apply_spray_end</code>, <code>notify_sprayed</code>, <code>notify_cleared</code>, <code>get_entry_status</code>); intervals <code>common/crop_protection.py</code></td></tr>
+      <tr><td>Thresholds and compliance</td><td><code>scouting/thresholds_check.py</code>; <code>spray_compliance/engine.py</code>, <code>api.py</code></td></tr>
+      <tr><td>Scope and rosters</td><td><code>common/crop_scope.py</code>, <code>spray_plan_creator/scope.py</code></td></tr>
+      <tr><td colspan="2"><span class="tag wm">WM</span> <code>work_management/work_management/</code></td></tr>
+      <tr><td>Labour sources hook</td><td><code>labour_sources.py</code> (<code>collect</code>, <code>merge</code>, <code>get_labour_demand</code>)</td></tr>
+      <tr><td>Screens' endpoints</td><td><code>api/masterplan.py</code>, <code>planner.py</code>, <code>assigner.py</code>, <code>actuals.py</code>, <code>payment.py</code>, <code>rates.py</code>, <code>dashboard.py</code></td></tr>
+      <tr><td>Approval stages and workflows</td><td><code>approvals.py</code> (CATALOGUE, CHAIN_ENDS, <code>build_workflows</code>), <code>capabilities.py</code></td></tr>
+      <tr><td>Rates, guards, payroll pack</td><td><code>rates.py</code>, <code>duplicate_guard.py</code>, <code>payroll_pack.py</code>, <code>master_plan.py</code></td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- ================================================================ 11 TRAINING PLAN -->
+<section class="chapter" id="s11" data-toc="11|Training plan and exercises">
+  <span class="marker">§S11§</span>
+  <div class="chapter-head" style="--chap: var(--leaf)">
+    <div class="num">11</div>
+    <div><div class="kicker">For the trainer</div><h1>Training plan and exercises</h1></div>
+    <svg class="leafmark" viewBox="0 0 64 64"><path d="M10 54C10 26 26 10 54 10c0 28-16 44-44 44z" fill="#cfe5c6"/><path d="M10 54L40 24" stroke="#2e7d32" stroke-width="2.2"/></svg>
+  </div>
+  <p class="lede">Five sessions of about two hours, for developers who will support or extend the apps. Use the demo site (mutara.local) or a copy; never a live client site. Each session ends with exercises; answers are in the code paths of chapter 10.</p>
+  <table>
+    <thead><tr><th style="width:12%">Session</th><th style="width:30%">Topic</th><th>Show</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>The spine and the plug-in model</td><td>Figure 1.1; <code>hooks.py</code> of all four apps side by side; <code>frappe.get_hooks</code> in a bench console; Production Section flags.</td></tr>
+      <tr><td>2</td><td>Production end to end</td><td>Blocks, cycles, a protocol version, generate a week, record and approve work, Block Costs.</td></tr>
+      <tr><td>3</td><td>CNP and its contract</td><td>A programme from pull to submit, block plans, a store request, an application; then the drawer in production.</td></tr>
+      <tr><td>4</td><td>SCP</td><td>Scouting dashboard, an alert, a draft spray plan to Completed on a copy site, the re-entry board.</td></tr>
+      <tr><td>5</td><td>Work Management and labour</td><td>Master plan → planner → assigner → actuals → payment; the bridge with <code>labour_mode</code> = Automatic; CNP labour norms and push.</td></tr>
+    </tbody>
+  </table>
+  <h2 data-toc2="Exercises">Exercises</h2>
+  <ol>
+    <li><b>Hook hunt.</b> List every custom hook name production reads and the app that answers it. (Expect: <code>production_nav</code>, <code>production_record_doctypes</code>, <code>production_protocol_feeding</code>, <code>production_unit_activity</code>; all CNP today.)</li>
+    <li><b>Uninstall thought experiment.</b> For each of SCP, CNP and WM, say what disappears from production's screens and what keeps working. Check against the last column of the catalogue.</li>
+    <li><b>Break a plug-in safely.</b> On a scratch site, make CNP's <code>contract.unit_activity</code> raise. Open a block: the drawer still loads, and an Error Log "production_unit_activity: ..." appears. Revert.</li>
+    <li><b>Trace a payload.</b> In a bench console call <code>units_context(["PH1-AV1B1"])</code> and explain each key; then find where CNP's Blocks page shows <code>cycle_week</code>.</li>
+    <li><b>Follow the money.</b> For one fertiliser Stock Entry, find the Material Request, its <code>custom_cost_center</code>, the GL Entry and the figure on production's Block Costs page.</li>
+    <li><b>Re-entry maths.</b> A tank mix has two products: REI 4 h and 12 h, PHI 3 d and 7 d; the spray ends 08:30 on Monday. When is the house clear for entry and for harvest, and what does <code>classify()</code> return at 15:00 Monday and at noon on Thursday? (Answer: the largest values count, so entry from 20:30 Monday and harvest from 08:30 the following Monday; <code>no_entry</code> at 15:00 Monday, <code>harvest_held</code> on Thursday.)</li>
+    <li><b>Design a hook.</b> Sketch <code>production_harvest_holds</code> (gap 1): the hooks.py entry in SCP and CNP, the function signatures, where production reads it, and how it fails safe.</li>
+    <li><b>Switch the labour road.</b> On a copy site set <code>labour_mode</code> to Automatic, add a WM Farm row, record work on a plan task and watch the WM Planner, Assigner and Actuals appear; confirm actuals and see the Casual Labour Work submitted.</li>
+    <li><b>Find the trap.</b> Show why the Chemical Transfer Request permission query in SCP's hooks.py is not active, and propose the one-line fix (merge the two dicts). Do not change the code during training.</li>
+  </ol>
+  <div class="box leafy"><span class="t">Trainer's checklist</span>
+    <ul>
+      <li>Before session 3, check that Mutara's CNP demo data is still seeded (Overview shows programmes and plans).</li>
+      <li>Before session 5, set CNP labour norms and <code>labour_mode</code> on the copy site, or the labour pages stay at zero.</li>
+      <li>Never show real pay, names or phone numbers from a client site; use the demo site.</li>
+    </ul></div>
+</section>
+
+<script>
+// Build the table of contents from data-toc attributes; page numbers are filled in by build.js.
+(function () {
+  const list = document.getElementById('toc-list');
+  document.querySelectorAll('section[data-toc]').forEach(sec => {
+    const [n, label] = sec.dataset.toc.split('|');
+    list.insertAdjacentHTML('beforeend', `<div class="row l1"><span class="n">${n}</span><span class="label">${label}</span><span class="pg" data-pg="S${n}"></span></div>`);
+    sec.querySelectorAll('[data-toc2]').forEach((h, i) => {
+      const id = `S${n}_${i + 1}`;
+      h.insertAdjacentHTML('afterbegin', `<span class="marker">§${id}§</span>`);
+      list.insertAdjacentHTML('beforeend', `<div class="row l2"><span class="n"></span><span class="label">${h.dataset.toc2}</span><span class="pg" data-pg="${id}"></span></div>`);
+    });
+  });
+})();
+</script>
+</body>
+</html>

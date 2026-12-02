@@ -22,7 +22,6 @@ import {
   Map as MapIcon,
   Repeat,
   ScanLine,
-  SlidersHorizontal,
   Sunrise,
   Table2,
   Tractor,
@@ -34,7 +33,7 @@ import {
   FlaskConical,
   Leaf,
   CalendarDays,
-  Settings2,
+  Settings,
   Package,
   Puzzle,
 } from "lucide-react";
@@ -78,7 +77,7 @@ const ICONS: Record<View, IconType> = {
   "dry-matter": Droplets,
   "dry-matter-monitoring": Droplets,
   "dry-matter-tests": Droplets,
-  settings: SlidersHorizontal,
+  settings: Settings,
   irrigation: Waves,
   grading: Scale,
   "flower-overview": LayoutDashboard,
@@ -175,7 +174,7 @@ export function viewAllowed(
 /** The sidebar for one crop: the app is scoped to a single crop at a time. */
 /** Icons a plug-in may name for its entries. */
 const PLUGIN_ICONS: Record<string, IconType> = {
-  sprout: Sprout, flask: FlaskConical, leaf: Leaf, calendar: CalendarDays, settings: Settings2, package: Package,
+  sprout: Sprout, flask: FlaskConical, leaf: Leaf, calendar: CalendarDays, settings: Settings, package: Package,
   droplets: Droplets, clipboard: ClipboardList, chart: LineChart, map: MapIcon, users: Users,
 };
 

@@ -115,6 +115,7 @@
   {
    "color": "Grey",
    "doc_view": "List",
+   "icon": "settings",
    "label": "Settings",
    "link_to": "Production Settings",
    "type": "DocType"
@@ -122,5 +123,5 @@
  ],
  "title": "Production",
  "type": "Workspace",
- "modified": "2026-11-27 12:00:00.000000"
+ "modified": "2026-12-02 12:00:00.000000"
 }

@@ -4,6 +4,7 @@ import { KpiCard, KpiGrid } from "@/components/KpiCard";
 import { RowsSkeleton } from "@/components/Loading";
 import { useToast } from "@/components/Toast";
 import { RunningCycles } from "@/components/blocks/RunningCycles";
+import { BlockFigure, type Callout } from "@/components/BlockFigure";
 import { StatusPill } from "@/components/blocks/StatusPill";
 import { Button } from "@/components/ui/button";
 import { listVarieties } from "@/lib/varieties-api";
@@ -16,6 +17,28 @@ import { cn } from "@/lib/utils";
 import { labourLabel } from "../../lib/labour-term";
 
 const str = (v: unknown) => (v == null || v === "" ? "—" : String(v));
+
+/** The drawing's pointers: the bed's area, its plants, the running cycle's stage, and its latest feeding
+ *  (what a crop nutrition plug-in recorded) or else its latest plug-in activity. */
+function unitCallouts(area: number, plants: number, usesCycles: boolean, data: Unit): Callout[] {
+  const out: Callout[] = [
+    { label: "Area", value: `${ha(area)} ha` },
+    { label: "Plants", value: plants ? qty(plants) : "—" },
+  ];
+  const running = data.cycles.find((c) => c.status === "Active" || c.status === "Harvesting");
+  out.push(
+    usesCycles
+      ? { label: "Stage", value: running ? running.current_stage || running.status : "No cycle running" }
+      : { label: "Status", value: data.unit.status || "—" },
+  );
+  const acts = data.plugin_activity ?? [];
+  // The latest done, not the next due: plug-ins list what is coming too, dated ahead.
+  const today = new Date().toISOString().slice(0, 10);
+  const feed = acts.find((a) => a.date <= today && /fertili[sz]|fertigat|feed/i.test(a.title) && !/\bdue\b/i.test(a.title)) ?? null;
+  if (feed) out.push({ label: "Last feeding", value: `${feed.title}, ${shortDate(feed.date)}` });
+  else out.push({ label: "Last feeding", value: "None recorded" });
+  return out;
+}
 
 /** A side panel for one unit: its rotation history and its recent work. */
 export function UnitDrawer({
@@ -90,7 +113,7 @@ export function UnitDrawer({
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent
-        className="left-auto right-0 top-0 h-full max-h-none w-full max-w-[560px] translate-x-0 translate-y-0 content-start overflow-y-auto sm:rounded-none sm:rounded-l-[var(--sd-radius-card)]"
+        className="left-auto right-0 top-0 h-full max-h-none w-full max-w-[560px] grid-cols-[minmax(0,1fr)] translate-x-0 translate-y-0 content-start overflow-y-auto sm:rounded-none sm:rounded-l-[var(--sd-radius-card)]"
       >
         <DialogHeader>
           <DialogTitle className="text-[22px] tracking-tight">{name}</DialogTitle>
@@ -117,6 +140,12 @@ export function UnitDrawer({
           <p className="text-[13px] text-[var(--sd-muted)]">This {unitLabel.toLowerCase()} could not be loaded.</p>
         ) : (
           <>
+            <BlockFigure
+              title={`${name} at a glance`}
+              accent={accent}
+              className="max-w-[480px]"
+              callouts={unitCallouts(u.area_ha, u.plant_count, usesCycles, data)}
+            />
             <KpiGrid cols={2}>
               <KpiCard label="Area" value={`${ha(u.area_ha)} ha`} hint={u.plant_count ? `${qty(u.plant_count)} plants` : undefined} />
               <KpiCard

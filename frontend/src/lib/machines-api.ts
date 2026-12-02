@@ -32,7 +32,7 @@ export interface OpenAllocationSummary {
   operator_name: string | null;
   allocated_to: string;
   reference_name: string | null;
-  start_time: string;
+  start_time: string | null;
   running_hours: number;
 }
 
@@ -73,7 +73,7 @@ export interface Allocation {
   cost_center: string;
   status: AllocationStatus;
   docstatus: 0 | 1 | 2;
-  start_time: string;
+  start_time: string | null;
   end_time: string | null;
   duration_hours: number;
   running_hours: number | null;

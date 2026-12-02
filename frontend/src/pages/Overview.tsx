@@ -11,6 +11,8 @@ import { SearchInput } from "@/components/SearchInput";
 import { useToast } from "@/components/Toast";
 import { BlockTable } from "@/components/overview/BlockTable";
 import { EmptyNote, Panel } from "@/components/overview/Panel";
+import { GroupComparison, groupRows, hasGroupFigures } from "@/components/overview/GroupComparison";
+import { LeafEmpty } from "@/components/LeafArt";
 import {
   DeviationList,
   ForecastChart,
@@ -95,6 +97,7 @@ export function Overview() {
     () => [...new Set((data?.blocks ?? []).map((b) => b.parent).filter((p): p is string => !!p))].sort(),
     [data],
   );
+  const groups = useMemo(() => groupRows(data?.blocks ?? []), [data]);
   const shown = useMemo(
     () =>
       (data?.blocks ?? []).filter(
@@ -165,7 +168,7 @@ export function Overview() {
         />
       </KpiGrid>
 
-      <div className="mt-4 grid gap-4 lg:grid-cols-2">
+      <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Panel title="This week by operation" hint="Approved work, with work awaiting approval hatched.">
           <OperationsProgress rows={extras?.operations} color={accent} loading={exLoading} />
         </Panel>
@@ -197,6 +200,14 @@ export function Overview() {
               <ForecastChart weeks={fw} color={accent} uom={uom} loading={exLoading} />
             </Panel>
           </>
+        )}
+        {!withCrops && hasGroupFigures(groups, !!boot.can_see_pay) && (
+          <Panel
+            title={`By ${(crop.parent_unit_label || "section").toLowerCase()}`}
+            hint={`This season per hectare, so a small ${(crop.parent_unit_label || "section").toLowerCase()} compares fairly with a big one.`}
+          >
+            <GroupComparison blocks={data?.blocks ?? []} groupLabel={crop.parent_unit_label || "Section"} uom={uom} canSeePay={!!boot.can_see_pay} color={accent} />
+          </Panel>
         )}
         <Panel title="Upcoming tasks" hint="Open work due soonest.">
           <UpcomingList rows={extras?.upcoming} loading={exLoading} />
@@ -253,9 +264,9 @@ export function Overview() {
         ) : failed && !data ? (
           <EmptyNote>The overview could not be loaded. Use the refresh button to try again.</EmptyNote>
         ) : data && data.blocks.length === 0 ? (
-          <EmptyNote>
-            No {units} recorded for {crop.name} yet.
-          </EmptyNote>
+          <LeafEmpty title={`No ${units} recorded for ${crop.name} yet.`}>
+            Once a {crop.unit_label.toLowerCase()} is recorded, with its area and plants, the season's work and harvest show here.
+          </LeafEmpty>
         ) : (
           data && (
             <BlockTable
