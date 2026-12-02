@@ -229,3 +229,90 @@ class TestCropPropertySetup(IntegrationTestCase):
 		bed_views = set(BOTH + BEDS_ALWAYS + ["cut-stages", "flower-cycles"])
 		self.assertEqual(visible_views(self.beds), bed_views)
 		self.assertEqual(visible_views(self.empty_beds), bed_views)  # a bed section with no crops at all
+
+	# -- a section's crop table is filled once ---------------------------------------------------
+
+	def test_a_section_is_filled_once_and_an_emptied_table_stays_empty(self):
+		setup.run()
+		self.assertEqual(frappe.db.get_value("Production Section", self.pivot, "crops_set"), 1)
+		self.assertEqual(frappe.db.get_value("Production Section", self.empty_beds, "crops_set"), 0)  # nothing to place yet
+		from upande_production.api import crop_properties as cp_api
+
+		self.assertNotIn("error", cp_api.set_section_crops(self.pivot, []))  # the user takes every crop out
+		setup.run()
+		self.assertEqual(self._section_crops(self.pivot), [])
+
+	def test_a_table_the_user_filled_is_marked_set(self):
+		doc = frappe.get_doc("Production Section", self.empty_beds)
+		doc.append("section_crops", {"field_crop": self.bed_crop})
+		doc.save()
+		self.assertEqual(frappe.db.get_value("Production Section", self.empty_beds, "crops_set"), 1)
+
+	# -- the tree yield model's section ----------------------------------------------------------
+
+	def test_model_section_follows_the_property(self):
+		from upande_production.api import avocado_model as am
+
+		setup.run()
+		self.assertIn(self.tree, am.model_sections())
+		self.assertNotIn(self.pivot, am.model_sections())
+		self.assertEqual(am.section_for(self.pivot), self.pivot)  # a named section is used as named
+		self.assertEqual(am.section_for(field_crop=self.tree_crop), self.tree)
+		with mock.patch.object(am, "model_sections", return_value=[self.tree]):
+			self.assertEqual(am.section_for(), self.tree)
+			self.assertEqual(am.load_model()["crop"], self.tree)
+			with am.scope(self.pivot):  # the page's section reaches load_model without an argument
+				self.assertEqual(am.section_for(), self.pivot)
+			self.assertEqual(am.section_for(), self.tree)
+		with mock.patch.object(am, "model_sections", return_value=[]):
+			with self.assertRaises(frappe.ValidationError) as e:
+				am.load_model()
+			self.assertNotIn("avocado", str(e.exception).lower())
+			self.assertIsNone(am.crop_name())
+		with mock.patch.object(am, "model_sections", return_value=[self.tree, self.pivot]):
+			with self.assertRaises(frappe.ValidationError) as e:
+				am.section_for()
+			self.assertIn("say which section", str(e.exception))
+			self.assertEqual(am.section_for(field_crop=self.tree_crop), self.tree)
+		with self.assertRaises(frappe.ValidationError):
+			am.section_for("No Such Section")
+		# the property, not a name: take it off and the section no longer has the model
+		frappe.db.set_value(FC, self.tree_crop, "tree_yield_model", 0)
+		self.assertNotIn(self.tree, am.model_sections())
+
+	# -- sections a role may see -----------------------------------------------------------------
+
+	def test_role_table_seeded_once_from_the_property(self):
+		from upande_production.production.logic import settings as st
+		from upande_production.production.setup import role_sections
+
+		SETTINGS, CHILD = role_sections.SETTINGS, role_sections.CHILD
+		if not frappe.db.exists("Role", role_sections.LIMITED_ROLE):
+			_make("Role", role_name=role_sections.LIMITED_ROLE)
+		frappe.db.delete(CHILD, {"parenttype": SETTINGS})
+		frappe.db.set_single_value(SETTINGS, "role_sections_set", 0)
+		setup.run()
+		role_sections.run()
+		rows = frappe.get_all(CHILD, filters={"parenttype": SETTINGS, "role": role_sections.LIMITED_ROLE}, pluck="section")
+		self.assertIn(self.tree, rows)
+		self.assertNotIn(self.pivot, rows)
+		self.assertEqual(frappe.db.get_single_value(SETTINGS, "role_sections_set"), 1)
+		self.assertIn(self.tree, st.role_sections()[role_sections.LIMITED_ROLE])
+		# a row the manager removes is not put back
+		frappe.db.delete(CHILD, {"parenttype": SETTINGS, "section": self.tree})
+		role_sections.run()
+		self.assertFalse(frappe.db.exists(CHILD, {"parenttype": SETTINGS, "section": self.tree}))
+
+	def test_role_table_limits_the_bootstrap(self):
+		from upande_production.api import production as prod_api
+		from upande_production.production.logic import settings as st
+
+		with mock.patch.object(st, "role_sections", return_value={"Test Limited Role": {self.tree}}), \
+				mock.patch.object(frappe, "get_roles", return_value=["Test Limited Role", "Employee"]), \
+				mock.patch.dict(frappe.local.session, {"user": "limited@x.test"}):
+			self.assertEqual(st.limited_sections(), {self.tree})
+			self.assertTrue(st.crop_allowed(self.tree))
+			self.assertFalse(st.crop_allowed(self.pivot))
+			boot = prod_api.get_bootstrap()
+		self.assertNotIn("error", boot)
+		self.assertEqual({c["name"] for c in boot["crops"]}, {self.tree})

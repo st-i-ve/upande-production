@@ -3,8 +3,9 @@
 Runs from install.after_sync and install.after_migrate (never a patch). It only fills what is unset, so a
 second run changes nothing and a choice a user made is never overwritten:
 
-a. A section whose "Crops in this section" table is empty gets the crops of its enabled varieties and of
-   its crop cycles, in crop name order.
+a. A section not yet set up (crops_set = 0) whose "Crops in this section" table is empty gets the crops of
+   its enabled varieties and of its crop cycles, in crop name order. A section with crops in its table (filled
+   here or placed by the user) is then marked crops_set = 1, so a table the user empties later stays empty.
 b. A crop not yet set up (properties_set = 0) that sits in at least one section takes each property that
    any of its sections implies today (crop_properties.section_defaults), and the settings those properties
    own are copied from the first such section that holds a value. Then properties_set = 1.
@@ -128,6 +129,7 @@ def _ready() -> bool:
 		return False
 	return (frappe.get_meta(FIELD_CROP).has_field("properties_set")
 		and frappe.get_meta(SECTION).has_field("section_crops")
+		and frappe.get_meta(SECTION).has_field("crops_set")
 		and bool(frappe.db.exists("DocType", SECTION_CROP)))
 
 
@@ -171,15 +173,16 @@ def section_candidates(section) -> list:
 
 
 def fill_section_crops() -> int:
-	"""Step a. Returns the number of sections filled."""
+	"""Step a. Fills each section once; returns the number of sections filled."""
 	filled = 0
-	for section in frappe.get_all(SECTION, pluck="name", order_by="name asc"):
-		if frappe.db.exists(SECTION_CROP, {"parent": section, "parenttype": SECTION, "parentfield": "section_crops"}):
-			continue
-		crops = section_candidates(section)
-		if crops:
+	for section in frappe.get_all(SECTION, filters={"crops_set": 0}, pluck="name", order_by="name asc"):
+		if not frappe.db.exists(SECTION_CROP, {"parent": section, "parenttype": SECTION, "parentfield": "section_crops"}):
+			crops = section_candidates(section)
+			if not crops:
+				continue  # nothing to place yet: a later run fills it once the section has varieties or cycles
 			_insert_rows(SECTION, section, "section_crops", [{"field_crop": c} for c in crops])
 			filled += 1
+		frappe.db.set_value(SECTION, section, "crops_set", 1, update_modified=False)
 	return filled
 
 

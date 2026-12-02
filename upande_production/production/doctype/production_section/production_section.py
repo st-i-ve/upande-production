@@ -19,6 +19,8 @@ class ProductionSection(Document):
 	def validate(self):
 		self.crop_key = slugify(self.crop_key or self.crop_name)
 		self.drop_duplicate_crops()
+		if self.get("section_crops"):
+			self.crops_set = 1  # the user placed crops: the setup never refills this table
 		self.warn_count_size_bands()
 
 	def drop_duplicate_crops(self):

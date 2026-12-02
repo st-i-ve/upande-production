@@ -222,6 +222,7 @@ def set_section_crops(section, crops):
 	doc.set(SECTION_CROP_FIELD, [])
 	for c in names:
 		doc.append(SECTION_CROP_FIELD, {"field_crop": c})
+	doc.crops_set = 1  # placed by the user, an empty table included: the setup never refills it
 	doc.flags.ignore_permissions = True
 	doc.save()
 	return {"section": doc.name, "crops": names}
