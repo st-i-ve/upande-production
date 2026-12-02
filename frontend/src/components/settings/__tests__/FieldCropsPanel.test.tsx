@@ -3,6 +3,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { FieldCropsPanel, fieldCropProblem } from "@/components/settings/FieldCropsPanel";
 import * as fc from "@/lib/field-crops-api";
 import { renderPage } from "@/pages/__tests__/testkit";
+import { setSectionCrops } from "@/lib/crop-properties-api";
+
+vi.mock("@/lib/crop-properties-api", () => ({ setSectionCrops: vi.fn() }));
 
 vi.mock("@/lib/field-crops-api", async (orig) => ({
   ...(await orig<typeof fc>()),
@@ -110,5 +113,36 @@ describe("FieldCropsPanel", () => {
     expect(screen.queryByRole("button", { name: /New crop/ })).toBeNull();
     expect(screen.queryByRole("button", { name: /New group/ })).toBeNull();
     expect(screen.queryByRole("button", { name: /Edit Rose/ })).toBeNull();
+  });
+
+  describe("In this section", () => {
+    beforeEach(() => {
+      vi.mocked(setSectionCrops).mockReset().mockImplementation(async (section, crops) => ({ section, crops }));
+    });
+
+    it("places a crop in the section and takes one out, with set_section_crops", async () => {
+      const changed = vi.fn();
+      renderPage(<FieldCropsPanel canEdit section="Test Section A" sectionCrops={["Cabbage"]} onSectionCropsChange={changed} />);
+      fireEvent.click(await screen.findByRole("button", { name: "Vegetable Crops" }));
+      const cabbage = await screen.findByRole("switch", { name: "Cabbage in this section" });
+      const potato = screen.getByRole("switch", { name: "Potato in this section" });
+      expect(cabbage.getAttribute("aria-checked")).toBe("true");
+      expect(potato.getAttribute("aria-checked")).toBe("false");
+      fireEvent.click(potato);
+      await waitFor(() => expect(setSectionCrops).toHaveBeenCalledWith("Test Section A", ["Cabbage", "Potato"]));
+      await waitFor(() => expect(changed).toHaveBeenCalledWith(["Cabbage", "Potato"]));
+      fireEvent.click(cabbage);
+      await waitFor(() => expect(setSectionCrops).toHaveBeenLastCalledWith("Test Section A", []));
+    });
+
+    it("is for managers only, and hidden while the section's crops are unknown", async () => {
+      const { unmount } = renderPage(<FieldCropsPanel canEdit={false} section="Test Section A" sectionCrops={["Rose"]} />);
+      await screen.findByText("Rose");
+      expect(screen.queryByRole("switch", { name: /in this section/ })).toBeNull();
+      unmount();
+      renderPage(<FieldCropsPanel canEdit section="Test Section A" sectionCrops={null} />);
+      await screen.findByText("Rose");
+      expect(screen.queryByRole("switch", { name: /in this section/ })).toBeNull();
+    });
   });
 });

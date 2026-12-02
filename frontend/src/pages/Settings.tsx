@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Lock, Plus } from "lucide-react";
+import { Lock, Plus, Wand2 } from "lucide-react";
+import { CropPropertiesEditor } from "@/components/onboarding/CropPropertiesEditor";
+import { getPropertyCatalog, type PropertyDef } from "@/lib/crop-properties-api";
+import { getOnboarding } from "@/lib/onboarding-api";
+import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { NewProtocolDialog } from "@/components/settings/NewProtocolDialog";
 import { ClearFiltersPill } from "@/components/ClearFiltersPill";
@@ -9,6 +13,7 @@ import { RowsSkeleton, firstLoad } from "@/components/Loading";
 import { PageShell } from "@/components/PageShell";
 import { RefreshButton } from "@/components/RefreshButton";
 import { SearchInput } from "@/components/SearchInput";
+import { ToolbarButton } from "@/components/ToolbarButton";
 import { useToast } from "@/components/Toast";
 import { CATEGORIES, OperationsTable } from "@/components/settings/OperationsTable";
 import { ProtocolsList, type ProtocolActions } from "@/components/settings/ProtocolsList";
@@ -66,6 +71,46 @@ export function Settings() {
   const [loading, setLoading] = useState(true);
   const [creating, setCreating] = useState(false);
   const [openFamily, setOpenFamily] = useState<string | null>(null);
+  // The crops placed in this section ("Crops in this section"): from the bootstrap when it carries them, else read
+  // from get_onboarding the first time the Crops or Crop properties tab opens.
+  const bootSectionCrops = (crop as typeof crop & { section_crops?: { name: string; crop_name?: string }[] }).section_crops;
+  const [sectionCrops, setSectionCropsState] = useState<{ name: string; crop_name: string }[] | null>(
+    bootSectionCrops ? bootSectionCrops.map((c) => ({ name: c.name, crop_name: c.crop_name || c.name })) : null,
+  );
+  const [sectionCropsFailure, setSectionCropsFailure] = useState<string | null>(null);
+  const [propCrop, setPropCrop] = useState<string | null>(null);
+  const [catalog, setCatalog] = useState<PropertyDef[] | null>(null);
+  useEffect(() => {
+    setSectionCropsState(bootSectionCrops ? bootSectionCrops.map((c) => ({ name: c.name, crop_name: c.crop_name || c.name })) : null);
+    setPropCrop(null);
+    // bootSectionCrops is read when the section changes; a new bootstrap object for the same section keeps local edits
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [crop.name]);
+  const needCatalog = tab === "properties" && !catalog;
+  useEffect(() => {
+    if (needCatalog) void Promise.resolve(getPropertyCatalog()).then((r) => r && !isError(r) && setCatalog(r.properties));
+  }, [needCatalog]);
+  useEffect(() => {
+    if ((tab !== "properties" && tab !== "crops") || sectionCrops) return;
+    setSectionCropsFailure(null);
+    let live = true;
+    void Promise.resolve(getOnboarding()).then((r) => {
+      if (!live || !r) return;
+      // on a failure the placement switches stay hidden (an empty list would let one click wipe the table)
+      if (isError(r)) return setSectionCropsFailure(r.error);
+      const names = r.sections.find((s) => s.name === crop.name)?.crops ?? [];
+      const label = new Map(r.crops.map((c) => [c.name, c.crop_name]));
+      setSectionCropsState(names.map((n) => ({ name: n, crop_name: label.get(n) ?? n })));
+    });
+    return () => {
+      live = false;
+    };
+  }, [tab, sectionCrops, crop.name]);
+  const cropLabel = useCallback(
+    (n: string) => sectionCrops?.find((c) => c.name === n)?.crop_name ?? cropTree?.crops.find((c) => c.name === n)?.crop_name ?? n,
+    [sectionCrops, cropTree],
+  );
+  const shownPropCrop = sectionCrops?.some((c) => c.name === propCrop) ? propCrop : (sectionCrops?.[0]?.name ?? null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -203,6 +248,7 @@ export function Settings() {
             <TabsTrigger value="protocols">Protocols</TabsTrigger>
             <TabsTrigger value="varieties">Varieties</TabsTrigger>
             {(withCrops || canManage) && <TabsTrigger value="crops">Crops</TabsTrigger>}
+            <TabsTrigger value="properties">Crop properties</TabsTrigger>
             <TabsTrigger value="rules">Activity rules</TabsTrigger>
             <TabsTrigger value="labour">Labour &amp; pay</TabsTrigger>
             <TabsTrigger value="model">Crop model</TabsTrigger>
@@ -235,6 +281,11 @@ export function Settings() {
               }}
             />
             <RefreshButton onClick={load} loading={loading} label="the settings" />
+            {canManage && (
+              <ToolbarButton onClick={() => (window.location.hash = `#/${crop.crop_key}/setup`)}>
+                <Wand2 className="h-4 w-4" /> Setup wizard
+              </ToolbarButton>
+            )}
           </>
         }
       >
@@ -335,11 +386,58 @@ export function Settings() {
                 </CardHeading>
               </CardHeaderRow>
               <CardContent>
-                <FieldCropsPanel canEdit={canManage} onChanged={() => { loadTree(); void load(); }} />
+                <FieldCropsPanel
+                  canEdit={canManage}
+                  onChanged={() => { loadTree(); void load(); }}
+                  section={crop.name}
+                  sectionCrops={sectionCrops ? sectionCrops.map((c) => c.name) : null}
+                  onSectionCropsChange={(next) => setSectionCropsState(next.map((n) => ({ name: n, crop_name: cropLabel(n) })))}
+                />
               </CardContent>
             </Card>
           </TabsContent>
         )}
+
+        <TabsContent value="properties" className="mt-0">
+          <Card>
+            <CardHeaderRow>
+              <CardHeading>
+                <CardTitle>Crop properties</CardTitle>
+                <CardDescription>What each crop in this section does. Each tick unlocks only its own settings, and the pages that need it.</CardDescription>
+              </CardHeading>
+            </CardHeaderRow>
+            <CardContent>
+              {!sectionCrops ? (
+                sectionCropsFailure ? <p role="alert" className="text-[13px] text-[var(--sd-sev-high)]">{sectionCropsFailure}</p> : <RowsSkeleton rows={4} />
+              ) : sectionCrops.length === 0 ? (
+                <p className="text-[13px] text-[var(--sd-muted)]">
+                  No crops are placed in {crop.name} yet.{canManage ? " Place them in the Crops tab or the setup wizard." : ""}
+                </p>
+              ) : (
+                <div className="flex min-w-0 flex-col gap-4">
+                  <div role="tablist" aria-label="Crop" className="flex flex-wrap gap-1.5">
+                    {sectionCrops.map((c) => (
+                      <button
+                        key={c.name}
+                        type="button"
+                        role="tab"
+                        aria-selected={shownPropCrop === c.name}
+                        onClick={() => setPropCrop(c.name)}
+                        className={cn(
+                          "rounded-full border px-3 py-1 text-[12.5px]",
+                          shownPropCrop === c.name ? "border-[var(--sd-ink)] bg-[var(--sd-ink)] text-[var(--sd-card)]" : "border-[var(--sd-line)] text-[var(--sd-muted)] hover:bg-[var(--sd-bg-soft)]",
+                        )}
+                      >
+                        {c.crop_name}
+                      </button>
+                    ))}
+                  </div>
+                  {shownPropCrop && <CropPropertiesEditor key={shownPropCrop} fieldCrop={shownPropCrop} mode="full" catalog={catalog} />}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
 
         <TabsContent value="rules" className="mt-0">
           <Card>
