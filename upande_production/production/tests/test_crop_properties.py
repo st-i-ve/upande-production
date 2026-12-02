@@ -4,6 +4,8 @@ bench --site <site> run-tests --module upande_production.production.tests.test_c
 Everything is made with invented names and rolled back after each test.
 """
 
+from unittest import mock
+
 import frappe
 from frappe.tests import IntegrationTestCase
 
@@ -248,4 +250,6 @@ class TestCropProperties(IntegrationTestCase):
 		out = api.section_properties(s.name)
 		self.assertEqual(out["layout"], "fields")
 		self.assertEqual(out["properties"]["has_irrigation"], 1)
-		self.assertIn("error", api.section_properties("Test Section Missing"))
+		# the envelope rolls the whole transaction back on an error, which would drop this test's savepoint
+		with mock.patch.object(frappe.db, "rollback"):
+			self.assertIn("error", api.section_properties("Test Section Missing"))
