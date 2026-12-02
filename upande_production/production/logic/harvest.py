@@ -102,7 +102,7 @@ def avg_kg_per_crate(item: str | None, crop: str | None) -> float:
 
 def valuation_rate(item: str | None, crop: str | None) -> float:
 	"""Per-kg value of a harvest: the item's valuation rate, else the latest buyer price (of the item,
-	else of the crop), else the crop's own Price per Kg (Production Section), else the Production Settings
+	else of the crop), else the crop's own Price per Kg (Production Section), else the Upande Production Settings
 	fallback, else 0 (a receipt is then booked with allow_zero_valuation_rate)."""
 	v = flt(frappe.db.get_value("Item", item, "valuation_rate")) if item else 0
 	if v > 0:
@@ -117,13 +117,13 @@ def valuation_rate(item: str | None, crop: str | None) -> float:
 	v = flt(frappe.db.get_value("Production Section", crop, "price_per_kg")) if crop else 0
 	if v > 0:
 		return v
-	return flt(frappe.db.get_single_value("Production Settings", "harvest_default_rate"))
+	return flt(frappe.db.get_single_value("Upande Production Settings", "harvest_default_rate"))
 
 
 def harvest_warehouse() -> str:
-	wh = frappe.db.get_single_value("Production Settings", "harvest_warehouse")
+	wh = frappe.db.get_single_value("Upande Production Settings", "harvest_warehouse")
 	if not wh:
-		frappe.throw(_("Set the Harvest Warehouse in Production Settings"), frappe.ValidationError)
+		frappe.throw(_("Set the Harvest Warehouse in Upande Production Settings"), frappe.ValidationError)
 	return wh
 
 
@@ -156,7 +156,7 @@ def stores(company: str | None = None) -> list[dict]:
 
 def default_store(farm: str | None = None) -> str:
 	"""The last store a batch of the farm was received into (while it is still a valid store),
-	else the Production Settings harvest warehouse."""
+	else the Upande Production Settings harvest warehouse."""
 	if farm:
 		last = frappe.get_all("Harvest Batch", filters={"farm": farm, "docstatus": 1, "warehouse": ("is", "set")},
 			pluck="warehouse", order_by="creation desc", limit=5)
@@ -208,8 +208,8 @@ def new_warehouse(name: str, company: str | None = None, parent: str | None = No
 
 def ensure_harvest_warehouse(name: str = "Mutara Harvest Store", company: str | None = None) -> str:
 	"""Create a warehouse under the company's group warehouse and make it the harvest warehouse
-	when none is set. Returns the warehouse that Production Settings ends up using."""
-	current = frappe.db.get_single_value("Production Settings", "harvest_warehouse")
+	when none is set. Returns the warehouse that Upande Production Settings ends up using."""
+	current = frappe.db.get_single_value("Upande Production Settings", "harvest_warehouse")
 	if current and frappe.db.exists("Warehouse", current):
 		return current
 	company = company or get_company()
@@ -221,7 +221,7 @@ def ensure_harvest_warehouse(name: str = "Mutara Harvest Store", company: str | 
 		if frappe.get_meta("Warehouse").has_field("custom_farm"):  # another app on the site makes the farm mandatory
 			doc.custom_farm = frappe.db.get_value("Production Unit", {"company": company, "farm": ("is", "set")}, "farm")
 		doc.insert(ignore_permissions=True)
-	frappe.db.set_single_value("Production Settings", "harvest_warehouse", wh)
+	frappe.db.set_single_value("Upande Production Settings", "harvest_warehouse", wh)
 	return wh
 
 

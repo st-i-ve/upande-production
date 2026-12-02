@@ -31,7 +31,7 @@ CROPS = ("Maize", "Napier", "Sorghum", "Other")
 # ---------------------------------------------------------------- settings
 
 def setting(field: str):
-	return frappe.db.get_single_value("Production Settings", field)
+	return frappe.db.get_single_value("Upande Production Settings", field)
 
 
 def day_rate_default() -> float:
@@ -205,7 +205,7 @@ def before_close(doc):
 	if not frappe.db.get_value("Item", doc.silage_item, "is_stock_item"):
 		frappe.throw(_("Silage item {0} is not a stock item").format(doc.silage_item), frappe.ValidationError)
 	if not doc.pit_warehouse:
-		frappe.throw(_("Set the Pit Warehouse (or the Silage Pit Warehouse in Production Settings) before closing"),
+		frappe.throw(_("Set the Pit Warehouse (or the Silage Pit Warehouse in Upande Production Settings) before closing"),
 			frappe.ValidationError)
 	if flt(doc.ensiled_kg) <= 0:
 		frappe.throw(_("Enter the ensiled kg before closing the cycle"), frappe.ValidationError)
@@ -288,7 +288,7 @@ def issue_inputs(cycle: str, items: list[dict], warehouse: str | None = None, po
 		frappe.throw(_("Silage cycle {0} is closed").format(cycle), frappe.ValidationError)
 	warehouse = warehouse or setting("silage_input_warehouse")
 	if not warehouse:
-		frappe.throw(_("Choose the store to issue from (or set the Silage Input Warehouse in Production Settings)"),
+		frappe.throw(_("Choose the store to issue from (or set the Silage Input Warehouse in Upande Production Settings)"),
 			frappe.ValidationError)
 	rows = []
 	for i, it in enumerate(items or [], start=1):

@@ -405,7 +405,7 @@ def propose_next(doc) -> str | None:
 
 
 def _tolerance_weeks() -> int:
-	v = frappe.db.get_single_value("Production Settings", "cycle_flag_tolerance_weeks")
+	v = frappe.db.get_single_value("Upande Production Settings", "cycle_flag_tolerance_weeks")
 	return cint(v) if cint(v) > 0 else 2
 
 

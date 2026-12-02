@@ -66,8 +66,8 @@ class TestHarvest(IntegrationTestCase):
 		_make("Harvest Team", team_number="HV-T2", team_leader=cls.leader.name, unit=cls.unit4.name,
 			harvestors=[{"employee": cls.p1.name}])
 		cls.warehouse = H.ensure_harvest_warehouse("HV Harvest Store", cls.company)
-		frappe.db.set_single_value("Production Settings", "harvest_warehouse", cls.warehouse)
-		frappe.db.set_single_value("Production Settings", "harvest_default_rate", 5)
+		frappe.db.set_single_value("Upande Production Settings", "harvest_warehouse", cls.warehouse)
+		frappe.db.set_single_value("Upande Production Settings", "harvest_default_rate", 5)
 		cls.n = 0
 
 	@classmethod
@@ -89,7 +89,7 @@ class TestHarvest(IntegrationTestCase):
 	def setUp(self):
 		# tests share the class transaction: start each with no scans of ours
 		frappe.db.delete("Harvest Crate Scan", {"crate_id": ("like", "HVC-%")})
-		frappe.db.set_single_value("Production Settings", "harvest_warehouse", self.warehouse)
+		frappe.db.set_single_value("Upande Production Settings", "harvest_warehouse", self.warehouse)
 
 	def crates(self, n):
 		out = []
@@ -192,7 +192,7 @@ class TestHarvest(IntegrationTestCase):
 		self.assertEqual(res["avg_kg_per_crate"], 25)  # the item's own figure beats the crop's
 		self.assertEqual(res["estimated_kg"], 50)
 		row = frappe.get_doc("Stock Entry", res["stock_entry"]).items[0]
-		self.assertEqual(row.basic_rate, 5)  # Production Settings fallback: item has no valuation rate
+		self.assertEqual(row.basic_rate, 5)  # Upande Production Settings fallback: item has no valuation rate
 		self.assertEqual(frappe.get_doc("Field Operation", H.harvest_operation(self.crop.name)).work_uom, "Crate")
 
 	def test_unassigned_crates_are_shared_over_the_team(self):
@@ -432,7 +432,7 @@ class TestHarvest(IntegrationTestCase):
 		self.assertEqual(api.get_stores()["default"], self.warehouse)
 
 	def test_get_stores_without_default_never_errors(self):
-		frappe.db.set_single_value("Production Settings", "harvest_warehouse", None)
+		frappe.db.set_single_value("Upande Production Settings", "harvest_warehouse", None)
 		got = api.get_stores()
 		self.assertNotIn("error", got)
 		self.assertEqual(got["default"], "")

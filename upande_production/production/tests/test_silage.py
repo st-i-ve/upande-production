@@ -51,7 +51,7 @@ class TestSilage(IntegrationTestCase):
 			"items": [{"item_code": cls.seed.name, "qty": 500, "t_warehouse": cls.store, "basic_rate": 50}]})
 		receipt.insert()
 		receipt.submit()
-		frappe.db.set_single_value("Production Settings", {"silage_input_warehouse": cls.store,
+		frappe.db.set_single_value("Upande Production Settings", {"silage_input_warehouse": cls.store,
 			"silage_pit_warehouse": cls.pit, "silage_labour_day_rate": 400})
 
 	def setUp(self):

@@ -2,7 +2,7 @@ import frappe
 
 
 def get_company() -> str | None:
-	company = frappe.db.get_single_value("Production Settings", "company")
+	company = frappe.db.get_single_value("Upande Production Settings", "company")
 	if company:
 		return company
 	company = frappe.defaults.get_global_default("company")
@@ -13,7 +13,7 @@ def get_company() -> str | None:
 
 
 def get_tolerance_days() -> int:
-	val = frappe.db.get_single_value("Production Settings", "late_tolerance_days")
+	val = frappe.db.get_single_value("Upande Production Settings", "late_tolerance_days")
 	return 1 if val is None or val == "" else int(val)
 
 
@@ -27,7 +27,7 @@ def can_see_pay() -> bool:
 
 
 def get_stale_days() -> int:
-	val = frappe.db.get_single_value("Production Settings", "approval_stale_days")
+	val = frappe.db.get_single_value("Upande Production Settings", "approval_stale_days")
 	return int(val or 0) or 2  # unset (or 0) means the default of 2 days
 
 

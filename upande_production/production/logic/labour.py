@@ -1,4 +1,4 @@
-"""Labour & Pay settings (Production Settings, section "Labour & Pay") and the Work Management switch."""
+"""Labour & Pay settings (Upande Production Settings, section "Labour & Pay") and the Work Management switch."""
 
 import frappe
 
@@ -31,7 +31,7 @@ OPTIONS = {
 
 def labour_settings() -> dict:
 	"""Every Labour & Pay value, with the documented default where the settings were never keyed in."""
-	doc = frappe.get_cached_doc("Production Settings")
+	doc = frappe.get_cached_doc("Upande Production Settings")
 	out = {}
 	for key, default in DEFAULTS.items():
 		val = doc.get(key)

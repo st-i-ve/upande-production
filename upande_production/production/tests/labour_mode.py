@@ -10,8 +10,8 @@ import frappe
 
 
 def set_labour_mode(mode):
-	frappe.db.set_single_value("Production Settings", "labour_mode", mode)
-	frappe.clear_document_cache("Production Settings", "Production Settings")
+	frappe.db.set_single_value("Upande Production Settings", "labour_mode", mode)
+	frappe.clear_document_cache("Upande Production Settings", "Upande Production Settings")
 	frappe.db.commit()
 
 
@@ -29,7 +29,7 @@ def current_labour_mode():
 	"""The site's own mode, read once per test process: the runner does not always restore one class before
 	the next one starts, so "the mode right now" can be another class's switch."""
 	if not _ORIGINAL:
-		_ORIGINAL.append(frappe.db.get_single_value("Production Settings", "labour_mode", cache=False))
+		_ORIGINAL.append(frappe.db.get_single_value("Upande Production Settings", "labour_mode", cache=False))
 	return _ORIGINAL[0]
 
 

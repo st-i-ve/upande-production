@@ -711,7 +711,7 @@ export interface DryMatterPage {
   maximum_pct: number;
   blocks: DryMatterBlock[];
   summary: { blocks: number; due?: number; ready: number; rising: number; stale: number; never_sampled: number };
-  /** Production Settings: a block is due when it has no test in this many days. */
+  /** Upande Production Settings: a block is due when it has no test in this many days. */
   retest_days?: number;
   recent_visits: DryMatterVisit[];
   units: Record<string, string>;

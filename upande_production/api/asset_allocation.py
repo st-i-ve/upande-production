@@ -61,7 +61,7 @@ def _rights() -> dict:
 def _settings() -> dict:
 	return {
 		"fuel_warehouse": aa.fuel_warehouse(),
-		"feedlot_cost_center": frappe.db.get_single_value("Production Settings", "feedlot_cost_center"),
+		"feedlot_cost_center": frappe.db.get_single_value("Upande Production Settings", "feedlot_cost_center"),
 	}
 
 

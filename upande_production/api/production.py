@@ -213,12 +213,12 @@ def plugin_nav(crops):
 	return out
 
 
-# the farm's word for its casual workers (Production Settings > Labour Term), singular and plural
+# the farm's word for its casual workers (Upande Production Settings > Labour Term), singular and plural
 LABOUR_TERMS = {"Casual Labourers": "Casual Labourer", "Value Adders": "Value Adder"}
 
 
 def labour_term():
-	plural = frappe.db.get_single_value("Production Settings", "labour_term") or "Casual Labourers"
+	plural = frappe.db.get_single_value("Upande Production Settings", "labour_term") or "Casual Labourers"
 	if plural not in LABOUR_TERMS:
 		plural = "Casual Labourers"
 	return {"plural": plural, "singular": LABOUR_TERMS[plural]}
@@ -633,7 +633,7 @@ def forecast_summary(crop, from_date=None, to_date=None):
 def get_bands():
 	"""{band_set: [{label, metric, min, max, severity}]}: the colour thresholds every page uses.
 	A row covers min <= value < max; max null means no upper limit."""
-	_need("Production Settings")
+	_need("Upande Production Settings")
 	return bands.get_bands()
 
 
@@ -641,7 +641,7 @@ def get_bands():
 @run
 def save_bands(rows):
 	"""Replace all band rows (Production Manager)."""
-	_need("Production Settings", "write")
+	_need("Upande Production Settings", "write")
 	if not is_manager():
 		frappe.throw(_("Only a Production Manager can change bands."), frappe.PermissionError)
 	bands.save_bands(as_dict(rows) if not isinstance(rows, list) else rows)

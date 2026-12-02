@@ -142,7 +142,7 @@ export function DryMatterTests() {
           <CardHeading>
             <CardTitle>Due for sampling</CardTitle>
             <CardDescription>
-              {due ? `A ${crop.unit_label.toLowerCase()} is due when its crop is in or past the variety's sampling stage and has no test in the last ${due.retest_days} days (Production Settings).` : "Blocks that are in or past their sampling stage."}
+              {due ? `A ${crop.unit_label.toLowerCase()} is due when its crop is in or past the variety's sampling stage and has no test in the last ${due.retest_days} days (Upande Production Settings).` : "Blocks that are in or past their sampling stage."}
             </CardDescription>
           </CardHeading>
         </CardHeaderRow>

@@ -1,5 +1,5 @@
 /**
- * KPI colour bands. The server owns them (Production Settings > Bands, `api.production.get_bands`) and
+ * KPI colour bands. The server owns them (Upande Production Settings > Bands, `api.production.get_bands`) and
  * sends them in each page's payload as `bands`; the UI only matches a value against the rows it was sent
  * and never keeps a threshold of its own. A row covers `min <= value < max`; `max: null` has no upper limit.
  */

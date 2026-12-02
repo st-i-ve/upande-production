@@ -105,7 +105,7 @@
    "fieldtype": "Link",
    "label": "Pit Warehouse",
    "options": "Warehouse",
-   "description": "Where the silage goes. Defaults to the Silage Pit Warehouse in Production Settings."
+   "description": "Where the silage goes. Defaults to the Silage Pit Warehouse in Upande Production Settings."
   },
   {
    "fieldname": "silage_item",

@@ -3,7 +3,7 @@
 Whether a crop's produce is tested for dry matter, on which part, to what target and from which growth
 stage sampling is due are settings of the *variety*; the crop holds the default a variety inherits when it
 says nothing. A block is due for sampling when its open cycle is in or past the variety's sampling stage
-and nothing has been tested on it in the last `dry_matter_retest_days` (Production Settings).
+and nothing has been tested on it in the last `dry_matter_retest_days` (Upande Production Settings).
 """
 
 import frappe
@@ -17,7 +17,7 @@ DEFAULT_RETEST_DAYS = 7
 
 
 def retest_days() -> int:
-	val = frappe.db.get_single_value("Production Settings", "dry_matter_retest_days")
+	val = frappe.db.get_single_value("Upande Production Settings", "dry_matter_retest_days")
 	return cint(val) or DEFAULT_RETEST_DAYS
 
 

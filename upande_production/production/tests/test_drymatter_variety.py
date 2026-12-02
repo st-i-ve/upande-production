@@ -124,10 +124,10 @@ class TestDryMatterVariety(IntegrationTestCase):
 		self._cycle(U["A"], self.onion, 40)
 		drymatter.save_test(self._test(U["A"], date=add_days(today(), -5)))
 		self.assertEqual(drymatter.list_due(self.crop.name)["rows"][0]["state"], "recent")
-		frappe.db.set_single_value("Production Settings", "dry_matter_retest_days", 3)
+		frappe.db.set_single_value("Upande Production Settings", "dry_matter_retest_days", 3)
 		res = drymatter.list_due(self.crop.name)
 		self.assertEqual((res["retest_days"], res["rows"][0]["state"]), (3, "due"))
-		frappe.db.set_single_value("Production Settings", "dry_matter_retest_days", 7)
+		frappe.db.set_single_value("Upande Production Settings", "dry_matter_retest_days", 7)
 
 	def test_no_sampling_stage_means_due_from_the_start(self):
 		unit = _make("Production Unit", unit_name="DMV E", crop=self.on_crop.name, unit_type="Orchard Block",

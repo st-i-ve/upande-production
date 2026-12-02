@@ -7,6 +7,6 @@ DAY_RATE = 400
 
 
 def execute():
-	frappe.reload_doc("production", "doctype", "production_settings")
-	if not frappe.db.get_single_value("Production Settings", "silage_labour_day_rate"):
-		frappe.db.set_single_value("Production Settings", "silage_labour_day_rate", DAY_RATE)
+	frappe.reload_doc("production", "doctype", "upande_production_settings")
+	if not frappe.db.get_single_value("Upande Production Settings", "silage_labour_day_rate"):
+		frappe.db.set_single_value("Upande Production Settings", "silage_labour_day_rate", DAY_RATE)

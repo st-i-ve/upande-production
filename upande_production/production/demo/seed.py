@@ -66,8 +66,8 @@ def seed_core():
 				_insert({"doctype": "Farm Type", "name": t})
 		_insert({"doctype": "Farm", "farm_name": farm["name"], "company": company, "abbreviation": farm["abbr"],
 			"area": farm["area"], "farm_type": [{"farm_type": t} for t in ("Has Blocks", "Has Beds", "Has Orchard Trees")]})
-	if not frappe.db.get_single_value("Production Settings", "company"):
-		frappe.db.set_single_value("Production Settings", "company", company)
+	if not frappe.db.get_single_value("Upande Production Settings", "company"):
+		frappe.db.set_single_value("Upande Production Settings", "company", company)
 	for crop in DEMO["crops"]:
 		# a site may have renamed the section (Avocado -> Phases, Fruits & Vegetables -> Pivots): its key stays
 		named = frappe.db.get_value("Production Section", {"crop_key": crop["key"]})

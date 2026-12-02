@@ -62,7 +62,7 @@
    "fieldtype": "Link",
    "label": "Fuel Item",
    "options": "Item",
-   "description": "Issued from the Fuel Warehouse (Production Settings) when an allocation is submitted. Litres are entered in this item's stock UOM."
+   "description": "Issued from the Fuel Warehouse (Upande Production Settings) when an allocation is submitted. Litres are entered in this item's stock UOM."
   },
   {
    "fieldname": "default_cost_center",

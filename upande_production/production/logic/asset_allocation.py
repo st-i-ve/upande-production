@@ -4,7 +4,7 @@ A Production Machine carries a stable QR token on its label. Scanning it opens a
 Asset Allocation (the GPS fix read at that moment is stored as the start position); scanning
 again closes it (a second fix, the end position). Litres are entered and the allocation is
 submitted, which posts, in the same transaction, a **Material Issue** Stock Entry of the
-machine's fuel item out of Production Settings' Fuel Warehouse, on the allocation's cost centre,
+machine's fuel item out of Upande Production Settings' Fuel Warehouse, on the allocation's cost centre,
 linked back by two custom fields on Stock Entry (see production/setup/stock_entry_fields.py).
 Cancelling the allocation cancels that entry. The diesel cost is the entry's value, never a typed
 price.
@@ -157,7 +157,7 @@ def record_position(machine: str, fix, at=None):
 # ---------------------------------------------------------------- allocation document
 
 def fuel_warehouse() -> str | None:
-	return frappe.db.get_single_value("Production Settings", "fuel_warehouse")
+	return frappe.db.get_single_value("Upande Production Settings", "fuel_warehouse")
 
 
 def _reference_cost_center(doctype, name):
@@ -170,10 +170,10 @@ def _reference_cost_center(doctype, name):
 
 def default_cost_center(allocated_to, reference_doctype=None, reference_name=None, machine=None) -> str | None:
 	"""The reference's own cost centre (a Production Unit's), else the Feedlot Cost Center from
-	Production Settings for the feedlot, else the machine's default."""
+	Upande Production Settings for the feedlot, else the machine's default."""
 	cc = _reference_cost_center(reference_doctype, reference_name)
 	if not cc and allocated_to == "Feedlot":
-		cc = frappe.db.get_single_value("Production Settings", "feedlot_cost_center")
+		cc = frappe.db.get_single_value("Upande Production Settings", "feedlot_cost_center")
 	if not cc and machine:
 		cc = frappe.db.get_value(MACHINE, machine, "default_cost_center")
 	return cc or None
@@ -231,7 +231,7 @@ def before_submit(doc):
 		if not doc.fuel_item:
 			frappe.throw(_("Set the fuel item on machine {0}").format(doc.machine), frappe.ValidationError)
 		if not fuel_warehouse():
-			frappe.throw(_("Set the Fuel Warehouse in Production Settings"), frappe.ValidationError)
+			frappe.throw(_("Set the Fuel Warehouse in Upande Production Settings"), frappe.ValidationError)
 	doc.status = "Posted"
 
 

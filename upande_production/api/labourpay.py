@@ -81,7 +81,7 @@ def save_labour_settings(values):
 	for key, val in values.items():
 		if key in labour.OPTIONS and val not in labour.OPTIONS[key]:
 			frappe.throw(_("{0} is not a valid {1}.").format(val, key), frappe.ValidationError)
-	doc = frappe.get_doc("Production Settings")
+	doc = frappe.get_doc("Upande Production Settings")
 	doc.update(values)
 	doc.save()
 	return _settings()

@@ -28,8 +28,8 @@ def _user(email, *roles):
 
 
 def set_step(on):
-	frappe.db.set_single_value("Production Settings", "assistant_manager_step", 1 if on else 0)
-	frappe.clear_document_cache("Production Settings", "Production Settings")
+	frappe.db.set_single_value("Upande Production Settings", "assistant_manager_step", 1 if on else 0)
+	frappe.clear_document_cache("Upande Production Settings", "Upande Production Settings")
 	frappe.db.commit()
 
 

@@ -65,7 +65,7 @@ class TestAssetAllocation(IntegrationTestCase):
 				"t_warehouse": cls.wh, "basic_rate": 160, "cost_center": cls.cc}]})
 		receipt.insert()
 		receipt.submit()
-		frappe.db.set_single_value("Production Settings", {"fuel_warehouse": cls.wh, "feedlot_cost_center": cls.cc})
+		frappe.db.set_single_value("Upande Production Settings", {"fuel_warehouse": cls.wh, "feedlot_cost_center": cls.cc})
 		cls.op = frappe.get_doc({"doctype": "Employee", "first_name": "AAOperator", "gender": "Male",
 			"date_of_birth": "1990-01-01", "date_of_joining": "2020-01-01", "company": cls.company}).insert()
 		cls.tractor = frappe.get_doc({"doctype": aa.MACHINE, "machine_name": "AA Tractor 1", "machine_type": "Tractor",

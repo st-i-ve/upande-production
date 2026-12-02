@@ -15,7 +15,7 @@ class TestDoctypes(IntegrationTestCase):
 		for name in DOCTYPES:
 			self.assertTrue(frappe.db.table_exists(name), name)
 			self.assertEqual(frappe.get_meta(name).is_submittable, 1 if name == "Casual Labour Work" else 0, name)
-		self.assertTrue(frappe.get_meta("Production Settings").issingle)
+		self.assertTrue(frappe.get_meta("Upande Production Settings").issingle)
 		self.assertTrue(frappe.get_meta("Production Unit").is_tree)
 		for role in ROLES:
 			self.assertTrue(frappe.db.exists("Role", role), role)
@@ -54,7 +54,7 @@ NEW_FIELDS = {
 		"cycle_no", "expected_flowering_date", "actual_flowering_date", "actual_harvest_start",
 		"actual_harvest_end", "protocol_flags", "flag_count", "due_for_uprooting", "proposed_next_cycle",
 	],
-	"Production Settings": ["cycle_flag_tolerance_weeks", "capital_accounts"],
+	"Upande Production Settings": ["cycle_flag_tolerance_weeks", "capital_accounts"],
 	"Block Establishment Cost": [
 		"crop", "farm", "posting_date", "operation", "amount", "supplier", "paid_to", "reference", "note",
 		"blocks", "split_method", "total_area_ha",

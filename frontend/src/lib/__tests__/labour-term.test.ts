@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { labourLabel, labourTerm, labourWords, setLabourTerm } from "../labour-term";
 import { viewLabel } from "../crops";
 
-describe("labour term (Production Settings > Labour Term)", () => {
+describe("labour term (Upande Production Settings > Labour Term)", () => {
   afterEach(() => setLabourTerm(null));
 
   it("defaults to Casual Labourers", () => {

@@ -23,9 +23,9 @@ class TestMobileApi(IntegrationTestCase):
 		super().setUpClass()
 		use_builtin_labour(cls)
 		# these tests re-key the same person on the same block and day; the duplicate guard has its own tests
-		cls.addClassCleanup(frappe.db.set_single_value, "Production Settings", "duplicate_rule", "Block")
-		frappe.db.set_single_value("Production Settings", "duplicate_rule", "Off")
-		frappe.clear_document_cache("Production Settings", "Production Settings")
+		cls.addClassCleanup(frappe.db.set_single_value, "Upande Production Settings", "duplicate_rule", "Block")
+		frappe.db.set_single_value("Upande Production Settings", "duplicate_rule", "Off")
+		frappe.clear_document_cache("Upande Production Settings", "Upande Production Settings")
 		cls.company = frappe.defaults.get_global_default("company") or frappe.db.get_value("Company", {}, "name")
 		if not frappe.db.exists("UOM", "Kg"):
 			_make("UOM", uom_name="Kg")

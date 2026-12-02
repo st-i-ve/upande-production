@@ -842,7 +842,7 @@ Harvested crates are received into a store chosen when the batch is closed (neve
 
 `upande_production.mobile.harvest.get_stores(block=None)` returns
 `{"data": [{"name": "Mutara Harvest Store - MUT", "label": "Mutara Harvest Store"}], "default": "Mutara Harvest Store - MUT"}`.
-`default` is the last store used for the block's farm, else the harvest warehouse in Production Settings.
+`default` is the last store used for the block's farm, else the harvest warehouse in Upande Production Settings.
 
 `mark_ready_for_collection(block, team_id, warehouse=None)` posts the Harvesting stock entry into `warehouse`
 (default as above) and returns the usual fields plus `warehouse`. A block warehouse, group, disabled or

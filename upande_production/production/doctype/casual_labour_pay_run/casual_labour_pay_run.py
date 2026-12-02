@@ -10,7 +10,7 @@ from upande_production.production.logic import payrun
 
 class CasualLabourPayRun(Document):
 	def autoname(self):
-		# the number series comes from Production Settings.pay_reference_prefix (default PAY)
+		# the number series comes from Upande Production Settings.pay_reference_prefix (default PAY)
 		from frappe.model.naming import make_autoname
 
 		if not self.amended_from:

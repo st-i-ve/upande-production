@@ -1,5 +1,5 @@
 /**
- * The farm's word for its casual workers, chosen in Production Settings (Labour Term): "Casual Labourers"
+ * The farm's word for its casual workers, chosen in Upande Production Settings (Labour Term): "Casual Labourers"
  * at Mutara, "Value Adders" at Margin Par. Set once from the bootstrap; every label about these people
  * reads it from here, so a farm never sees the other farm's word.
  */

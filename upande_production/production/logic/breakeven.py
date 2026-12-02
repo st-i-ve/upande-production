@@ -69,7 +69,7 @@ def project(balance, monthly_net, start=None):
 
 
 def _capital_accounts():
-	accounts = [r.account for r in frappe.get_all("Production Capital Account", filters={"parent": "Production Settings"},
+	accounts = [r.account for r in frappe.get_all("Production Capital Account", filters={"parent": "Upande Production Settings"},
 		fields=["account"]) if r.account]
 	out = set(accounts)
 	for a in accounts:

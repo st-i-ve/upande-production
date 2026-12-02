@@ -39,7 +39,7 @@
    "label": "Day Rate",
    "in_list_view": 1,
    "columns": 1,
-   "description": "Defaults to the Silage Labour Day Rate in Production Settings."
+   "description": "Defaults to the Silage Labour Day Rate in Upande Production Settings."
   },
   {
    "fieldname": "labour_cost",

@@ -1,4 +1,4 @@
-"""KPI colour bands (Production Settings > Bands) and the per-crop limits behind the field logs.
+"""KPI colour bands (Upande Production Settings > Bands) and the per-crop limits behind the field logs.
 
 A band row covers `min <= value < max`; `max` empty or not above `min` means no upper limit.
 Thresholds live only here and in the settings: pages get them in their payload and never keep
@@ -22,7 +22,7 @@ def _row(r) -> dict:
 def get_bands() -> dict[str, list[dict]]:
 	"""{band_set: [rows in the order the manager keeps them]}; empty when none are set."""
 	rows = frappe.get_all(
-		"Production Band", filters={"parent": "Production Settings", "parenttype": "Production Settings"},
+		"Production Band", filters={"parent": "Upande Production Settings", "parenttype": "Upande Production Settings"},
 		fields=BAND_FIELDS, order_by="idx asc", limit_page_length=0,
 	)
 	out: dict[str, list[dict]] = {}
@@ -54,7 +54,7 @@ def on_target_from(rows: list[dict] | None) -> float | None:
 
 def save_bands(rows) -> None:
 	"""Replace the settings' band rows (permission is checked by the caller)."""
-	doc = frappe.get_doc("Production Settings")
+	doc = frappe.get_doc("Upande Production Settings")
 	doc.set("bands", [])
 	for r in rows or []:
 		if not (r.get("band_set") or "").strip():

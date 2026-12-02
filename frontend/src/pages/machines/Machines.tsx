@@ -86,9 +86,9 @@ export function Machines() {
     >
       {data && !data.settings.fuel_warehouse && (
         <div role="status" className="rounded-xl bg-[var(--sd-alert-warn)] px-4 py-3 text-[13px] text-[var(--sd-sev-high)]">
-          No Fuel Warehouse is set in Production Settings, so allocations with diesel cannot be submitted yet.{" "}
-          <a className="underline" href="/app/production-settings">
-            Set it in Production Settings
+          No Fuel Warehouse is set in Upande Production Settings, so allocations with diesel cannot be submitted yet.{" "}
+          <a className="underline" href="/app/upande-production-settings">
+            Set it in Upande Production Settings
           </a>
           .
         </div>

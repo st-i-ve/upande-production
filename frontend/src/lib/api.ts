@@ -86,7 +86,7 @@ export interface Boot {
   assistant_step?: boolean;
   /** May read cycle change requests (hidden Approvals tab otherwise). */
   can_read_cycle_requests?: boolean;
-  /** The farm's word for its casual workers (Production Settings > Labour Term). */
+  /** The farm's word for its casual workers (Upande Production Settings > Labour Term). */
   labour_term?: LabourTerm;
   /** Sidebar entries from installed plug-in apps (e.g. UpandeCNP), already filtered by permission. */
   plugin_nav?: PluginNavItem[];

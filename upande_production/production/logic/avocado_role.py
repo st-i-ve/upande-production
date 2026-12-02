@@ -62,7 +62,7 @@ PERMS = [
 	(("Production Section",), READ, None),
 	(("Production Variety",), READ, None),
 	(("Production Unit",), READ_REPORT, None),
-	(("Production Settings",), READ, None),
+	(("Upande Production Settings",), READ, None),
 	(("Production Band",), READ, None),
 	(("Production Grade",), READ, None),
 	(("Production Capital Account",), READ, None),

@@ -1,4 +1,4 @@
-"""Default KPI bands (Production Settings > Bands). Idempotent: a band set that already has rows is
+"""Default KPI bands (Upande Production Settings > Bands). Idempotent: a band set that already has rows is
 left alone, so a manager's edits survive a re-run.
 
 bench --site mutara.local execute upande_production.production.demo.bands_seed.run
@@ -28,7 +28,7 @@ BANDS = {
 
 
 def run(commit=True):
-	doc = frappe.get_doc("Production Settings")
+	doc = frappe.get_doc("Upande Production Settings")
 	have = {r.band_set for r in doc.bands}
 	added = []
 	for band_set, rows in BANDS.items():

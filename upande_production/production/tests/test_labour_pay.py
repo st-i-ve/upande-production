@@ -20,8 +20,8 @@ def _make(doctype, **kw):
 
 def _set(**kw):
 	for k, v in kw.items():
-		frappe.db.set_single_value("Production Settings", k, v)
-	frappe.clear_document_cache("Production Settings", "Production Settings")
+		frappe.db.set_single_value("Upande Production Settings", k, v)
+	frappe.clear_document_cache("Upande Production Settings", "Upande Production Settings")
 
 
 class TestLabourPay(IntegrationTestCase):

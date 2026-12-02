@@ -117,7 +117,7 @@
    "doc_view": "List",
    "icon": "settings",
    "label": "Settings",
-   "link_to": "Production Settings",
+   "link_to": "Upande Production Settings",
    "type": "DocType"
   }
  ],

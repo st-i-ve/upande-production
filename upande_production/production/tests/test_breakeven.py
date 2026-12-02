@@ -65,7 +65,7 @@ class TestBreakEven(IntegrationTestCase):
 
 	@staticmethod
 	def _set_capital(accounts):
-		settings = frappe.get_single("Production Settings")
+		settings = frappe.get_single("Upande Production Settings")
 		settings.set("capital_accounts", [{"account": a} for a in accounts])
 		settings.save()
 
@@ -117,7 +117,7 @@ class TestBreakEven(IntegrationTestCase):
 		self._cost(u.name, 10, "2026-01-01")
 		self._gl(u.name, self.accounts[0], 500, "2026-02-01")
 		self._gl(u.name, self.accounts[1], 25, "2026-02-01")
-		settings = frappe.get_single("Production Settings")
+		settings = frappe.get_single("Upande Production Settings")
 		before = [r.account for r in settings.capital_accounts]
 		self.addCleanup(self._set_capital, before)
 		settings.append("capital_accounts", {"account": self.accounts[0]})
