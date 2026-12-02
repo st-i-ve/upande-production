@@ -129,7 +129,7 @@ export function GradingDialog({
           </div>
           <div className="flex flex-col gap-1.5">
             <Label>Grading date</Label>
-            <DatePicker value={date} onChange={setDate} max={todayISO()} aria-label="Grading date" className="w-full" />
+            <DatePicker variant="field" value={date} onChange={setDate} max={todayISO()} aria-label="Grading date" className="w-full" />
           </div>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="gr-recv">Received (kg)</Label>

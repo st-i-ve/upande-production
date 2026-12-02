@@ -109,7 +109,7 @@ export function CycleStageDialog({
               <div className="min-w-[10rem] flex-1">
                 <Picker label="Stage" value={stage} onChange={setStage} options={stages.map((s) => s.stage)} placeholder="Choose a stage" />
               </div>
-              <DatePicker value={date} onChange={setDate} aria-label="Stage start date" />
+              <DatePicker variant="field" value={date} onChange={setDate} aria-label="Stage start date" />
               <Button onClick={() => void record()} disabled={busy || !stage || !date}>
                 {busy ? "Saving…" : "Record"}
               </Button>

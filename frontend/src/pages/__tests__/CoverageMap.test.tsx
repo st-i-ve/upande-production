@@ -88,7 +88,11 @@ describe("CoverageMap", () => {
     renderPage(<CoverageMap />, { farms: ["Mutara"] });
     await screen.findByTestId("coverage-kpis");
     expect(mocked.mock.calls[0][0]).toMatchObject({ crop: "Test Crop", farm: null, status: null });
-    fireEvent.click(screen.getByRole("button", { name: "Next week" }));
+    // Pick a day in next month: the whole week it falls in becomes the plan week.
+    fireEvent.click(screen.getByRole("button", { name: "Week" }));
+    fireEvent.click(await screen.findByRole("button", { name: /next month/i }));
+    const days = screen.getAllByRole("gridcell").map((c) => c.querySelector("button")).filter(Boolean) as HTMLButtonElement[];
+    fireEvent.click(days.find((d) => d.textContent === "15")!);
     await waitFor(() => expect(mocked.mock.calls.length).toBeGreaterThan(1));
     const first = mocked.mock.calls[0][0];
     const last = mocked.mock.calls.at(-1)![0];

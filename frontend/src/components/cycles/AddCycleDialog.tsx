@@ -75,7 +75,7 @@ function Field({ label, htmlFor, hint, children, className }: { label: string; h
 function OptionalDate({ value, onChange, label, max }: { value: string; onChange: (v: string) => void; label: string; max?: string }) {
   return (
     <div className="flex items-center gap-2">
-      <DatePicker value={value} onChange={onChange} max={max} aria-label={label} placeholder="Not known" className="w-full" />
+      <DatePicker variant="field" value={value} onChange={onChange} max={max} aria-label={label} placeholder="Not known" className="w-full" />
       {value && (
         <button type="button" className="text-[12px] text-[var(--sd-muted)] underline-offset-2 hover:underline" onClick={() => onChange("")}>
           Clear
@@ -323,7 +323,7 @@ export function AddCycleDialog({
                     label={avocado ? "Planting date" : "Planted / started on"}
                     hint={avocado ? (planting ? `Tree age ${treeAge(planting)}` : "When the trees were planted") : "The date it was planted or started in the other system"}
                   >
-                    <DatePicker value={planting} onChange={setPlanting} max={todayISO()} aria-label={avocado ? "Planting date" : "Planted or started on"} className="w-full" />
+                    <DatePicker variant="field" value={planting} onChange={setPlanting} max={todayISO()} aria-label={avocado ? "Planting date" : "Planted or started on"} className="w-full" />
                   </Field>
                   {(avocado || stages.length > 0) && (
                     <Field label="Current stage" htmlFor="ac-stage" hint={variety ? undefined : "Choose a variety first"}>
@@ -347,7 +347,7 @@ export function AddCycleDialog({
               ) : (
                 <>
                   <Field label="Start / planting date">
-                    <DatePicker value={start} onChange={setStart} aria-label="Start date" className="w-full" />
+                    <DatePicker variant="field" value={start} onChange={setStart} aria-label="Start date" className="w-full" />
                   </Field>
                   <Field label="Trees" htmlFor="ac-trees" hint={!trees && treesN ? `${qty(treesN)} from ${qty(v?.plants_per_ha ?? 0)} plants per ha` : undefined}>
                     <Input id="ac-trees" inputMode="numeric" className="tabular-nums" value={trees} onChange={(e) => setTrees(e.target.value)} />

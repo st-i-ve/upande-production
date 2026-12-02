@@ -10,7 +10,7 @@ import { PageShell } from "@/components/PageShell";
 import { useToast } from "@/components/Toast";
 import { ToolbarButton } from "@/components/ToolbarButton";
 import { Button } from "@/components/ui/button";
-import { WeekPicker } from "@/components/WeekPicker";
+import { IsoWeekPicker } from "@/components/WeekPicker";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { SupervisorPlanView } from "@/components/plan/SupervisorPlanView";
 import { AddTaskDialog, type OperationOption } from "@/components/plan/AddTaskDialog";
@@ -238,7 +238,7 @@ export function Plan() {
 
   const actions = (
     <>
-      <WeekPicker value={week} onChange={setWeek} />
+      <IsoWeekPicker value={week} onChange={setWeek} />
       <FilterSelect label="Farm" value={farm} options={farmOptions} onChange={setFarm} />
       {view === "tasks" && (
         <>

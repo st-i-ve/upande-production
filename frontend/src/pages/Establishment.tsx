@@ -164,7 +164,7 @@ function AddCostDialog({
         <div className="grid grid-cols-2 gap-3">
           <div className="flex flex-col gap-1.5">
             <Label>Date</Label>
-            <DatePicker value={date} onChange={setDate} max={todayISO()} aria-label="Date" />
+            <DatePicker variant="field" value={date} onChange={setDate} max={todayISO()} aria-label="Date" />
           </div>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="est-amount">Amount (KES)</Label>
@@ -306,8 +306,8 @@ function BalanceRow({ unit, saved, onSave }: { unit: string; saved?: OpeningBala
   return (
     <TableRow data-testid={`balance-${unit}`}>
       <TableCell className="font-medium">{unit}</TableCell>
-      <TableCell><DatePicker value={d.planted} onChange={set("planted")} aria-label={`Planted on ${unit}`} /></TableCell>
-      <TableCell><DatePicker value={d.as_of} onChange={set("as_of")} max={todayISO()} aria-label={`As of ${unit}`} /></TableCell>
+      <TableCell><DatePicker variant="field" value={d.planted} onChange={set("planted")} aria-label={`Planted on ${unit}`} /></TableCell>
+      <TableCell><DatePicker variant="field" value={d.as_of} onChange={set("as_of")} max={todayISO()} aria-label={`As of ${unit}`} /></TableCell>
       <TableCell className="text-right">{money("setup", "Setup cost")}</TableCell>
       <TableCell className="text-right">{money("running", "Running costs")}</TableCell>
       <TableCell className="text-right">{money("value", "Value recovered")}</TableCell>

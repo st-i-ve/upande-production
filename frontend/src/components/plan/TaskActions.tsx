@@ -225,7 +225,7 @@ export function ChangeDateDialog({ plan, task, weekStart, onClose, onDone }: Dia
       <DraftBar restored={draft.restored} onDiscard={draft.discard} />
       <div className="flex flex-col gap-1.5">
         <Label>New date</Label>
-        <DatePicker value={date} onChange={(d) => { setDate(d); setRule(null); }} min={min} max={max} aria-label="New date" />
+        <DatePicker variant="field" value={date} onChange={(d) => { setDate(d); setRule(null); }} min={min} max={max} aria-label="New date" />
         {!inWeek && <p className="text-[12.5px] text-[var(--sd-muted)]">Pick a day in this week. To move it to another week, postpone it.</p>}
       </div>
       {rule?.status === "Block" && <BlockNotice breaches={rule.breaches} />}
@@ -266,7 +266,7 @@ export function PostponeDialog({ plan, task, onClose, onDone }: DialogProps) {
       <DraftBar restored={draft.restored} onDiscard={draft.discard} />
       <div className="flex flex-col gap-1.5">
         <Label>New date</Label>
-        <DatePicker value={date} onChange={(d) => { setDate(d); setRule(null); }} min={min} aria-label="New date" />
+        <DatePicker variant="field" value={date} onChange={(d) => { setDate(d); setRule(null); }} min={min} aria-label="New date" />
         {!later && <p className="text-[12.5px] text-[var(--sd-muted)]">Pick a day after the current due date.</p>}
       </div>
       <div className="flex flex-col gap-1.5">

@@ -55,7 +55,7 @@ export function CycleActualsDialog({
     <div className="flex flex-col gap-1.5">
       <Label>{label}</Label>
       <div className="flex flex-wrap items-center gap-3">
-        <DatePicker value={value} onChange={set} aria-label={label} />
+        <DatePicker variant="field" value={value} onChange={set} aria-label={label} />
         {expected && <span className="text-[12px] text-[var(--sd-quiet)]">Expected {shortDate(expected)}</span>}
       </div>
     </div>

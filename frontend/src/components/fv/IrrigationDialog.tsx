@@ -158,14 +158,14 @@ export function IrrigationDialog({
           <div className="flex flex-col gap-1.5">
             <Label>Start</Label>
             <div className="flex gap-2">
-              <DatePicker value={d1} onChange={setD1} max={todayISO()} aria-label="Start date" className="flex-1" />
+              <DatePicker variant="field" value={d1} onChange={setD1} max={todayISO()} aria-label="Start date" className="flex-1" />
               <TimePicker value={t1} onChange={setT1} label="Start time" />
             </div>
           </div>
           <div className="flex flex-col gap-1.5">
             <Label>End</Label>
             <div className="flex gap-2">
-              <DatePicker value={d2} onChange={setD2} max={todayISO()} aria-label="End date" className="flex-1" />
+              <DatePicker variant="field" value={d2} onChange={setD2} max={todayISO()} aria-label="End date" className="flex-1" />
               <TimePicker value={t2} onChange={setT2} label="End time" />
             </div>
           </div>

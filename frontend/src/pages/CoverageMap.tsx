@@ -7,7 +7,7 @@ import { PageShell } from "@/components/PageShell";
 import { RefreshButton } from "@/components/RefreshButton";
 import { TogglePill } from "@/components/TogglePill";
 import { useToast } from "@/components/Toast";
-import { WeekPicker } from "@/components/WeekPicker";
+import { IsoWeekPicker } from "@/components/WeekPicker";
 import { BlockCard } from "@/components/coverage/BlockCard";
 import { ActivityLegend, CoverageLegend } from "@/components/coverage/CoverageLegend";
 import { RemainingPanel } from "@/components/coverage/RemainingPanel";
@@ -143,7 +143,7 @@ export function CoverageMap() {
       eyebrow={crop.name}
       actions={
         <>
-          <WeekPicker value={week} onChange={setWeek} />
+          <IsoWeekPicker value={week} onChange={setWeek} />
           <FilterSelect label="Farm" value={farm} onChange={setFarm} options={crop.boot.farms} allLabel="All farms" />
           <FilterSelect
             label="Operation"

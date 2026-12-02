@@ -155,7 +155,7 @@ export function AddTaskDialog({
           </div>
           <div className="flex flex-col gap-1.5">
             <Label>Due date</Label>
-            <DatePicker value={due} onChange={setDue} min={min} max={max} aria-label="Due date" />
+            <DatePicker variant="field" value={due} onChange={setDue} min={min} max={max} aria-label="Due date" />
           </div>
         </div>
         {supervisors.length > 0 && (

@@ -142,7 +142,7 @@ export function RecordSampleDialog({
             </div>
             <div className="flex flex-col gap-1.5">
               <Label>Test date</Label>
-              <DatePicker value={date} onChange={setDate} aria-label="Test date" className="w-full" />
+              <DatePicker variant="field" value={date} onChange={setDate} aria-label="Test date" className="w-full" />
             </div>
           </div>
         </div>

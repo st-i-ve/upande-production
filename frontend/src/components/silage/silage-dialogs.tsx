@@ -127,7 +127,7 @@ export function NewCycleDialog({
             <Picker id="sc-crop" label="Crop" value={crop} onChange={setCrop} options={options.crops} />
           </Field>
           <Field label="Start date">
-            <DatePicker value={start} onChange={setStart} aria-label="Start date" className="w-full" />
+            <DatePicker variant="field" value={start} onChange={setStart} aria-label="Start date" className="w-full" />
           </Field>
           <Field id="sc-unit" label="Field" hint={options.units.length ? undefined : "No field of a silage crop yet; set Grown for Silage on the crop."}>
             <Picker id="sc-unit" label="Field" value={unit} onChange={setUnit} clearable placeholder="Choose a field"
@@ -218,7 +218,7 @@ function ActivityForm({ c, options, onChanged }: { c: SilageCycleDetail; options
 
   return (
     <div className="grid items-end gap-2 sm:grid-cols-[9rem_10rem_6rem_8rem_1fr_auto]">
-      <DatePicker value={date} onChange={setDate} min={c.start_date} aria-label="Activity date" className="w-full" />
+      <DatePicker variant="field" value={date} onChange={setDate} min={c.start_date} aria-label="Activity date" className="w-full" />
       <Picker label="Activity" value={activity} onChange={setActivity} options={options.activities} />
       <Input aria-label="Workers" inputMode="numeric" placeholder="Workers" value={workers} onChange={(e) => setWorkers(e.target.value)} />
       {rate != null ? (
@@ -265,7 +265,7 @@ function IssueForm({ c, options, onChanged }: { c: SilageCycleDetail; options: S
       <DraftBar restored={draft.restored} onDiscard={draft.discard} />
       <div className="grid gap-2 sm:grid-cols-2">
         <Picker label="Issue from" value={warehouse} onChange={setWarehouse} placeholder="Issue from store" options={options.warehouses} />
-        <DatePicker value={date} onChange={setDate} min={c.start_date} max={todayISO()} aria-label="Issue date" className="w-full" />
+        <DatePicker variant="field" value={date} onChange={setDate} min={c.start_date} max={todayISO()} aria-label="Issue date" className="w-full" />
       </div>
       {lines.map((l, i) => (
         <div key={i} className="grid grid-cols-[1fr_7rem_auto] gap-2">
@@ -321,7 +321,7 @@ function CloseForm({ c, options, onChanged }: { c: SilageCycleDetail; options: S
           <Input id="sc-kg" inputMode="decimal" value={kg} onChange={(e) => setKg(e.target.value)} placeholder="250000" />
         </Field>
         <Field label="Closing date">
-          <DatePicker value={date} onChange={setDate} min={c.start_date} max={todayISO()} aria-label="Closing date" className="w-full" />
+          <DatePicker variant="field" value={date} onChange={setDate} min={c.start_date} max={todayISO()} aria-label="Closing date" className="w-full" />
         </Field>
         <Field id="sc-close-item" label="Silage item">
           <SearchPicker id="sc-close-item" label="Silage item" value={item} onChange={setItem} options={items} placeholder="Search items" />

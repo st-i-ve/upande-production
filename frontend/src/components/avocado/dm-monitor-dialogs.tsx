@@ -187,7 +187,7 @@ export function AddReadingDialog({
           </div>
           <div className="flex flex-col gap-1.5">
             <Label>Reading date</Label>
-            <DatePicker value={d.date} onChange={(v) => set({ date: v })} max={todayISO()} min={chosen?.tagged_on ?? undefined} aria-label="Reading date" className="w-full" />
+            <DatePicker variant="field" value={d.date} onChange={(v) => set({ date: v })} max={todayISO()} min={chosen?.tagged_on ?? undefined} aria-label="Reading date" className="w-full" />
           </div>
         </div>
         <ReadingFields d={d} set={set} target={monitor.target_pct} />
@@ -294,7 +294,7 @@ export function TagFruitDialog({
           </div>
           <div className="flex flex-col gap-1.5">
             <Label>Tagged on</Label>
-            <DatePicker value={tagged} onChange={setTagged} max={todayISO()} aria-label="Tagged on" className="w-full" />
+            <DatePicker variant="field" value={tagged} onChange={setTagged} max={todayISO()} aria-label="Tagged on" className="w-full" />
           </div>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="dmt-tree">Tree</Label>
@@ -318,7 +318,7 @@ export function TagFruitDialog({
           <>
             <div className="flex flex-col gap-1.5 sm:w-1/2">
               <Label>Reading date</Label>
-              <DatePicker value={d.date} onChange={(v) => set({ date: v })} max={todayISO()} min={tagged} aria-label="First reading date" className="w-full" />
+              <DatePicker variant="field" value={d.date} onChange={(v) => set({ date: v })} max={todayISO()} min={tagged} aria-label="First reading date" className="w-full" />
             </div>
             <ReadingFields d={d} set={set} target={monitor.target_pct} />
           </>

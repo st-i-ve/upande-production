@@ -175,12 +175,12 @@ export function RatePeriodsDialog({
           <div className="grid gap-3 rounded-[var(--sd-radius-lg)] bg-[var(--sd-bg-soft)] p-4 sm:grid-cols-2" data-testid="rate-form">
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="rp-from">Valid from</Label>
-              <DatePicker id="rp-from" aria-label="Valid from" value={draft.valid_from} onChange={(v) => set({ valid_from: v })} />
+              <DatePicker variant="field" id="rp-from" aria-label="Valid from" value={draft.valid_from} onChange={(v) => set({ valid_from: v })} />
             </div>
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="rp-to">Valid to (blank = open)</Label>
               <div className="flex items-center gap-2">
-                <DatePicker id="rp-to" aria-label="Valid to" value={draft.valid_to} onChange={(v) => set({ valid_to: v })} placeholder="Open" />
+                <DatePicker variant="field" id="rp-to" aria-label="Valid to" value={draft.valid_to} onChange={(v) => set({ valid_to: v })} placeholder="Open" />
                 {draft.valid_to && (
                   <Button type="button" variant="ghost" size="sm" onClick={() => set({ valid_to: "" })}>
                     Clear

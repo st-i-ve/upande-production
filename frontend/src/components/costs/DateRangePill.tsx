@@ -1,7 +1,6 @@
-import { DatePicker } from "@/components/DatePicker";
-import { cn } from "@/lib/utils";
+import { DateRangePicker } from "@/components/DateRangePicker";
 
-/** From – to, two DatePickers in one pill. Keeps from <= to. */
+/** From – to as one pill: the shared DateRangePicker (keeps from <= to). */
 export function DateRangePill({
   from,
   to,
@@ -14,22 +13,11 @@ export function DateRangePill({
   className?: string;
 }) {
   return (
-    <div className={cn("inline-flex flex-wrap items-center gap-2", className)}>
-      <DatePicker
-        value={from}
-        max={to}
-        aria-label="From date"
-        onChange={(v) => onChange(v, to)}
-      />
-      <span className="text-[12px] text-[var(--sd-quiet)]" aria-hidden>
-        to
-      </span>
-      <DatePicker
-        value={to}
-        min={from}
-        aria-label="To date"
-        onChange={(v) => onChange(from, v)}
-      />
-    </div>
+    <DateRangePicker
+      label="Period"
+      value={{ from, to }}
+      onChange={(r) => onChange(r.from, r.to)}
+      className={className}
+    />
   );
 }

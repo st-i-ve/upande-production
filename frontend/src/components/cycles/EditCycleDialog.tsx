@@ -278,10 +278,10 @@ export function EditCycleDialog({
                   <Picker id="ec-protocol" label="Protocol" value={protocol} onChange={setProtocol} options={protoOptions} clearable clearLabel="No protocol" placeholder="No protocol" />
                 </Field>
                 <Field label="Start date">
-                  <DatePicker value={start} onChange={setStart} aria-label="Start date" className="w-full" />
+                  <DatePicker variant="field" value={start} onChange={setStart} aria-label="Start date" className="w-full" />
                 </Field>
                 <Field label="Planting date (optional)">
-                  <DatePicker value={planting} onChange={setPlanting} aria-label="Planting date" className="w-full" />
+                  <DatePicker variant="field" value={planting} onChange={setPlanting} aria-label="Planting date" className="w-full" />
                 </Field>
                 <Field label="Status" htmlFor="ec-status">
                   <Picker id="ec-status" label="Status" value={status} onChange={setStatus} options={CYCLE_STATUSES} />
@@ -294,10 +294,10 @@ export function EditCycleDialog({
                 </Field>
                 <span className="hidden sm:block" />
                 <Field label="Expected harvest from">
-                  <DatePicker value={hFrom} onChange={setHFrom} min={start} aria-label="Expected harvest from" className="w-full" />
+                  <DatePicker variant="field" value={hFrom} onChange={setHFrom} min={start} aria-label="Expected harvest from" className="w-full" />
                 </Field>
                 <Field label="Expected harvest until">
-                  <DatePicker value={hTo} onChange={setHTo} min={hFrom || start} aria-label="Expected harvest until" className="w-full" />
+                  <DatePicker variant="field" value={hTo} onChange={setHTo} min={hFrom || start} aria-label="Expected harvest until" className="w-full" />
                 </Field>
                 <Field label="Notes" htmlFor="ec-notes" className="sm:col-span-3">
                   <Textarea id="ec-notes" value={notes} onChange={(e) => setNotes(e.target.value)} />

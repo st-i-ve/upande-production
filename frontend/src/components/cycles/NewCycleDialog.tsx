@@ -181,7 +181,7 @@ export function NewCycleDialog({
           )}
           <div className="flex flex-col gap-1.5">
             <Label>Start date</Label>
-            <DatePicker value={start} onChange={setStart} aria-label="Start date" className="w-full" />
+            <DatePicker variant="field" value={start} onChange={setStart} aria-label="Start date" className="w-full" />
           </div>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="cy-protocol">Protocol</Label>
@@ -198,11 +198,11 @@ export function NewCycleDialog({
           </div>
           <div className="flex flex-col gap-1.5">
             <Label>Harvest from</Label>
-            <DatePicker value={hStart} onChange={setHStart} min={start} aria-label="Harvest from" className="w-full" />
+            <DatePicker variant="field" value={hStart} onChange={setHStart} min={start} aria-label="Harvest from" className="w-full" />
           </div>
           <div className="flex flex-col gap-1.5">
             <Label>Harvest until</Label>
-            <DatePicker value={hEnd} onChange={setHEnd} min={hStart || start} aria-label="Harvest until" className="w-full" />
+            <DatePicker variant="field" value={hEnd} onChange={setHEnd} min={hStart || start} aria-label="Harvest until" className="w-full" />
           </div>
         </div>
 

@@ -97,7 +97,7 @@ export function ClearBlockDialog({
         <DraftBar restored={draft.restored} onDiscard={draft.discard} />
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="cb-date">Cleared on</Label>
-          <DatePicker id="cb-date" value={date} onChange={setDate} max={todayISO()} min={earliest} aria-label="Cleared on" />
+          <DatePicker variant="field" id="cb-date" value={date} onChange={setDate} max={todayISO()} min={earliest} aria-label="Cleared on" />
         </div>
         <div className="flex flex-col gap-1.5">
           <Label>Reason</Label>

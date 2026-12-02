@@ -192,7 +192,7 @@ function SampleDialog({
             />
           </Field>
           <Field label="Sample date">
-            <DatePicker value={date} max={todayISO()} onChange={setDate} aria-label="Sample date" />
+            <DatePicker variant="field" value={date} max={todayISO()} onChange={setDate} aria-label="Sample date" />
           </Field>
           <Field label="Sample basis">
             <FilterSelect

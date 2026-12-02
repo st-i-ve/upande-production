@@ -7,7 +7,7 @@ import { Plus } from "lucide-react";
 import { FilterSelect } from "@/components/FilterSelect";
 import { RowsSkeleton } from "@/components/Loading";
 import { useToast } from "@/components/Toast";
-import { WeekPicker } from "@/components/WeekPicker";
+import { IsoWeekPicker } from "@/components/WeekPicker";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -203,7 +203,7 @@ function CommitmentDialog({
             </Field>
           </div>
           <Field label="Week">
-            <WeekPicker value={week} onChange={setWeek} className="self-start" />
+            <IsoWeekPicker value={week} onChange={setWeek} className="self-start" />
           </Field>
           <Field label="Status">
             <FilterSelect aria-label="Status" value={status} options={STATUSES.map((s) => ({ value: s, label: s }))} onChange={setStatus} />
