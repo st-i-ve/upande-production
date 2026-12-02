@@ -96,7 +96,7 @@ export function BlockForecast() {
   const load = useCallback(async () => {
     const mine = ++seq.current;
     setLoading(true);
-    const r = await getProductionForecast({ farm: farm || undefined, season: season ? Number(season) : undefined, price_per_kg: priceTry });
+    const r = await getProductionForecast({ section: crop.name, farm: farm || undefined, season: season ? Number(season) : undefined, price_per_kg: priceTry });
     if (mine !== seq.current) return;
     setLoading(false);
     if (isError(r)) {
@@ -109,7 +109,7 @@ export function BlockForecast() {
       modeSet.current = true;
       setMode(d.mode);
     }
-  }, [farm, season, priceTry, toast]);
+  }, [crop.name, farm, season, priceTry, toast]);
 
   useEffect(() => {
     void load();
@@ -129,7 +129,7 @@ export function BlockForecast() {
   }
 
   async function saveEstatePrice(n: number) {
-    const r = await savePricePerKg(n);
+    const r = await savePricePerKg(n, crop.name);
     if (isError(r)) {
       toast(r.error, "error");
       return false;

@@ -91,7 +91,7 @@ describe("BlockForecast", () => {
     fireEvent.click(await screen.findByRole("button", { name: /Price \/ kg: KES/ }));
     fireEvent.change(await screen.findByLabelText(/Price \/ kg \(KES\)/), { target: { value: "100" } });
     fireEvent.click(await screen.findByRole("button", { name: "Save for everyone" }));
-    await waitFor(() => expect(savePrice).toHaveBeenCalledWith(100));
+    await waitFor(() => expect(savePrice).toHaveBeenCalledWith(100, "Avocado"));
     expect(await screen.findByText("Estate price saved.")).toBeTruthy();
   });
 

@@ -33,14 +33,14 @@ export function HarvestCalendar() {
 
   const load = useCallback(async () => {
     setLoading(true);
-    const r = await getHarvestCalendar({ farm: farm || undefined, planting_year: year ? Number(year) : undefined });
+    const r = await getHarvestCalendar({ section: crop.name, farm: farm || undefined, planting_year: year ? Number(year) : undefined });
     setLoading(false);
     if (isError(r)) {
       toast(r.error, "error");
       return;
     }
     setData(r as CalendarData);
-  }, [farm, year, toast]);
+  }, [crop.name, farm, year, toast]);
 
   useEffect(() => {
     void load();

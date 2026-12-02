@@ -12,11 +12,19 @@
 #
 # A parameter that has to exist and does not is an error that names where to set it,
 # never a quiet stand-in: a forecast on an invented number is worse than none.
+#
+# Which section the model belongs to is never a name or key in code: it is the section a
+# caller names (the page's section, a unit's section), else the one section whose crops
+# have the `tree_yield_model` property (Settings, Crop properties).
+
+import functools
+from contextlib import contextmanager
 
 import frappe
 from frappe.utils import cint, flt
 
-CROP_KEY = "avocado"
+# The crop property that says a crop follows this model.
+PROPERTY = "tree_yield_model"
 
 # The last band of a yield-by-age table has no upper age. Not a business figure: it
 # is only the sentinel for "and older".
@@ -41,8 +49,88 @@ REQUIRED_CROP_FIELDS = [
 ]
 
 
-def crop_name():
-	return frappe.db.get_value("Production Section", {"crop_key": CROP_KEY})
+def model_sections():
+	"""The enabled sections whose crops have the tree yield model, in name order."""
+	from upande_production.production.logic import crop_properties
+
+	return [s for s in frappe.get_all("Production Section", filters={"enabled": 1}, pluck="name", order_by="name asc")
+			if crop_properties.has_property(s, PROPERTY)]
+
+
+def section_for(section=None, field_crop=None, required=True):
+	"""The Production Section the model is read from.
+
+	`section` when the caller names one (the user must be allowed to see it); else the one section with the tree
+	yield model that holds `field_crop`; else the single section whose crops have the tree yield model. With none
+	or several to choose from it throws (or returns None when not `required`). Inside `scope(section)` the scope's
+	section stands in for a missing `section`."""
+	section = section or getattr(frappe.local, SCOPE_ATTR, None)
+	if section:
+		if not frappe.db.exists("Production Section", section):
+			frappe.throw(f"There is no section {section}.", frappe.ValidationError)
+		from upande_production.production.logic.settings import crop_allowed
+
+		if not crop_allowed(section):
+			frappe.throw("You are not permitted to see this section.", frappe.PermissionError)
+		return section
+	found = model_sections()
+	if field_crop:
+		from upande_production.production.logic import crop_properties
+
+		holding = [s for s in found if field_crop in crop_properties.crops_in_section(s)]
+		if len(holding) == 1:
+			return holding[0]
+	if len(found) == 1:
+		return found[0]
+	if not required:
+		return None
+	if not found:
+		frappe.throw("No section grows a crop with the tree yield model. Tick it on the crop in Settings, "
+					 "Crop properties.", frappe.ValidationError)
+	frappe.throw(f"More than one section grows a crop with the tree yield model ({', '.join(found)}): "
+				 "say which section.", frappe.ValidationError)
+
+
+def with_model(section):
+	"""`section` when its crops have the tree yield model, else None (then load_model falls back to the single one).
+	For a caller whose section comes from a record (a unit's section) rather than from the page."""
+	if not section:
+		return None
+	from upande_production.production.logic import crop_properties
+
+	return section if crop_properties.has_property(section, PROPERTY) else None
+
+
+SCOPE_ATTR = "tree_yield_section"
+
+
+@contextmanager
+def scope(section=None):
+	"""Inside, load_model() and section_for() with no section read `section`'s model (an outer scope stays when
+	`section` is empty). The page's section reaches the forecasting code without every helper taking it."""
+	prev = getattr(frappe.local, SCOPE_ATTR, None)
+	if section:
+		setattr(frappe.local, SCOPE_ATTR, section_for(section))
+	try:
+		yield
+	finally:
+		setattr(frappe.local, SCOPE_ATTR, prev)
+
+
+def scoped(fn):
+	"""Decorator for an endpoint with a `section` argument: the model inside is that section's (see scope)."""
+
+	@functools.wraps(fn)
+	def wrapper(*args, **kwargs):
+		with scope(kwargs.get("section")):
+			return fn(*args, **kwargs)
+
+	return wrapper
+
+
+def crop_name(section=None, field_crop=None):
+	"""The model's section, or None when it cannot be told (see section_for)."""
+	return section_for(section, field_crop, required=False)
 
 
 def curve_bands(rows):
@@ -105,12 +193,10 @@ def build_model(crop, varieties):
 	}
 
 
-def load_model(crop=None):
-	"""Read the avocado model from Production Section / Production Variety."""
-	name = crop or crop_name()
-	if not name:
-		frappe.throw("There is no avocado crop. Add a Production Section with the key 'avocado'.",
-					 frappe.ValidationError)
+def load_model(crop=None, field_crop=None):
+	"""Read the tree yield model from Production Section / Production Variety. `crop` is the section (see
+	section_for); without one the model's single section is used."""
+	name = section_for(crop, field_crop)
 	c = frappe.get_doc("Production Section", name).as_dict()
 	varieties = [frappe.get_doc("Production Variety", n).as_dict()
 				 for n in frappe.get_all("Production Variety", filters={"crop": name, "enabled": 1},

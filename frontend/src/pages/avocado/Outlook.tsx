@@ -49,7 +49,7 @@ export function Outlook() {
   const load = useCallback(async () => {
     const mine = ++seq.current;
     setLoading(true);
-    const r = await getSeasonOutlook({ farm: farm || undefined, price_per_kg: priceTry, crew_available: crewTry });
+    const r = await getSeasonOutlook({ section: crop.name, farm: farm || undefined, price_per_kg: priceTry, crew_available: crewTry });
     if (mine !== seq.current) return;
     setLoading(false);
     if (isError(r)) {
@@ -57,7 +57,7 @@ export function Outlook() {
       return;
     }
     setData(r as SeasonOutlook);
-  }, [farm, priceTry, crewTry, toast]);
+  }, [crop.name, farm, priceTry, crewTry, toast]);
 
   useEffect(() => {
     void load();
@@ -99,7 +99,7 @@ export function Outlook() {
               setPriceTry(n);
               return true;
             }}
-            onSaveEstate={crop.boot.can_manage ? (n) => saveWith(() => savePricePerKg(n), "Estate price saved.") : undefined}
+            onSaveEstate={crop.boot.can_manage ? (n) => saveWith(() => savePricePerKg(n, crop.name), "Estate price saved.") : undefined}
           />
           <PillEditor
             label="Crew available"

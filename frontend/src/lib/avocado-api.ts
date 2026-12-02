@@ -6,6 +6,8 @@
  * Kenya shillings, `_pct` percent (0-100), `_ha` hectares. Tonnes are a display
  * choice and never on the wire. Weeks are the Monday as `YYYY-MM-DD`.
  * Money tied to pay (`wage_*`, `pay_per_day_kes`) is null unless the caller may see pay.
+ * `section` is the page's section (Production Section name): the server reads that section's
+ * tree yield model, and only guesses when a site has exactly one section with the model.
  */
 
 import { call, type Envelope } from "@/lib/frappe";
@@ -281,6 +283,7 @@ export interface ProductionForecast {
 }
 
 export const getProductionForecast = (a: {
+  section?: string;
   farm?: string;
   season?: number;
   price_per_kg?: number;
@@ -508,6 +511,7 @@ export interface SeasonOutlook {
 }
 
 export const getSeasonOutlook = (a: {
+  section?: string;
   farm?: string;
   price_per_kg?: number;
   crew_available?: number;
@@ -587,7 +591,7 @@ export interface HarvestCalendar {
   states: Record<BlockState, string>;
 }
 
-export const getHarvestCalendar = (a: { farm?: string; planting_year?: number } = {}) =>
+export const getHarvestCalendar = (a: { section?: string; farm?: string; planting_year?: number } = {}) =>
   rpc<HarvestCalendar>("harvest_calendar", clean(a));
 
 // -- Picking Plan -----------------------------------------------------------------
@@ -639,6 +643,7 @@ export interface PickingPlan {
 }
 
 export const getPickingPlan = (a: {
+  section?: string;
   farm?: string;
   /** Any date inside the week to open in detail. */
   week?: ISODate;
@@ -717,7 +722,7 @@ export interface DryMatterPage {
   units: Record<string, string>;
 }
 
-export const getDryMatter = (a: { farm?: string; block?: string } = {}) =>
+export const getDryMatter = (a: { section?: string; farm?: string; block?: string } = {}) =>
   rpc<DryMatterPage>("dry_matter", clean(a));
 
 export interface MoistureReading {
@@ -744,8 +749,8 @@ export interface DryMatterPreview {
 
 /** Server-side moisture to dry matter, window and verdict. The rule is four lines, so
  *  a form may also compute it locally; this is the reference. */
-export const previewDryMatter = (readings: MoistureReading[]) =>
-  rpc<DryMatterPreview>("dry_matter_preview", { readings });
+export const previewDryMatter = (readings: MoistureReading[], section?: string) =>
+  rpc<DryMatterPreview>("dry_matter_preview", clean({ readings, section }));
 
 // -- Writes --------------------------------------------------------------------------
 
@@ -756,8 +761,8 @@ export interface Ok {
 export const setForecastMode = (mode: ForecastMode) =>
   rpc<Ok & { mode: ForecastMode }>("set_forecast_mode", { mode });
 
-export const savePricePerKg = (price_per_kg: number) =>
-  rpc<Ok & { price_per_kg: number }>("save_price_per_kg", { price_per_kg });
+export const savePricePerKg = (price_per_kg: number, section?: string) =>
+  rpc<Ok & { price_per_kg: number }>("save_price_per_kg", clean({ price_per_kg, section }));
 
 
 export interface SavedDryMatter extends Ok {
@@ -771,6 +776,7 @@ export interface SavedDryMatter extends Ok {
 
 /** Record one visit. Give a block or a planting area; sizes left blank are not sent. */
 export const saveDryMatter = (a: {
+  section?: string;
   readings: MoistureReading[];
   orchard_block?: string;
   planting_area?: string;

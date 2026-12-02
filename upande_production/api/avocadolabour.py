@@ -22,6 +22,8 @@
 import frappe
 from frappe.utils import cint, flt
 
+from upande_production.api import avocado_model
+
 HARVEST_DOCTYPE = "Avocado Harvest Log"
 
 # The crate weight, the picking rate used for a block nobody has picked, the range
@@ -233,10 +235,11 @@ def read_harvests():
 
 
 @frappe.whitelist()
+@avocado_model.scoped
 def get_labour_plan(crew_available=0, days_per_week=None,
-					pay_per_day=0, price_per_kg=0):
+					pay_per_day=0, price_per_kg=0, section=None):
 	"""The picking plan, built on the forecast the outlook page already shows."""
-	from upande_production.api import avocado_model, avocadoapi
+	from upande_production.api import avocadoapi
 
 	model = avocado_model.load_model()
 	forecast = avocadoapi.get_forecast(price_per_kg=price_per_kg)

@@ -10,7 +10,7 @@ from upande_production.production.logic import analytics, bands, blockcost, cycl
 from upande_production.production.logic import drymatter as drymatter_logic
 from upande_production.production.logic import task_schedule
 from upande_production.production.logic.settings import (
-	PAY_ROLES, assistant_step_on, avocado_only_crop_keys, can_reschedule, can_see_pay, is_assistant_manager, is_manager,
+	PAY_ROLES, assistant_step_on, can_reschedule, can_see_pay, is_assistant_manager, is_manager, limited_sections,
 )
 from upande_production.production.logic import progress, task_approval
 from upande_production.production.logic.units import unit_filter
@@ -106,7 +106,7 @@ def _dry_matter_by_unit(crop):
 		try:
 			from upande_production.api import avocado_model, avocadoapi
 
-			model = avocado_model.load_model()
+			model = avocado_model.load_model(crop)
 			for blk, p in avocadoapi.dm_projection(avocadoapi._samples(model), model,
 					minimums=avocadoapi.block_minimums(model)).items():
 				out.setdefault(blk, {"pct": p["dry_matter_pct"], "target": p["minimum_pct"],
@@ -146,9 +146,9 @@ def get_bootstrap():
 		],
 		order_by="sort_order asc, name asc",
 	)
-	only = avocado_only_crop_keys()
-	if only:  # an Avocado Production Manager sees the avocado crop and nothing else
-		crops = [c for c in crops if c["crop_key"] in only]
+	only = limited_sections()
+	if only is not None:  # a role limited to some sections (Settings, "Sections a role may see") sees those only
+		crops = [c for c in crops if c["name"] in only]
 	# the farms each crop has blocks on: pages default to these, not to any farm (a site can carry farms of other
 	# apps or test leftovers with none of this crop's blocks)
 	farms_of = {}

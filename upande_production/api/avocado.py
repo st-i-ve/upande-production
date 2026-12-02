@@ -468,7 +468,8 @@ def _maturity_view(m):
 
 @frappe.whitelist(methods=["POST"])
 @run
-def production_forecast(farm=None, season=None, price_per_kg=None, mode=None):
+@avocado_model.scoped
+def production_forecast(farm=None, season=None, price_per_kg=None, mode=None, section=None):
 	"""Production Forecast page (teddy's /avocado-production).
 
 	Both sides of the manual/automatic toggle are returned (`views.manual`,
@@ -678,7 +679,8 @@ def _pickers(ctx, crew, days_per_week=None):
 
 @frappe.whitelist(methods=["POST"])
 @run
-def season_outlook(farm=None, price_per_kg=None, crew_available=None):
+@avocado_model.scoped
+def season_outlook(farm=None, price_per_kg=None, crew_available=None, section=None):
 	"""Season Outlook page (teddy's /avocado-outlook). kg / KES / pickers."""
 	_need_read()
 	farm = _farm(farm)
@@ -883,7 +885,8 @@ def _calendar_blocks(ctx):
 
 @frappe.whitelist(methods=["POST"])
 @run
-def harvest_calendar(farm=None, planting_year=None):
+@avocado_model.scoped
+def harvest_calendar(farm=None, planting_year=None, section=None):
 	"""Harvest Calendar page: block x week grid, KPIs and the two lists under it.
 
 	`farm` and `planting_year` filter the grid, KPIs and lists. `filters` always lists
@@ -978,7 +981,8 @@ def harvest_calendar(farm=None, planting_year=None):
 
 @frappe.whitelist(methods=["POST"])
 @run
-def picking_plan(farm=None, week=None, crew_available=None, days_per_week=None, pay_per_day=0):
+@avocado_model.scoped
+def picking_plan(farm=None, week=None, crew_available=None, days_per_week=None, pay_per_day=0, section=None):
 	"""Picking Plan page (teddy's /avocado-labour) on the crop still on the trees.
 
 	`week` is any date inside the week to open in detail (default: the first dated
@@ -1086,7 +1090,8 @@ def _preview(readings, model):
 
 @frappe.whitelist(methods=["POST"])
 @run
-def dry_matter_preview(readings):
+@avocado_model.scoped
+def dry_matter_preview(readings, section=None):
 	"""Moisture to dry matter for each fruit size, the average and the verdict (no save)."""
 	_need_read()
 	return _preview(readings, avocado_model.load_model())
@@ -1094,7 +1099,8 @@ def dry_matter_preview(readings):
 
 @frappe.whitelist(methods=["POST"])
 @run
-def dry_matter(farm=None, block=None):
+@avocado_model.scoped
+def dry_matter(farm=None, block=None, section=None):
 	"""Dry Matter page: the entry form's lookups, every block's state, trend and recent visits."""
 	_need_read()
 	farm, block = _farm(farm), _farm(block)
@@ -1184,23 +1190,23 @@ def set_forecast_mode(mode):
 
 @frappe.whitelist(methods=["POST"])
 @run
-def save_price_per_kg(price_per_kg):
-	"""Save the estate's KES per kg on the avocado crop (Production Manager). It is not a per-user setting."""
+@avocado_model.scoped
+def save_price_per_kg(price_per_kg, section=None):
+	"""Save the estate's KES per kg on the model's section (Production Manager). It is not a per-user setting."""
 	if frappe.session.user != "Administrator" and not {"Production Manager", "System Manager", "Avocado Production Manager"} & set(frappe.get_roles()):
 		frappe.throw("Only a Production Manager can change the estate price.", frappe.PermissionError)
 	p = _num(price_per_kg)
 	if p is None or p < 0:
 		frappe.throw("Price per kg must be a number, zero or more.")
-	crop = avocado_model.crop_name()
-	if not crop:
-		frappe.throw("There is no avocado crop.")
+	crop = avocado_model.section_for()
 	frappe.db.set_value("Production Section", crop, "price_per_kg", p)
 	return {"ok": True, "price_per_kg": p}
 
 
 @frappe.whitelist(methods=["POST"])
 @run
-def save_dry_matter(readings, orchard_block=None, planting_area=None, week_number=None,
+@avocado_model.scoped
+def save_dry_matter(readings, orchard_block=None, planting_area=None, week_number=None, section=None,
 					test_date=None, notes=None):
 	"""Record a dry matter visit: moisture per fruit size for one block or planting area.
 

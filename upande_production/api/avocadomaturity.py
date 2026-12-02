@@ -42,7 +42,8 @@ def _dry_matter(moisture):
 
 
 @frappe.whitelist()
-def get_form():
+@avocado_model.scoped
+def get_form(section=None):
 	"""Everything the entry screen needs to draw itself."""
 	model = avocado_model.load_model()
 	blocks, source = [], None
@@ -74,7 +75,8 @@ def get_form():
 
 
 @frappe.whitelist()
-def count_for_weight(grams):
+@avocado_model.scoped
+def count_for_weight(grams, section=None):
 	"""{count, warning}: the export count a fruit of `grams` belongs to. When the weight falls in a gap
 	between bands, count is None and the warning names the nearest counts."""
 	crop = avocado_model.crop_name()
@@ -83,8 +85,9 @@ def count_for_weight(grams):
 
 
 @frappe.whitelist()
+@avocado_model.scoped
 def save_readings(readings, orchard_block=None, planting_area=None, week_number=None,
-				  test_date=None, notes=None):
+				  test_date=None, notes=None, section=None):
 	"""Save one visit: several fruit sizes for one block, in one go.
 
 	`readings` is [{count_size, moisture}] — sizes left blank are simply not saved,
@@ -178,7 +181,8 @@ def _verdict(dm, minimum, maximum):
 
 
 @frappe.whitelist()
-def recent(orchard_block=None, limit=40):
+@avocado_model.scoped
+def recent(orchard_block=None, limit=40, section=None):
 	"""This block's own readings, newest first, with what they imply."""
 	model = avocado_model.load_model()
 	minimums = _block_minimums(model)

@@ -40,7 +40,7 @@ export function PickingPlan() {
 
   const load = useCallback(async () => {
     setLoading(true);
-    const r = await getPickingPlan({ farm: farm || undefined, crew_available: crewOverride, days_per_week: daysQ, pay_per_day: payQ });
+    const r = await getPickingPlan({ section: crop.name, farm: farm || undefined, crew_available: crewOverride, days_per_week: daysQ, pay_per_day: payQ });
     setLoading(false);
     if (isError(r)) {
       toast(r.error, "error");
@@ -51,7 +51,7 @@ export function PickingPlan() {
     setCrewDraft(String(d.crew_available));
     setDays(String(d.days_per_week));
     if (d.pay_per_day_kes) setPay(String(d.pay_per_day_kes));
-  }, [farm, crewOverride, daysQ, payQ, toast]);
+  }, [crop.name, farm, crewOverride, daysQ, payQ, toast]);
 
   useEffect(() => {
     void load();

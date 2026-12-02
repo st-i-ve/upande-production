@@ -41,7 +41,10 @@ class AvocadoMaturityTest(Document):
 				f"Moisture {self.moisture_pct} gives {self.dry_matter_pct}% dry matter, "
 				f"which no avocado has. Check the reading."
 			)
-		model = avocado_model.load_model()
+		# the model of the block's section when a unit carries the block, else the model's single section
+		section = (frappe.db.get_value("Production Unit", {"avocado_block_code": self.orchard_block}, "crop")
+				   if self.orchard_block else None)
+		model = avocado_model.load_model(avocado_model.with_model(section))
 		minimum = model["dm_min"]
 		if self.orchard_block:
 			from upande_production.api.avocadoapi import _block_source

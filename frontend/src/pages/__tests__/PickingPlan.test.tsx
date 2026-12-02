@@ -54,7 +54,7 @@ describe("PickingPlan", () => {
   it("tries a crew for this view only: re-reads the plan with it and saves nothing", async () => {
     renderPage(<PickingPlan />);
     const crew = await screen.findByLabelText("Crew available");
-    expect(plan).toHaveBeenLastCalledWith(expect.objectContaining({ crew_available: undefined }));
+    expect(plan).toHaveBeenLastCalledWith(expect.objectContaining({ section: "Test Crop", crew_available: undefined }));
     fireEvent.change(crew, { target: { value: "30" } });
     fireEvent.click(screen.getByRole("button", { name: "Try" }));
     await waitFor(() => expect(plan).toHaveBeenLastCalledWith(expect.objectContaining({ crew_available: 30 })));

@@ -88,7 +88,7 @@ describe("DryMatter", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Save sample" }));
     await waitFor(() => expect(save).toHaveBeenCalled());
     expect(save).toHaveBeenCalledWith(
-      expect.objectContaining({ planting_area: "23 Ha", week_number: 44, test_date: "2026-10-28", readings: [{ count_size: 12, moisture: "75" }] }),
+      expect.objectContaining({ section: "Test Crop", planting_area: "23 Ha", week_number: 44, test_date: "2026-10-28", readings: [{ count_size: 12, moisture: "75" }] }),
     );
     await waitFor(() => expect(get).toHaveBeenCalledTimes(2));
     expect(await screen.findByText("1 reading saved.")).toBeInTheDocument();

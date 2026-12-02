@@ -33,14 +33,14 @@ export function DryMatter() {
 
   const load = useCallback(async () => {
     setLoading(true);
-    const r = await getDryMatter({ farm: farm || undefined, block: block || undefined });
+    const r = await getDryMatter({ section: crop.name, farm: farm || undefined, block: block || undefined });
     setLoading(false);
     if (isError(r)) {
       toast(r.error, "error");
       return;
     }
     setData(r as DryMatterPage);
-  }, [farm, block, toast]);
+  }, [crop.name, farm, block, toast]);
 
   useEffect(() => {
     void load();
@@ -157,7 +157,7 @@ export function DryMatter() {
       </Card>
 
       {data && (
-        <RecordSampleDialog open={recording} onOpenChange={setRecording} form={data.form} defaultBlock={block} onSaved={load} />
+        <RecordSampleDialog section={crop.name} open={recording} onOpenChange={setRecording} form={data.form} defaultBlock={block} onSaved={load} />
       )}
     </PageShell>
   );

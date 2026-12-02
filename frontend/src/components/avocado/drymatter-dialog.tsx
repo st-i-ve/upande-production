@@ -35,7 +35,10 @@ export function RecordSampleDialog({
   form,
   defaultBlock,
   onSaved,
+  section,
 }: {
+  /** The page's section: the server reads that section's model. */
+  section?: string;
   open: boolean;
   onOpenChange: (o: boolean) => void;
   form: Form;
@@ -85,6 +88,7 @@ export function RecordSampleDialog({
     if (problems.length) return;
     setBusy(true);
     const r = await saveDryMatter({
+      section,
       readings: entered.map((e) => ({ count_size: e.count, moisture: e.raw.trim() })),
       orchard_block: block || undefined,
       planting_area: block ? undefined : area.trim(),

@@ -21,7 +21,8 @@ def get_context(context):
 
 
 @frappe.whitelist()
-def get_years():
+@avocado_model.scoped
+def get_years(section=None):
 	"""Kilograms actually delivered, per season, from the harvest history.
 
 	Only what the doctype holds — no gap filling, no smoothing. A season the

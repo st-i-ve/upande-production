@@ -338,11 +338,11 @@ def _avocado_log(doc, pickers: int):
 	"""The avocado pages read Avocado Harvest Log, so a batch on an avocado block writes one row
 	(estimated kg). pickers_count is held inside the plausible kg-per-picker-day band so the row is
 	not thrown out as a data problem: a batch is part of a day, not a picker-day."""
-	code = frappe.db.get_value("Production Unit", doc.unit, "avocado_block_code")
+	code, section = frappe.db.get_value("Production Unit", doc.unit, ["avocado_block_code", "crop"]) or (None, None)
 	if not code or not frappe.db.exists("Avocado Yield Block", code):
 		return None
-	from upande_production.api.avocado_model import load_model
-	lo, hi = load_model()["plausible_rate"]
+	from upande_production.api.avocado_model import load_model, with_model
+	lo, hi = load_model(with_model(section))["plausible_rate"]
 	kg = flt(doc.estimated_kg)
 	n = max(int(kg // hi) + (1 if kg % hi else 0), min(max(pickers, 1), max(int(kg // lo), 1)))
 	log = frappe.get_doc({

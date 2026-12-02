@@ -70,7 +70,7 @@ describe("Outlook", () => {
     fireEvent.click(await screen.findByRole("button", { name: /Price \/ kg: KES 95/ }));
     fireEvent.change(await screen.findByLabelText(/Price \/ kg \(KES\)/), { target: { value: "100" } });
     fireEvent.click(screen.getByRole("button", { name: "Try here" }));
-    await waitFor(() => expect(getOutlook).toHaveBeenLastCalledWith(expect.objectContaining({ price_per_kg: 100 })));
+    await waitFor(() => expect(getOutlook).toHaveBeenLastCalledWith(expect.objectContaining({ section: "Avocado", price_per_kg: 100 })));
     expect(savePrice).not.toHaveBeenCalled();
 
     fireEvent.click(await screen.findByRole("button", { name: /Crew available: 14/ }));
@@ -84,7 +84,7 @@ describe("Outlook", () => {
     fireEvent.click(await screen.findByRole("button", { name: /Price \/ kg: KES 95/ }));
     fireEvent.change(await screen.findByLabelText(/Price \/ kg \(KES\)/), { target: { value: "100" } });
     fireEvent.click(screen.getByRole("button", { name: "Save for everyone" }));
-    await waitFor(() => expect(savePrice).toHaveBeenCalledWith(100));
+    await waitFor(() => expect(savePrice).toHaveBeenCalledWith(100, "Avocado"));
     expect(await screen.findByText("Estate price saved.")).toBeTruthy();
 
     savePrice.mockResolvedValue({ error: "Price must be a number." });

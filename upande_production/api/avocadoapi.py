@@ -953,7 +953,8 @@ def get_blocks():
 
 
 @frappe.whitelist()
-def get_forecast(price_per_kg=0, drop_pct=DEFAULT_DROP_PCT):
+@avocado_model.scoped
+def get_forecast(price_per_kg=0, drop_pct=DEFAULT_DROP_PCT, section=None):
 	blocks, source = _read_blocks(["to_infill"])
 	harvests = (_live(frappe.get_all(HARVEST_DOCTYPE, fields=HARVEST_FIELDS, limit_page_length=0), "orchard_block")
 				if frappe.db.exists("DocType", HARVEST_DOCTYPE) else [])
@@ -966,7 +967,8 @@ def get_forecast(price_per_kg=0, drop_pct=DEFAULT_DROP_PCT):
 
 
 @frappe.whitelist()
-def get_maturity():
+@avocado_model.scoped
+def get_maturity(section=None):
 	"""Which blocks are legally pickable, from the latest dry matter reading.
 
 	Dry matter is what dates an avocado harvest: below the export minimum the
@@ -1235,7 +1237,8 @@ def _harvest_rows(names=None):
 
 
 @frappe.whitelist()
-def get_late_forecast(price_per_kg=0, drop_pct=DEFAULT_DROP_PCT, farm=None):
+@avocado_model.scoped
+def get_late_forecast(price_per_kg=0, drop_pct=DEFAULT_DROP_PCT, farm=None, section=None):
 	"""The crop still on the trees, per block, and which evidence sized each one."""
 	blocks, source = _read_blocks(["to_infill"], farm=farm)
 	names = {b["name"] for b in blocks}
@@ -1255,7 +1258,8 @@ def get_late_forecast(price_per_kg=0, drop_pct=DEFAULT_DROP_PCT, farm=None):
 
 
 @frappe.whitelist()
-def get_ripening():
+@avocado_model.scoped
+def get_ripening(section=None):
 	"""The shelf trials, beside the dry matter measured on the same weeks' fruit."""
 	minimum = avocado_model.load_model()["dm_min"]
 	if not frappe.db.exists("DocType", RIPENING_DOCTYPE):
@@ -1274,7 +1278,8 @@ def get_ripening():
 
 
 @frappe.whitelist()
-def get_schedule(price_per_kg=0, pick_weeks=None):
+@avocado_model.scoped
+def get_schedule(price_per_kg=0, pick_weeks=None, section=None):
 	"""Week-by-week kilograms for the late crop, dated off dry matter where there is
 	any and off last season's own window where there is not."""
 	f = get_late_forecast(price_per_kg=price_per_kg)
@@ -1286,7 +1291,8 @@ def get_schedule(price_per_kg=0, pick_weeks=None):
 
 
 @frappe.whitelist()
-def overview(price_per_kg=0, farm=None):
+@avocado_model.scoped
+def overview(price_per_kg=0, farm=None, section=None):
 	"""One call for a page: the crop that is coming, when it lands, what is lost.
 
 	The forecast here is the LATE crop, because that is the crop still on the trees.
