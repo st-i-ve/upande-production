@@ -6,7 +6,7 @@ from frappe.utils import flt
 
 from upande_production.api.envelope import as_dict, run
 from upande_production.production.logic import crop_groups, field_crops
-from upande_production.production.logic import analytics, bands, blockcost, cycle_chain, labourers, plans, rules, stages, supervisors, work
+from upande_production.production.logic import analytics, bands, blockcost, cycle_chain, labourers, plans, plugins, rules, stages, supervisors, work
 from upande_production.production.logic import drymatter as drymatter_logic
 from upande_production.production.logic import task_schedule
 from upande_production.production.logic.settings import (
@@ -264,7 +264,8 @@ def get_unit(name):
 	)
 	for w in work_rows:
 		w["rate"], w["pay_value"] = _pay(w["rate"], pay), _pay(w["pay_value"], pay)
-	return {"unit": unit, "cycles": cycles, "recent_work": work_rows}
+	# what installed plug-in apps recorded on this unit (production_unit_activity hook); [] with none installed
+	return {"unit": unit, "cycles": cycles, "recent_work": work_rows, "plugin_activity": plugins.unit_activity(name)}
 
 
 _CYCLE_FIELDS = [

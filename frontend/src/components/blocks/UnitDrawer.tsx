@@ -197,6 +197,28 @@ export function UnitDrawer({
             </section>
             )}
 
+            {(data.plugin_activity?.length ?? 0) > 0 && (
+              <section className="flex flex-col gap-2">
+                <h3 className="text-[13px] font-semibold text-[var(--sd-ink)]">From other apps</h3>
+                <ul className="flex flex-col divide-y divide-[var(--sd-line)] text-[13px]">
+                  {data.plugin_activity!.map((a, i) => (
+                    <li key={`${a.date}-${i}`} className="flex items-baseline gap-3 py-1.5">
+                      <span className="w-20 shrink-0 tabular-nums text-[var(--sd-muted)]">{shortDate(a.date)}</span>
+                      <span className="min-w-0 flex-1">
+                        {a.url ? (
+                          <a className="font-medium text-[var(--sd-ink)] underline-offset-2 hover:underline" href={a.url}>{a.title}</a>
+                        ) : (
+                          <span className="font-medium text-[var(--sd-ink)]">{a.title}</span>
+                        )}
+                        {a.detail && <span className="ml-2 text-[var(--sd-muted)]">{a.detail}</span>}
+                      </span>
+                      {a.source && <span className="shrink-0 text-[11px] text-[var(--sd-quiet)]">{a.source}</span>}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
+
             <section className="flex flex-col gap-2">
               <h3 className="text-[13px] font-semibold text-[var(--sd-ink)]">Recent work</h3>
               {data.recent_work.length === 0 ? (

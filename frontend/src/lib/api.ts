@@ -213,6 +213,18 @@ export interface Unit {
   cycles: Cycle[];
   /** At most 20 entries. */
   recent_work: Row[];
+  /** What installed plug-in apps (crop nutrition, crop protection) recorded here, newest first. */
+  plugin_activity?: PluginActivity[];
+}
+
+export interface PluginActivity {
+  date: string;
+  title: string;
+  detail: string | null;
+  /** the plug-in's name, e.g. "Crop Nutrition" */
+  source: string | null;
+  /** where the record opens in the plug-in's own app */
+  url: string | null;
 }
 
 export const getUnit = (name: string) => rpc<Unit>("get_unit", { name });
