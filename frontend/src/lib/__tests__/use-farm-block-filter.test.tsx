@@ -15,6 +15,8 @@ describe("farm/block filter in the hash query", () => {
     expect(withFilter("#/x/y?farm=A&block=B", { block: "" })).toBe("#/x/y?farm=A");
     expect(withFilter("#/x/y?farm=A", { farm: "" })).toBe("#/x/y");
     expect(filterQuery("#/x/y?farm=A&other=1")).toBe("farm=A");
+    // the crop scope rides along with the filter
+    expect(filterQuery("#/x/y?fc=Crop%20X&farm=A&other=1")).toBe("farm=A&fc=Crop+X");
     expect(routeHash("c", "cycles", "farm=A")).toBe("#/c/cycles?farm=A");
   });
 
