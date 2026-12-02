@@ -270,19 +270,14 @@ fixtures = [
 		"doctype": "Role",
 		"filters": [["name", "in", ["Production Manager", "Production Supervisor", "Production Viewer", "Avocado Production Manager", "Production Plan Editor", "Production Assistant Manager", "Agriculture Manager", "Agriculture User"]]],
 	},
-	{"doctype": "Workspace", "filters": [["module", "=", "Crop Production"]]},
-	# Summer flowers approvals (ported from upande_summer_flowers)
+	# Generic workflow states and actions. The workflows themselves are made on install, only where the site has
+	# none of that name (production/setup/workflows.py); the workspaces are standard files in their modules.
 	{"doctype": "Workflow State", "filters": [["name", "in", ["Draft", "Pending Approval", "Approved", "Rejected", "Active", "Superseded", "Planted", "Uprooted", "Cancelled"]]]},
 	{"doctype": "Workflow Action Master", "filters": [["name", "in", ["Submit for Approval", "Approve", "Reject", "Reopen", "Revise", "Mark Planted", "Mark Uprooted", "Cancel Planting"]]]},
-	{"doctype": "Workflow", "filters": [["name", "in", ["Planting Calendar Approval", "Crop Protocol Approval"]]]},
-	# Per-farm scan-location routing createGradingStockEntry depends on for Standard Roses
-	# (Spray Roses are graded in place, no mapping needed). Master data, not code, but without
-	# a fixture it silently does not exist on a fresh deploy.
-	{"doctype": "Scan Location Mapping", "filters": [["name", "in", ["Simotwo-MAP", "Chepsito-MAP", "Kapkolia-MAP", "Karen-MAP", "Torongo-MAP", "Kaptumbo-MAP"]]]},
-	# The desk workspace's launcher (one section of app links per crop) and the
-	# desk-grid icon that opens that workspace.
+	# Starting list of unit types (Farm, Block, Bed, Greenhouse ...); a site edits and adds to it.
 	{"dt": "Production Unit Type"},
-	{"doctype": "Custom HTML Block", "filters": [["name", "in", ["Production Navigation", "Roses Production Navigation", "Agriculture Navigation", "Crop Cycle Dashboard"]]]},
+	# The desk workspaces' launcher blocks and the desk-grid icon that opens the Production workspace.
+	{"doctype": "Custom HTML Block", "filters": [["name", "in", ["Production Navigation", "Roses Production Navigation", "Agriculture Navigation", "Summer Flowers Navigation", "Crop Cycle Dashboard"]]]},
 	{"doctype": "Desktop Icon", "filters": [["name", "in", ["Production"]]]},
 ]
 
@@ -393,7 +388,7 @@ RENAMED_API_PATHS = {
 	"upande_production.api.production.value_adder_summary": "upande_production.api.production.casual_labourer_summary",
 	"upande_production.api.overview.value_adder_detail": "upande_production.api.overview.casual_labourer_detail",
 }
-override_whitelisted_methods.update(RENAMED_API_PATHS)  # marginpar: extends the map above (a plain assignment would replace it)
+override_whitelisted_methods.update(RENAMED_API_PATHS)  # extends the map above (a plain assignment would replace it)
 #
 # each overriding function accepts a `data` argument;
 # generated from the base implementation of the doctype dashboard,
