@@ -25,9 +25,27 @@ def rules_for(variety, crop) -> dict:
 	"""{testing, on, target, from_stage} for a variety under its crop: the variety's own setting, else the crop's."""
 	c = frappe.db.get_value("Production Section", crop, ["dry_matter_testing", "dry_matter_on", "dry_matter_target_pct"],
 		as_dict=True) or frappe._dict()
-	v = (frappe.db.get_value("Production Variety", variety,
-		["dry_matter_testing", "dry_matter_on", "dry_matter_target_pct", "dry_matter_from_stage"], as_dict=True)
-		if variety else None) or frappe._dict()
+	vfields = ["dry_matter_testing", "dry_matter_on", "dry_matter_target_pct", "dry_matter_from_stage"]
+	vmeta = frappe.get_meta("Production Variety")
+	vfields += [f for f in ("field_crop", "sub_crop") if vmeta.has_field(f)]
+	v = (frappe.db.get_value("Production Variety", variety, vfields, as_dict=True) if variety else None) or frappe._dict()
+	field_crop, sub_crop = v.get("field_crop"), v.get("sub_crop")
+	if field_crop:
+		# the variety's crop: when it tests dry matter, its own settings come before the section's
+		from upande_production.production.logic import crop_properties, crop_settings
+
+		if crop_properties.properties_of(field_crop, sub_crop).get("dry_matter_testing"):
+			c = frappe._dict(c)
+			c["dry_matter_on"] = crop_settings.value(crop, "dry_matter_on", field_crop, sub_crop)
+			c["dry_matter_target_pct"] = crop_settings.value(crop, "dry_matter_target_pct", field_crop, sub_crop)
+			v = frappe._dict(v)
+			v["dry_matter_from_stage"] = v.get("dry_matter_from_stage") or crop_settings.value(
+				crop, "dry_matter_from_stage", field_crop, sub_crop)
+			# A silent variety follows the crop's tick, unless the crop's varieties in this section decide one by
+			# one (some say Yes or No): then, as before, a silent variety follows the section flag.
+			if not cint(c.get("dry_matter_testing")) and not frappe.db.exists("Production Variety", {
+					"crop": crop, "field_crop": field_crop, "dry_matter_testing": ("in", ["Yes", "No"])}):
+				c["dry_matter_testing"] = 1
 	testing = {"Yes": 1, "No": 0}.get(v.get("dry_matter_testing"), cint(c.get("dry_matter_testing")))
 	return {
 		"testing": int(testing),
@@ -38,10 +56,15 @@ def rules_for(variety, crop) -> dict:
 
 
 def crop_tests_dry_matter(crop) -> bool:
-	"""True when the crop's default is on or any of its enabled varieties says Yes (what the page gate asks)."""
+	"""True when the section's default is on, any of its enabled varieties says Yes, or a crop of the section
+	has the Dry matter testing property (what the page gate asks)."""
 	if cint(frappe.db.get_value("Production Section", crop, "dry_matter_testing")):
 		return True
-	return bool(frappe.db.exists("Production Variety", {"crop": crop, "enabled": 1, "dry_matter_testing": "Yes"}))
+	if frappe.db.exists("Production Variety", {"crop": crop, "enabled": 1, "dry_matter_testing": "Yes"}):
+		return True
+	from upande_production.production.logic import crop_properties
+
+	return bool(crop_properties.section_properties(crop).get("dry_matter_testing"))
 
 
 def cycle_on(unit, on_date=None):

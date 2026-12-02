@@ -73,9 +73,19 @@ def silage_page(status=None):
 	}
 
 
+def silage_sections() -> list[str]:
+	"""Enabled sections grown for silage: the section flag, or a crop of the section with the property."""
+	from upande_production.production.logic import crop_properties
+
+	has_flag = frappe.get_meta("Production Section").has_field("grown_for_silage")
+	sections = frappe.get_all("Production Section", filters={"enabled": 1},
+		fields=["name"] + (["grown_for_silage"] if has_flag else []), order_by="sort_order asc, name asc")
+	return [s.name for s in sections
+		if s.get("grown_for_silage") or crop_properties.section_properties(s.name).get("grown_for_silage")]
+
+
 def _options() -> dict:
-	silage_crops = frappe.get_all("Production Section", filters={"enabled": 1, "grown_for_silage": 1}, pluck="name",
-		order_by="sort_order asc, name asc") if frappe.get_meta("Production Section").has_field("grown_for_silage") else []
+	silage_crops = silage_sections()
 	unit_filters = {"is_group": 0, "status": ("!=", "Retired")}
 	if silage_crops:
 		unit_filters["crop"] = ("in", silage_crops)

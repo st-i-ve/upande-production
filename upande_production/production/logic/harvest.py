@@ -29,10 +29,22 @@ DEFAULT_PICK_RATE = 30  # per crate, when a crop has no crate harvest operation 
 
 # ---------------------------------------------------------------- masters
 
+def harvests_in_crates(section: str | None) -> bool:
+	"""The section's legacy flag, or a crop of the section has the "Harvested in crates" property."""
+	if not section:
+		return False
+	if frappe.db.get_value("Production Section", section, "harvests_in_crates"):
+		return True
+	from upande_production.production.logic import crop_properties
+
+	return bool(crop_properties.section_properties(section).get("harvested_in_crates"))
+
+
 def crate_crops() -> list[str]:
-	"""Production Sections that harvest into crates (avocado, fruits & vegetables)."""
-	return frappe.get_all("Production Section", filters={"enabled": 1, "harvests_in_crates": 1}, pluck="name",
+	"""Enabled Production Sections that harvest into crates (the section flag or a crop's property)."""
+	sections = frappe.get_all("Production Section", filters={"enabled": 1}, fields=["name", "harvests_in_crates"],
 		order_by="sort_order, crop_name")
+	return [s.name for s in sections if s.harvests_in_crates or harvests_in_crates(s.name)]
 
 
 def resolve_farm(farm: str | None) -> str | None:
@@ -53,7 +65,7 @@ def crate_unit(unit: str) -> frappe._dict:
 		frappe.throw(_("Block {0} not found").format(unit), frappe.ValidationError)
 	if row.is_group:
 		frappe.throw(_("{0} is a group; pick a block").format(unit), frappe.ValidationError)
-	if not frappe.db.get_value("Production Section", row.crop, "harvests_in_crates"):
+	if not harvests_in_crates(row.crop):
 		frappe.throw(_("{0} ({1}) is not harvested in crates").format(unit, row.crop), frappe.ValidationError)
 	return row
 
@@ -85,15 +97,19 @@ def current_item(unit: str, crop: str, cycle: str | None = None) -> tuple[str, s
 	return cyc.item, cyc.name
 
 
-def avg_kg_per_crate(item: str | None, crop: str | None) -> float:
-	"""The item's own figure, else the crop's (Production Section, Avg Kg per Crate). No figure is an
-	error: a crate with no weight would book an invented quantity."""
+def avg_kg_per_crate(item: str | None, crop: str | None, field_crop: str | None = None,
+		sub_crop: str | None = None) -> float:
+	"""The item's own figure, else the field crop's (when it is harvested in crates and has one), else the
+	section's (Production Section, Avg Kg per Crate). No figure is an error: a crate with no weight would
+	book an invented quantity."""
 	if item:
 		v = flt(frappe.db.get_value("Item", item, "production_avg_kg_per_crate"))
 		if v > 0:
 			return v
-	if crop:
-		v = flt(frappe.db.get_value("Production Section", crop, "avg_kg_per_crate"))
+	if crop or field_crop:
+		from upande_production.production.logic import crop_settings
+
+		v = flt(crop_settings.value(crop, "avg_kg_per_crate", field_crop, sub_crop))
 		if v > 0:
 			return v
 	frappe.throw(_("Set the Avg Kg per Crate on the item or on crop {0}").format(crop or ""),
@@ -287,7 +303,7 @@ def validate_batch(doc):
 	doc.item, doc.cycle = current_item(doc.unit, doc.crop, doc.cycle or None)
 	doc.field_crop, doc.sub_crop = (frappe.db.get_value("Production Crop Cycle", doc.cycle, ["field_crop", "sub_crop"]) if doc.cycle else None) or (None, None)
 	doc.uom = field_crops.harvest_uom(doc.field_crop, "Kg", doc.sub_crop)
-	doc.avg_kg_per_crate = avg_kg_per_crate(doc.item, doc.crop)
+	doc.avg_kg_per_crate = avg_kg_per_crate(doc.item, doc.crop, doc.field_crop, doc.sub_crop)
 	doc.estimated_kg = round(doc.crate_count * doc.avg_kg_per_crate, 3)
 	doc.warehouse = check_store(doc.warehouse or default_store(doc.farm), unit.company)
 	doc.cost_center = unit.cost_center
