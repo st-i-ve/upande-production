@@ -1,8 +1,8 @@
-"""Convert the old `steps` table of every protocol into key and cultural activity rows.
+"""Turn a protocol's `steps` table into key and cultural activity rows (the demo seeds write steps).
 
 A step that repeats (repeat_every_days > 0 and repeat_count > 1) becomes a cultural Interval activity
 whose establishment period is the weeks before its first occurrence; any other step becomes a key
-activity in the week it falls due. The old steps stay in place (hidden). Idempotent.
+activity in the week it falls due. The steps stay in place (hidden). Idempotent.
 """
 
 import frappe
@@ -71,18 +71,3 @@ def backfill_occurrences() -> int:
 					cint(steps[0].repeat_count), update_modified=False)
 				n += 1
 	return n
-
-
-def execute():
-	frappe.reload_doctype("Production Protocol Cultural Activity")
-	frappe.reload_doctype("Production Protocol")
-	total = {"key": 0, "cultural": 0, "capital": 0, "protocols": 0}
-	for name in frappe.get_all("Production Protocol", pluck="name"):
-		r = convert(frappe.get_doc("Production Protocol", name))
-		if r["key"] or r["cultural"] or r["capital"]:
-			total["protocols"] += 1
-			total["key"] += r["key"]
-			total["cultural"] += r["cultural"]
-			total["capital"] += r["capital"]
-	total["occurrences_backfilled"] = backfill_occurrences()
-	print(f"convert_protocol_steps: {total}")

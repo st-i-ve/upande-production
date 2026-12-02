@@ -377,16 +377,6 @@ class TestRules(IntegrationTestCase):
 		out = analytics._missed(self.crop, a, b, {})
 		self.assertEqual([r for r in out if r["unit"] == unit], [])
 
-	def test_remap_patch_rewrites_old_refs(self):
-		from upande_production.patches.remap_protocol_refs import remap
-		op, unit, cy, plan, y, w = self._legacy()
-		self.assertEqual(remap()["remapped"] >= 1, True)
-		plan.reload()
-		row = frappe.get_doc("Production Protocol", frappe.db.get_value("Production Crop Cycle", cy, "protocol")
-			).cultural_activities[0].name
-		self.assertEqual(plan.tasks[-1].protocol_ref, f"{cy}:{row}:1")
-		self.assertEqual(remap()["remapped"], 0)
-
 	def test_check_uses_one_protocol_load_per_cycle(self):
 		op, unit, cy = self._buffer_cycle(ago=30)
 		with mock.patch("frappe.get_doc", wraps=frappe.get_doc) as g, rules.call_cache():

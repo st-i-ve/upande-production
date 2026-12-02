@@ -252,24 +252,6 @@ class TestProtocols(IntegrationTestCase):
 
 	# -- times per week -----------------------------------------------------------
 
-	def test_times_per_week_defaults_validates_and_patches(self):
-		doc = _make("Production Protocol", protocol_name="TPW Default", crop=self.crop.name, cultural_activities=[
-			{"operation": self.op.name, "schedule": "Interval", "interval_weeks": 1}])
-		self.assertEqual(doc.cultural_activities[0].times_per_week, 1)
-		doc.cultural_activities[0].times_per_week = None
-		doc.save()
-		self.assertEqual(doc.cultural_activities[0].times_per_week, 1)
-		for bad in (8, -1):
-			doc.cultural_activities[0].times_per_week = bad
-			with self.assertRaises(frappe.ValidationError):
-				doc.save()
-		frappe.db.set_value("Production Protocol Cultural Activity", doc.cultural_activities[0].name, "times_per_week", 0)
-		from upande_production.patches.set_times_per_week import execute
-
-		execute()
-		self.assertEqual(frappe.db.get_value("Production Protocol Cultural Activity", doc.cultural_activities[0].name,
-			"times_per_week"), 1)
-
 	def test_plan_task_carries_times_per_week(self):
 		unit = _make("Production Unit", unit_name="TPW Unit", unit_type="Orchard Block", crop=self.crop.name,
 			farm=self.farm.name, company=self.company)
@@ -431,7 +413,7 @@ class TestConvertSteps(IntegrationTestCase):
 			{"operation": self.plant, "day_offset": 0, "repeat_count": 1, "planned_qty": 2}])
 
 	def test_patch_converts_steps(self):
-		from upande_production.patches.convert_protocol_steps import convert
+		from upande_production.production.logic.protocol_steps import convert
 
 		doc = self._old("TC Convert")
 		self.assertEqual(convert(doc), {"key": 1, "cultural": 1, "capital": 0})
@@ -441,7 +423,7 @@ class TestConvertSteps(IntegrationTestCase):
 		self.assertEqual((k.week, k.repeats, k.operation), (1, "First cycle only", self.plant))
 
 	def test_patch_idempotent(self):
-		from upande_production.patches.convert_protocol_steps import convert
+		from upande_production.production.logic.protocol_steps import convert
 
 		doc = self._old("TC Idem")
 		convert(doc)
@@ -483,7 +465,7 @@ class TestConvertSteps(IntegrationTestCase):
 			work_uom="Kg", default_rate=1, activity_type="Capital").name
 
 	def test_patch_keeps_repeat_count_as_occurrences(self):
-		from upande_production.patches.convert_protocol_steps import convert
+		from upande_production.production.logic.protocol_steps import convert
 
 		doc = self._old("TC Occ")
 		convert(doc)
@@ -491,7 +473,7 @@ class TestConvertSteps(IntegrationTestCase):
 		self.assertEqual(doc.cultural_activities[0].occurrences, 4)
 
 	def test_patch_counts_capital_step_but_writes_none(self):
-		from upande_production.patches.convert_protocol_steps import convert
+		from upande_production.production.logic.protocol_steps import convert
 
 		doc = _make("Production Protocol", protocol_name="TC Cap", crop=self.crop, steps=[
 			{"operation": self._cap(), "day_offset": 0, "repeat_count": 1, "note": "tractor"}])
@@ -500,7 +482,7 @@ class TestConvertSteps(IntegrationTestCase):
 		self.assertFalse(doc.get("key_activities") or doc.get("cultural_activities"))  # budgeted on the block now
 
 	def test_backfill_occurrences_on_converted_rows(self):
-		from upande_production.patches.convert_protocol_steps import backfill_occurrences, convert
+		from upande_production.production.logic.protocol_steps import backfill_occurrences, convert
 
 		doc = self._old("TC Backfill")
 		convert(doc)

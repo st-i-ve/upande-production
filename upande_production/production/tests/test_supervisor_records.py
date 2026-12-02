@@ -3,7 +3,6 @@ from frappe.tests import IntegrationTestCase
 
 from upande_production.api import labourers as lab_api
 from upande_production.api import production as desk
-from upande_production.patches import create_production_supervisors
 from upande_production.production.logic import labourers, supervisors
 
 
@@ -63,19 +62,6 @@ class TestSupervisorRecords(IntegrationTestCase):
 	def names(self, **kw):
 		return {s["name"] for s in supervisors.supervisor_options(**kw)}
 
-	def test_patch_creates_records_for_used_employees_and_is_idempotent(self):
-		_make("Production Supervisor Assignment", crop=self.crop.name, unit=self.unit.name, supervisor=self.b.name,
-			plan_year=2031, plan_week=3)
-		_make("Casual Labourer", employee=self.d.name, active=1)
-		frappe.db.set_value("Casual Labourer", self.d.name, "supervisor", self.c.name)
-		self.assertFalse(frappe.db.exists("Production Supervisor", self.b.name))
-		create_production_supervisors.execute()
-		create_production_supervisors.execute()
-		self.assertTrue(frappe.db.get_value("Production Supervisor", self.b.name, "active"))
-		self.assertTrue(frappe.db.exists("Production Supervisor", self.c.name))
-		self.assertEqual(frappe.db.count("Production Supervisor", {"employee": self.b.name}), 1)
-		self.assertFalse(frappe.db.exists("Production Supervisor", self.a.name))  # never used
-
 	def test_options_only_active_supervisors(self):
 		_make("Production Supervisor", employee=self.a.name)
 		inactive = _make("Production Supervisor", employee=self.b.name, active=0)
@@ -128,15 +114,6 @@ class TestSupervisorRecords(IntegrationTestCase):
 		with self.assertRaises(frappe.ValidationError):
 			doc.save()
 
-	def test_patch_registers_a_left_employee_as_inactive(self):
-		_make("Production Supervisor Assignment", crop=self.crop.name, unit=self.unit.name, supervisor=self.c.name,
-			plan_year=2031, plan_week=4)
-		frappe.db.set_value("Employee", self.c.name, "status", "Left")
-		create_production_supervisors.execute()
-		self.assertEqual(frappe.db.get_value("Production Supervisor", self.c.name, "active"), 0)
-		with self.assertRaises(frappe.ValidationError):
-			frappe.get_doc("Production Supervisor", self.c.name).update({"active": 1}).save()
-
 	def test_a_non_active_employee_cannot_have_an_active_record(self):
 		for status in ("Inactive", "Suspended", "Left"):
 			frappe.db.set_value("Employee", self.d.name, "status", status)
@@ -159,13 +136,6 @@ class TestSupervisorRecords(IntegrationTestCase):
 			emp.save()
 		self.assertEqual(frappe.db.get_value("Employee", self.b.name, "status"), "Inactive")
 		self.assertEqual(frappe.db.get_value("Production Supervisor", self.b.name, "active"), 0)
-
-	def test_patch_registers_an_inactive_employee_as_inactive(self):
-		_make("Production Supervisor Assignment", crop=self.crop.name, unit=self.unit.name, supervisor=self.d.name,
-			plan_year=2031, plan_week=5)
-		frappe.db.set_value("Employee", self.d.name, "status", "Suspended")
-		create_production_supervisors.execute()
-		self.assertEqual(frappe.db.get_value("Production Supervisor", self.d.name, "active"), 0)
 
 	def test_roster_rows_carry_the_supervisor_employee_id(self):
 		_make("Production Supervisor", employee=self.a.name)

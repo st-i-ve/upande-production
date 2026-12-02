@@ -110,29 +110,6 @@ class TestCapitalOnBlock(IntegrationTestCase):
 		self.assertIsNone(frappe.get_meta("Production Protocol").get_field("capital_activities"))
 
 	# -- patch
-	def test_patch_copies_protocol_capital_to_blocks_and_fills_cycles(self):
-		from upande_production.patches import capital_costs_to_blocks as patch
-
-		a, b = self._unit("COB P1", area=2), self._unit("COB P2", area=3)
-		self._budget(b, [{"operation": self.clear, "basis": "Total", "amount": 7}])  # already budgeted: kept
-		p = _make("Production Protocol", protocol_name="COB Proto", crop=self.crop.name)
-		frappe.db.set_value("Production Protocol", p.name, "version_status", "Active")
-		for op, amt in ((self.clear, 50), (self.rip, 20)):
-			frappe.get_doc({"doctype": "Production Protocol Capital Activity", "parent": p.name,
-				"parenttype": "Production Protocol", "parentfield": "capital_activities",
-				"operation": op, "budget_per_ha": amt}).insert()
-		c = self._cycle(a, "2026-01-01")
-		doc = self._cost(a, "2026-03-01")
-		frappe.db.set_value("Block Establishment Cost Split", doc.blocks[0].name, "cycle", None)
-		made = patch.copy_protocol_capital(protocols=[p.name], units=[a.name, b.name])
-		self.assertEqual(made, 3)
-		self.assertEqual(establishment.unit_budget(a.name), {self.clear: 100, self.rip: 40})
-		self.assertEqual(establishment.unit_budget(b.name), {self.clear: 7, self.rip: 60})
-		self.assertEqual(patch.copy_protocol_capital(protocols=[p.name], units=[a.name, b.name]), 0)  # idempotent
-		self.assertEqual(patch.fill_split_cycles(parents=[doc.name]), 1)
-		self.assertEqual(frappe.db.get_value("Block Establishment Cost Split", doc.blocks[0].name, "cycle"), c.name)
-		self.assertEqual(frappe.db.count("Production Protocol Capital Activity", {"parent": p.name}), 2)  # kept
-
 	# -- summaries and API
 	def test_summary_uses_block_budgets_and_spend_per_cycle(self):
 		u = self._budget(self._unit("COB S1", area=2), [{"operation": self.clear, "basis": "Per ha", "amount": 500},

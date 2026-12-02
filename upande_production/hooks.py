@@ -103,19 +103,14 @@ doctype_list_js = {"Block": "public/js/block_list.js"}
 
 before_install = "upande_production.install.before_install"
 
-# Custom fields this app declares in code (not fixtures), rebuilt on every migrate and on install:
-# the Stock Entry links from a diesel issue back to its machine allocation, and from an input issue
-# or pit receipt to its silage cycle. ONE list each: a second assignment further down would replace
-# this one silently. install.after_install runs the take-over and rename patches on a fresh install.
-after_install = [
-	"upande_production.install.after_install",
-	"upande_production.production.setup.stock_entry_fields.after_migrate",
-	"upande_production.production.setup.silage_fields.ensure_silage_fields",
-]
+# install.py: before_install runs the take-over before the doctype import; after_sync (after fixtures and
+# customisations) makes the shared-doctype fields, the approval workflows and the default bands. ONE list each:
+# a second assignment further down would replace it silently.
+after_sync = ["upande_production.install.after_sync"]
 after_migrate = [
+	"upande_production.install.after_migrate",
 	"upande_production.production.setup.stock_entry_fields.after_migrate",
 	"upande_production.production.setup.silage_fields.ensure_silage_fields",
-	# summer flowers (Margin Par)
 	"upande_production.summer_flowers.protocol_merge.after_migrate",
 	"upande_production.summer_flowers.tours.sync_form_tours",
 ]

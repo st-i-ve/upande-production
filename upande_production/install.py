@@ -1,45 +1,57 @@
-"""Install hooks.
+"""Install and migrate hooks.
 
-`frappe.installer.install_app` runs before_install, THEN sync_for (the JSON doctype import), and only
-then marks every patches.txt entry as already done without running it (set_all_patches_as_completed).
-So on a site that already carries these doctypes under another app (live Margin Par: upande_agriculture
-and upande_summer_flowers, some as custom doctypes), the pre_model_sync take-over patches never run on a
-fresh `install-app` and the JSON import would collide with the existing doctypes. before_install runs
-the same patches first. All of them are idempotent and do nothing on a site that has none of the
-old doctypes (Mutara, a clean site). Returning None, never False: False would abort the install.
+`frappe.installer.install_app` runs before_install, THEN sync_for (the JSON doctype import), marks every
+patches.txt entry as done without running it (set_all_patches_as_completed), runs after_install, and only
+then syncs fixtures and customisations and runs after_sync. So:
+
+* before_install runs the patches an install needs before the doctype import. On a site that already
+  carries Crop Cycle, Crop Protocol and the rest under upande_agriculture, the take-over flips them to this
+  app's module first, so the import adopts the existing tables and every record survives. The leftover
+  Crop Cycle / Crop Protocol scripts are removed in the same pass. Both are no-ops on a clean site.
+* after_sync makes what a fresh site needs and no fixture can carry (the fields this app puts on shared
+  doctypes, the approval workflows, the default KPI bands). It runs after fixtures and customisations, so
+  roles and the Crop Protocol state field exist by then.
+* after_migrate keeps the shared fields in step (a field pointing at another app's doctype appears once
+  that app is installed and the site migrated).
+
+Nothing here creates client records: no companies, farms, sections, varieties, warehouses or users.
+Returning None, never False: False from before_install would abort the install.
 """
 
 import frappe
 
-# patches.txt [pre_model_sync] order
-PRE_MODEL_SYNC_PATCHES = (
-	"upande_production.patches.rename_production_operation_to_field_activity",
-	"upande_production.patches.rename_field_activity_to_field_operation",
-	"upande_production.patches.rename_forecast_and_plan_task_doctypes",
+# patches.txt entries a fresh install-app must run itself (set_all_patches_as_completed skips them)
+INSTALL_PATCHES = (
 	"upande_production.patches.take_over_from_upande_agriculture",
-	"upande_production.patches.take_over_from_upande_summer_flowers",
+	"upande_production.patches.remove_unowned_crop_scripts",
 )
-
-# Setup (not history) from patches.txt [post_model_sync]; set_all_patches_as_completed skips them on
-# install, and nothing else creates what they create. The data backfills there (number_cycles,
-# drop_cycles_for_bees_and_fish, backfill_*, convert_protocol_steps, ...) only repair rows written by
-# older Mutara versions of this app, so they are correctly skipped on a site installing it fresh.
-SETUP_PATCHES = (
-	"upande_production.patches.ensure_crop_production_defaults",
-	"upande_production.patches.ensure_production_desktop_icon",
-	"upande_production.patches.seed_default_bands",
-	"upande_production.patches.production_plan_approval_workflow",
-)
-
-
-def _run(paths):
-	for path in paths:
-		frappe.get_attr(path + ".execute")()
 
 
 def before_install():
-	_run(PRE_MODEL_SYNC_PATCHES)
+	for path in INSTALL_PATCHES:
+		frappe.get_attr(path + ".execute")()
 
 
-def after_install():
-	_run(SETUP_PATCHES)
+def ensure_shared_fields():
+	from upande_production.production.setup import shared_fields, silage_fields, stock_entry_fields
+
+	shared_fields.ensure_all()
+	stock_entry_fields.ensure_stock_entry_fields()
+	silage_fields.ensure_silage_fields()
+
+
+def after_sync():
+	from upande_production.production.setup import bands, workflows
+	from upande_production.summer_flowers import protocol_merge, tours
+
+	ensure_shared_fields()
+	workflows.ensure_all()
+	bands.run(commit=False)
+	protocol_merge.after_migrate()
+	tours.sync_form_tours()
+
+
+def after_migrate():
+	from upande_production.production.setup import shared_fields
+
+	shared_fields.ensure_all()

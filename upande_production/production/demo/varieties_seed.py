@@ -12,7 +12,7 @@ cycle's variety item. Every invented figure is in DEMO below.
 import frappe
 from frappe.utils import add_days, cint, getdate, today
 
-from upande_production.patches import convert_protocol_steps
+from upande_production.production.logic import protocol_steps as convert_protocol_steps
 from upande_production.production.logic import stages
 
 # stage = (name, start_day, length_days[, is_harvest])

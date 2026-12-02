@@ -1,16 +1,16 @@
 """Take ownership of the field-execution doctypes that upande_agriculture used to ship.
 
-On a site that ran upande_agriculture (live Margin Par) the rows already exist, with module
-"Upande Agriculture". Flip them to this app's "Crop Production" module before the JSON sync so
-migrate adopts the existing tables and every record survives. Crop Type and Agriculture
-Settings may instead carry "Upande Propagation" (propagation shipped its own copies).
+On a site that ran upande_agriculture the rows already exist, with module "Upande Agriculture". Flip them to
+this app's "Crop Production" module before the JSON sync so the import adopts the existing tables and every
+record survives; upande_agriculture can then be uninstalled without taking them with it. Crop Type and
+Agriculture Settings may instead carry "Upande Propagation" (propagation shipped its own copies).
 
-No-op on a fresh site: nothing matches, nothing is touched.
+Runs from before_install (install-app marks patches.txt as done without running it) and as a patch on
+migrate. No-op on a fresh site: nothing matches, nothing is touched.
 
-Crop Type is not taken over: this app retired it (retire_crop_type) and ships no definition for it, so
-a taken-over Crop Type would be removed as an orphan on the next migrate. Where upande_agriculture still
-runs (Kaitet) it keeps owning its Crop Type list, and Crop Protocol's crop_type keeps its values
-(summer_flowers/crop_type_map.py).
+Crop Type is not taken over: this app ships no definition for it, so a taken-over Crop Type would be removed
+as an orphan on the next migrate. Where upande_agriculture still runs it keeps owning its Crop Type list, and
+Crop Protocol's crop_type keeps its values (summer_flowers/crop_type_map.py).
 """
 
 import frappe

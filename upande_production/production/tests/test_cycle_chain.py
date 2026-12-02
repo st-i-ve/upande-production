@@ -262,19 +262,6 @@ class TestCycleChain(IntegrationTestCase):
 			start_date=add_days(today(), -2), status="Planned", previous_cycle=prev_once.name)
 		self.assertEqual(o.cycle_no, 1)
 
-	def test_renumber_patch(self):
-		from upande_production.patches import renumber_cycles_by_pattern
-
-		prev_once = self._close(self._cycle(variety=self.once, start=add_days(today(), -100)))
-		o = _make("Production Crop Cycle", unit=self.unit.name, crop=self.crop.name, variety=self.once,
-			start_date=add_days(today(), -2), status="Planned", previous_cycle=prev_once.name)
-		prev = self._prev_closed()
-		n = frappe.get_doc("Production Crop Cycle", prev.proposed_next_cycle)
-		frappe.db.set_value("Production Crop Cycle", o.name, "cycle_no", 2)
-		renumber_cycles_by_pattern.execute()
-		self.assertEqual(frappe.db.get_value("Production Crop Cycle", o.name, "cycle_no"), 1)
-		self.assertEqual(frappe.db.get_value("Production Crop Cycle", n.name, "cycle_no"), 2)
-
 	def test_picks_set_actual_harvest_start(self):
 		c = self._cycle(start=add_days(today(), -300))
 		self.assertTrue(any("harvest due" in f for f in cycle_chain.flags(c)))

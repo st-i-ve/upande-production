@@ -2,10 +2,8 @@
 
 import frappe
 from frappe.tests import IntegrationTestCase
-from frappe.utils import flt
 
 from upande_production import hooks
-from upande_production.patches import take_over_from_upande_summer_flowers as patch
 from upande_production.summer_flowers import planning, protocol_math
 
 
@@ -78,24 +76,6 @@ class TestWiring(IntegrationTestCase):
 		hits = [str(f) for f in list((root / "summer_flowers").rglob("*.py")) + list((root / "www").glob("*.py"))
 			if "upande_summer_flowers" in f.read_text() and "SUMMER_FLOWERS" not in f.read_text()]
 		self.assertEqual(hits, [])
-
-
-class TestOwnershipPatch(IntegrationTestCase):
-	def test_patch_leaves_other_modules_alone_and_is_a_noop_without_summer_flowers(self):
-		before = frappe.db.sql("select name, module, custom from tabDocType where module != 'Summer Flowers' order by name")
-		patch.execute()
-		patch.execute()  # idempotent
-		after = frappe.db.sql("select name, module, custom from tabDocType where module != 'Summer Flowers' order by name")
-		self.assertEqual(before, after)
-
-	def test_it_only_names_doctypes_this_app_ships(self):
-		for name in patch.DOCTYPES:
-			if name in patch.RETIRED:
-				self.assertFalse(frappe.db.exists("DocType", name), name)  # merged away after the take-over
-				continue
-			self.assertTrue(frappe.db.exists("DocType", name), name)
-			self.assertEqual(frappe.db.get_value("DocType", name, "module"), "Crop Production")
-			self.assertEqual(flt(frappe.db.get_value("DocType", name, "custom")), 0)
 
 
 class TestProtocolResaveGuard(IntegrationTestCase):

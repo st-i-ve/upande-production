@@ -338,23 +338,6 @@ class TestFloweringPatternDerive(IntegrationTestCase):
 		self.assertFalse(d.weeks_to_first_flowering or d.flowering_interval_weeks)
 		self.assertEqual(d.weeks_to_first_harvest, 166)
 
-	def test_patch_sets_interval_pattern(self):
-		from upande_production.patches import flowering_pattern_from_reflower
-
-		crop = frappe.db.get_value("Production Section", {}, "name")
-		item = frappe.db.get_value("Item", {"is_stock_item": 1}, "name")
-		name = "TV Patch Interval"
-		if frappe.db.exists("Production Variety", name):
-			frappe.delete_doc("Production Variety", name, force=1)
-		old = frappe.get_doc({"doctype": "Production Variety", "name": name, "variety_name": name, "crop": crop, "item": item,
-			"is_flowering": 1, "harvest_pattern": "Interval", "weeks_to_reflower_after_harvest": 6,
-			"weeks_flowering_to_harvest": 30})
-		old.db_insert()  # a legacy row: validation now refuses a flowering variety without a pattern
-		flowering_pattern_from_reflower.execute()
-		v = frappe.db.get_value("Production Variety", name, ["flowering_pattern", "flowering_interval_weeks"], as_dict=True)
-		self.assertEqual((v.flowering_pattern, v.flowering_interval_weeks), ("Interval", 36))
-
-
 class TestVarietyPlanning(IntegrationTestCase):
 	"""Flushes, yield and grades on a Production Variety (step 4 of the standardisation)."""
 

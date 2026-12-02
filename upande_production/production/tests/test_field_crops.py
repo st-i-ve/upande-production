@@ -1,11 +1,8 @@
-import unittest
-
 import frappe
 from frappe.tests import IntegrationTestCase
 from frappe.utils import add_days, today
 
 from upande_production.api import field_crops as fc_api
-from upande_production.patches import add_field_crops, move_variety_product_to_field_crop as move_product
 from upande_production.production.logic import analytics, cycle_setup, field_crops
 
 
@@ -15,8 +12,6 @@ def _make(doctype, **kw):
 	return doc
 
 
-LEGACY = frappe.db.has_column("Production Variety", "product")  # old sites keep the dropped field's column
-needs_legacy = unittest.skipUnless(LEGACY, "Production Variety.product is gone on this site")
 
 CAB, POT = "Cabbage", "Potato"  # crops are matched by name across sections; the real site already has both
 
@@ -66,23 +61,17 @@ class TestFieldCrops(IntegrationTestCase):
 		return _make("Production Crop Cycle", unit=unit, crop=self.section.name, variety=variety, cycle_type="Season",
 			start_date=today(), status="Active", **kw)
 
-	def _legacy_state(self):
-		"""The state of a site before the patch: no Field Crops, nothing linked."""
-		for dt in ("Production Variety", "Production Crop Cycle"):
-			frappe.db.set_value(dt, {"crop": ("in", [self.section.name, self.single.name]), "field_crop": ("is", "set")}, "field_crop", None)
-		frappe.db.delete("Production Field Crop", {"name": ("in", [CAB, POT])})  # rolled back with the test
-		if LEGACY:  # the dropped field's old column, set directly
-			frappe.db.set_value("Production Variety", self.gloria, "product", "FCX Cabbage")
-			frappe.db.set_value("Production Variety", self.shangi, "product", "FCX Potatoes")
-
 	def _crops(self):
-		"""Cabbage (Pieces) and Potato (Kg) with their products and varieties, then the patch links the records."""
+		"""Cabbage (Pieces) and Potato (Kg) with their products and varieties, then their records are linked."""
 		for name, product, uom in ((CAB, "FCX Cabbage", "Pieces"), (POT, "FCX Potatoes", "Kg")):
 			if not frappe.db.exists("Production Field Crop", name):  # the real site already has both: leave them as they are
 				_make("Production Field Crop", crop_name=name, crop_group="Vegetable Crops", harvest_uom=uom, product=product)
 		frappe.db.set_value("Production Variety", self.gloria, "field_crop", CAB)
 		frappe.db.set_value("Production Variety", self.shangi, "field_crop", POT)
-		add_field_crops.execute()
+		field_crops.create_from_varieties()
+		field_crops.link_records()
+		for fc in frappe.get_all("Production Field Crop", pluck="name"):
+			field_crops.align_items(fc)
 
 	# -- doctype ---------------------------------------------------------------------------
 
@@ -146,53 +135,7 @@ class TestFieldCrops(IntegrationTestCase):
 		frappe.db.set_value("Production Variety", self.gloria, "field_crop", fc.name)
 		self.assertEqual(field_crops.from_item("FCX Cabbage - Gloria"), fc.name)
 
-	def test_move_product_plan(self):
-		vs = [{"name": "A", "field_crop": "C1", "sub_crop": None, "product": "P1"},
-			{"name": "B", "field_crop": "C1", "sub_crop": None, "product": "P2"},   # same crop, other product: conflict
-			{"name": "C", "field_crop": "C2", "sub_crop": "S1", "product": "P3"},    # a sub-crop takes it
-			{"name": "D", "field_crop": "C3", "sub_crop": None, "product": "P4"},    # crop already has it
-			{"name": "E", "field_crop": "C4", "sub_crop": None, "product": "P5"},    # crop keeps another product
-			{"name": "F", "field_crop": None, "sub_crop": None, "product": "P6"},    # nowhere to put it
-			{"name": "G", "field_crop": "C1", "sub_crop": None, "product": None}]
-		changes, conflicts = move_product.plan(vs, {"C3": "P4", "C4": "OTHER"}, {})
-		self.assertEqual(changes, [("Production Field Crop", "C1", "P1"), ("Production Sub Crop", "S1", "P3")])
-		self.assertEqual([(c["variety"], c["kept"]) for c in conflicts], [("B", "P1"), ("E", "OTHER")])
-
 	# -- patch -----------------------------------------------------------------------------
-
-	@needs_legacy
-	def test_patch_creates_links_and_is_idempotent(self):
-		self._legacy_state()
-		cyc = self._cycle(self.unit, self.gloria)
-		harvest = _make("Production Harvest", unit=self.unit, crop=self.section.name, cycle=cyc.name, item="FCX Cabbage - Gloria",
-			qty=10, uom="Kg", harvest_date=today())
-		self.assertFalse(frappe.db.get_value("Production Crop Cycle", cyc.name, "field_crop"))
-		self._crops()
-		cabbage = frappe.db.get_value("Production Field Crop", {"product": "FCX Cabbage"}, ["name", "harvest_uom"], as_dict=True)
-		potato = frappe.db.get_value("Production Field Crop", {"product": "FCX Potatoes"}, ["name", "harvest_uom"], as_dict=True)
-		self.assertEqual((cabbage.name, cabbage.harvest_uom), (CAB, "Pieces"))
-		self.assertEqual((potato.name, potato.harvest_uom), (POT, "Kg"))
-		self.assertEqual(frappe.db.get_value("Production Variety", self.gloria, "field_crop"), CAB)
-		self.assertEqual(frappe.db.get_value("Production Variety", self.shangi, "field_crop"), POT)
-		self.assertEqual(frappe.db.get_value("Production Crop Cycle", cyc.name, "field_crop"), CAB)
-		self.assertEqual(frappe.db.get_value("Production Harvest", harvest.name, "field_crop"), CAB)
-		# the past harvest keeps the unit it was recorded in
-		self.assertEqual(frappe.db.get_value("Production Harvest", harvest.name, "uom"), "Kg")
-		# a single-product section gets no crop from this patch (crop_hierarchy handles Avocado)
-		self.assertFalse(frappe.db.get_value("Production Variety", self.lone, "field_crop"))
-		before = frappe.db.count("Production Field Crop")
-		self._crops()
-		self.assertEqual(frappe.db.count("Production Field Crop"), before)
-		self.assertEqual(field_crops.link_records().get("Production Crop Cycle", 0), 0)
-
-	@needs_legacy
-	def test_patch_on_a_site_without_a_mixed_section(self):
-		self._legacy_state()
-		frappe.db.set_value("Production Variety", self.shangi, "product", "FCX Cabbage")
-		field_crops.create_from_varieties()
-		self.assertFalse(field_crops.crops_of(self.section.name))  # one product only: no crop for this section
-		self.assertNotIn("FCX Cabbage", frappe.get_all("Production Field Crop", pluck="product"))
-		self._crops()  # must not raise (crops are global now, so a same-named crop elsewhere may be linked)
 
 	# -- cycles ----------------------------------------------------------------------------
 

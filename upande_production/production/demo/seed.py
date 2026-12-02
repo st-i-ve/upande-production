@@ -13,7 +13,7 @@ from frappe.utils import add_days, getdate, now_datetime, today
 
 from upande_production.production.demo import real_blocks
 from upande_production.production.demo.config import DEMO
-from upande_production.patches import convert_protocol_steps
+from upande_production.production.logic import protocol_steps as convert_protocol_steps
 from upande_production.production.logic import cycles as cycles_logic, plans, work
 from upande_production.production.logic.stages import product_item
 from upande_production.production.logic.units import unit_filter, retired_units
