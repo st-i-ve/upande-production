@@ -4,7 +4,7 @@ import frappe
 
 from upande_production.api.envelope import run
 from upande_production.api.production import _need
-from upande_production.production.logic import analytics, wm_pay
+from upande_production.production.logic import analytics, wm_bridge, wm_pay
 from upande_production.production.logic.settings import can_see_pay
 from upande_production.production.logic.weeks import iso_of
 
@@ -37,6 +37,9 @@ def cost_trend(crop, from_date=None, to_date=None):
 			{"u": tuple(names), "f": frm, "t": to},
 		):
 			put(ws, "person_days", int(v or 0))
+		# labour recorded in Work Management: the person-days it confirmed, by the task's week
+		for ws, v in wm_bridge.person_days_by(names, frm, to, lambda r: analytics._monday(r.day)).items():
+			put(ws, "person_days", v)
 		if show_paid:
 			for ws, v in wm_pay.by_week(names, frm, to).items():
 				put(ws, "labour_paid", v)

@@ -21,6 +21,10 @@ import { RuleFlag } from "@/components/rules/RuleParts";
 import { ProtocolCheckPanel } from "@/components/plan/ProtocolCheckPanel";
 import { TaskActions } from "@/components/plan/TaskActions";
 import { TickOffDialog } from "@/components/plan/TickOffDialog";
+import { WmTaskLine, wmFailed } from "@/components/plan/WmTaskLine";
+import { WorkManagementBanner } from "@/components/WorkManagementBanner";
+import { wmPlanStatus, wmSendPlan, type WmTaskStatus } from "@/lib/labourpay-api";
+import { useLabourModeState } from "@/lib/use-labour-mode";
 import {
   generatePlanWeek,
   forwardPlanTasks,
@@ -78,6 +82,12 @@ export function Plan() {
   const [forwarding, setForwarding] = useState(false);
   const [forwardError, setForwardError] = useState<string | null>(null);
   const seq = useRef(0);
+  // Labour connected to Work Management: the crew is recorded there; the plan shows what WM did with each task.
+  const [mode, setMode] = useLabourModeState();
+  const inWm = !!mode?.connected;
+  const [wm, setWm] = useState<Record<string, WmTaskStatus>>({});
+  const [wmTick, setWmTick] = useState(0);
+  const [sendingWm, setSendingWm] = useState(false);
 
   const load = useCallback(
     async (quiet = false) => {
@@ -120,6 +130,21 @@ export function Plan() {
       live = false;
     };
   }, [crop.name]);
+
+  // What Work Management did with the plan's tasks: read once the plan is known (and after a re-send).
+  const planName = plan?.plan ?? null;
+  useEffect(() => {
+    let live = true;
+    setWm({});
+    if (inWm && planName) {
+      void wmPlanStatus(planName).then((r) => {
+        if (live && !isError(r) && r.connected) setWm(r.tasks ?? {});
+      });
+    }
+    return () => {
+      live = false;
+    };
+  }, [inWm, planName, wmTick]);
 
   const usesCycles = cropUsesCycles(crop);
   // Protocol steps due this week that an activity rule would stop; a failure just hides the panel.
@@ -174,6 +199,18 @@ export function Plan() {
       toast(`Approved and forwarded ${r.forwarded.length} ${r.forwarded.length === 1 ? "task" : "tasks"}.`);
       void load(true);
     }
+  };
+  // Tasks whose send to Work Management was refused or failed: a manager sends them again.
+  const wmFailedCount = inWm ? (plan?.tasks ?? []).filter(wmFailed).length : 0;
+  const sendToWm = async () => {
+    if (!plan?.plan) return;
+    setSendingWm(true);
+    const r = await wmSendPlan(plan.plan);
+    setSendingWm(false);
+    if (isError(r)) return void toast(r.error, "error");
+    toast(r.sent ? `Sent ${r.sent} ${r.sent === 1 ? "task" : "tasks"} to Work Management.` : "Nothing left to send to Work Management.");
+    void load(true);
+    setWmTick((n) => n + 1);
   };
   const hasPending = allTasks.some((t) => (t.pending_qty ?? 0) > 0);
   const statusOptions = hasPending ? [...STATUSES, "Awaiting approval"] : [...STATUSES];
@@ -396,6 +433,7 @@ export function Plan() {
                           Postponed ×{t.postpone_count} from {rowDate(t.original_due_date)}
                         </span>
                       )}
+                      {inWm && <WmTaskLine task={t} status={t.name ? wm[t.name] : null} />}
                     </button>
                     {plan?.plan && t.name && (boot.can_reschedule || (boot.is_manager && !!t.awaiting_approval)) && (
                       <TaskActions
@@ -459,6 +497,17 @@ export function Plan() {
       )}. Tap a task to record the work.`}
     >
       {viewTabs}
+      {view === "tasks" && <WorkManagementBanner status={mode} onChange={setMode} className="mb-4" />}
+      {view === "tasks" && boot.is_manager && wmFailedCount > 0 && (
+        <div data-testid="wm-failed-bar" className={cn(CARD, "mb-4 flex flex-wrap items-center gap-3 px-4 py-3")}>
+          <span className="text-[13px] text-[var(--sd-ink)]">
+            <b className="font-semibold tabular-nums">{wmFailedCount}</b> {wmFailedCount === 1 ? "task has" : "tasks have"} not reached Work Management
+          </span>
+          <Button className="ml-auto" disabled={sendingWm} onClick={() => void sendToWm()}>
+            {sendingWm ? "Sending…" : "Send to Work Management"}
+          </Button>
+        </div>
+      )}
       {view === "tasks" && boot.is_manager && awaitingPlan > 0 && (
         <div
           data-testid="awaiting-approval-bar"
@@ -538,6 +587,7 @@ export function Plan() {
           onClose={() => setPicked(null)}
           onSaved={applySaved}
           onLogged={() => void load(true)}
+          labourInWm={inWm}
           canLog={boot.can_log_progress !== false && !(boot.assistant_step && !!selected.awaiting_approval)}
         />
       )}

@@ -405,6 +405,16 @@ export interface PlanTask {
   forwarded_on?: string | null;
   /** Date of the newest progress log on this task. */
   last_progress_on?: string | null;
+  /** Work Management's side of the task (read only; set while labour is connected to WM). */
+  wm_planner?: string | null;
+  /** How the last send went: created | updated | unchanged | refused | error. */
+  wm_delivery_status?: "created" | "updated" | "unchanged" | "refused" | "error" | "" | null;
+  wm_delivery_message?: string | null;
+  wm_state?: string | null;
+  wm_fulfilled_qty?: number | null;
+  wm_confirmed_qty?: number | null;
+  wm_person_days?: number | null;
+  wm_synced_on?: string | null;
   /** Set to 1 on a row passed to `savePlanTasks` to delete it. */
   _delete?: 1;
 }

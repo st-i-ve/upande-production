@@ -180,19 +180,11 @@ doc_events = {
 	"Stock Entry": {
 		"before_submit": "upande_production.production.logic.silage.check_stock_entry",
 	},
-	# Work Management bridge ("jigsaw" mode, see production/logic/wm_bridge.py). A plan's tasks mirror onto WM
-	# planners; WM's decisions come back onto Casual Labour Work (WM keeps the rates and the pay). The WM doctypes below only exist
-	# when WM is installed; without it these keys are never looked up.
+	# Connected to Work Management (production/logic/wm_bridge.py): a plan's tasks are sent to WM, tagged as
+	# Production, on save; a task removed from the plan drops its planner while it is a Draft. No-ops when built-in.
 	"Production Work Plan": {
 		"on_update": "upande_production.production.logic.wm_bridge.on_plan_update",
 		"on_trash": "upande_production.production.logic.wm_bridge.on_plan_trash",
-	},
-	"Work Management Actuals": {
-		"on_update": "upande_production.production.logic.wm_bridge.on_wm_actuals",
-		"on_submit": "upande_production.production.logic.wm_bridge.on_wm_actuals",
-		"on_cancel": "upande_production.production.logic.wm_bridge.on_wm_actuals",
-		"on_update_after_submit": "upande_production.production.logic.wm_bridge.on_wm_actuals",
-		"on_trash": "upande_production.production.logic.wm_bridge.on_wm_actuals",
 	},
 	# Field execution (ported from upande_agriculture). The Stock Entry forecast refresh
 	# is hooked by upande_crop_material_planning, which owns forecasts.
@@ -237,10 +229,6 @@ override_doctype_class = {
 	"Crop Cycle": "upande_production.summer_flowers.crop_cycle.SummerFlowerCropCycle",
 }
 
-# WM's screens move records along its approval chain with db.set_value (no document events): a write to them
-# queues a reconcile that runs just before the request commits.
-before_request = ["upande_production.production.logic.wm_bridge.watch_request"]
-
 # Fixtures
 # --------
 # The Expo push-token field lives on the core User doctype (one token per
@@ -270,9 +258,9 @@ fixtures = [
 # ---------------
 
 scheduler_events = {
-	# safety net for the Work Management sync (requests and document events normally do it at once)
+	# connected to Work Management: read back what WM did with recent plans' tasks (read-only; pages also read on load)
 	"cron": {
-		"*/15 * * * *": ["upande_production.production.logic.wm_bridge.scheduled_reconcile"],
+		"*/30 * * * *": ["upande_production.production.logic.wm_bridge.scheduled_refresh"],
 	},
 	"daily": [
 		"upande_production.production.logic.stages.refresh_all_open",

@@ -515,19 +515,20 @@ class TestApprovalChain(IntegrationTestCase):
 		doc.save()
 		self.assertEqual(self._status(e).approval_status, "Pending")
 
-	def test_forward_forces_a_wm_sync_of_the_forwarded_rows(self):
+	def test_forward_sends_the_forwarded_rows_to_wm(self):
 		from unittest.mock import patch
 
 		from upande_production.production.logic import wm_bridge
 
 		plan = self._plan_with(self.asst)
 		task = self._task(plan)
-		frappe.db.set_value("Work Plan Task", task, "wm_planner", "PLN-FAKE")  # it already has a planner
+		# it was already sent once: unchanged, it would not go again without the forward's flag
+		frappe.db.set_value("Work Plan Task", task, {"wm_planner": "PLN-FAKE", "wm_delivery_status": "created"})
 		frappe.db.commit()
 		with patch.object(wm_bridge, "active", return_value=True), \
-				patch.object(wm_bridge, "sync_plan_row") as sync:
+				patch.object(wm_bridge, "deliver") as deliver:
 			self._as(self.mgr, task_approval.forward, plan)
-		self.assertEqual([c.args[1].name for c in sync.call_args_list], [task])
+		self.assertEqual([[r.name for r in c.args[1]] for c in deliver.call_args_list], [[task]])
 
 	def test_manager_can_skip_awaiting_task_others_cannot(self):
 		plan = self._plan_with(self.asst)

@@ -39,6 +39,9 @@ import { listUnits, type Cycle, type UnitRow } from "@/lib/api";
 import type { CycleChangeRequest } from "@/lib/cycle-setup-api";
 import { useCurrentCrop } from "@/lib/crops";
 import { TogglePill } from "@/components/TogglePill";
+import { WorkManagementBanner } from "@/components/WorkManagementBanner";
+import { useLabourModeState } from "@/lib/use-labour-mode";
+import { BUILTIN_MODE } from "@/lib/labourpay-api";
 import { isError, type Envelope } from "@/lib/frappe";
 import { formatUoms, qty } from "@/lib/format";
 
@@ -106,6 +109,7 @@ export function Approvals() {
   const [units, setUnits] = useState<UnitRow[]>([]);
   const seq = useRef(0);
   const isManager = !!crop.boot.is_manager;
+  const [mode, setMode] = useLabourModeState();
 
   const canAllTeams = isManager && !assistant;
   const filters = useMemo(
@@ -211,6 +215,8 @@ export function Approvals() {
       setSelected(snap.selected);
       if (needsTeamConfirm(r) && !confirm) setOtherTeam({ gs, run, done }); // another manager's team: ask, then resend
       else toast(r.error, "error");
+      // connected meanwhile: reload, the list then comes back read-only
+      if ((r as { labour_in_work_management?: boolean }).labour_in_work_management) void load();
       return false;
     }
     toast(done);
@@ -277,8 +283,12 @@ export function Approvals() {
   const doResubmit = (g: ApprovalGroup, edits: ResubmitEdit[]) =>
     act([g], () => resubmit(g.names, edits.length ? edits : undefined), "Resubmitted. It is back with the manager for approval.");
 
-  const chosen = groups.filter((g) => selected.has(g.key));
-  const selectable = tab === "check" || tab === "pending" || tab === "stale";
+  // Connected: casual labour work is approved in Work Management; its cards here are read-only.
+  // Cycle changes and protocols stay with production.
+  const labourInWm = !!mode?.connected || !!pending?.labour_in_work_management || !!other?.labour_in_work_management;
+  const labourTab = tab !== "protocols" && tab !== "cycles";
+  const chosen = labourInWm ? [] : groups.filter((g) => selected.has(g.key));
+  const selectable = !labourInWm && (tab === "check" || tab === "pending" || tab === "stale");
   const clear = () => {
     setRange(EMPTY_RANGE);
     setUnit("");
@@ -376,6 +386,12 @@ export function Approvals() {
         />
       ) : (
       <div className="flex flex-col gap-4" data-testid="approval-list">
+        {labourTab && (
+          <WorkManagementBanner
+            status={labourInWm ? { ...(mode ?? BUILTIN_MODE), wm_installed: true, connected: true, advice: false } : mode}
+            onChange={setMode}
+          />
+        )}
         {waiting ? (
           [0, 1, 2].map((i) => (
             <div key={i} className="space-y-3 rounded-[var(--sd-radius-lg)] bg-[var(--sd-card)] p-5 shadow-[var(--sd-shadow-1)]">
@@ -407,6 +423,7 @@ export function Approvals() {
                 })
               }
               checkQueue={tab === "check"}
+              readOnly={labourInWm}
               onApprove={() => void doApprove([g])}
               onSendBack={() => setDialog([g])}
               onResubmit={(e) => void doResubmit(g, e)}

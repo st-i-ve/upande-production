@@ -8,6 +8,7 @@ import { firstLoad } from "@/components/Loading";
 import { PageShell } from "@/components/PageShell";
 import { RefreshButton } from "@/components/RefreshButton";
 import { ToolbarButton } from "@/components/ToolbarButton";
+import { WorkManagementBanner } from "@/components/WorkManagementBanner";
 import { AddLabourersDialog } from "@/components/casuallabourers/AddLabourersDialog";
 import { LabourerDialog } from "@/components/casuallabourers/LabourerDialog";
 import { CompareDialog } from "@/components/people/CompareDialog";
@@ -22,6 +23,7 @@ import { useCurrentCrop } from "@/lib/crops";
 import { isError } from "@/lib/frappe";
 import { fmt, lastFourWeeks } from "@/lib/people";
 import { labourerPeople, type LabourerPeople, type LabourerPerson } from "@/lib/people-api";
+import { useLabourModeState } from "@/lib/use-labour-mode";
 import { todayISO } from "@/lib/utils";
 import { labourTerm, labourWords } from "../lib/labour-term";
 
@@ -68,6 +70,7 @@ export function CasualLabourers() {
   const [comparing, setComparing] = useState(false);
   const [managing, setManaging] = useState<LabourerPerson | null>(null);
   const [adding, setAdding] = useState(false);
+  const [mode, setMode] = useLabourModeState();
   const { from, to } = range;
 
   useEffect(() => {
@@ -186,6 +189,7 @@ export function CasualLabourers() {
       actions={actions}
       description={`Each ${labourWords().singular}'s days, output and returns over the period, against the farm median.`}
     >
+      <WorkManagementBanner status={mode} onChange={setMode} className="mb-4" />
       {error ? (
         <div className="flex flex-col items-start gap-3 text-[13px] text-[var(--sd-muted)]">
           {error}

@@ -25,6 +25,7 @@ export function ApprovalCard({
   onSendBack,
   onResubmit,
   checkQueue = false,
+  readOnly = false,
 }: {
   group: ApprovalGroup;
   selectable: boolean;
@@ -36,9 +37,12 @@ export function ApprovalCard({
   onResubmit: (edits: ResubmitEdit[]) => void;
   /** The assistant manager's queue: the main action is Check, not Approve. */
   checkQueue?: boolean;
+  /** Labour is recorded in Work Management: the card is shown without its actions. */
+  readOnly?: boolean;
 }) {
   const [draft, setDraft] = useState<Record<string, { qty: string }>>({});
   const sentBack = g.status === "Sent Back";
+  const editable = sentBack && !readOnly;
   const plan = g.plan_week ? `Week ${g.plan_week}${g.plan_year ? `, ${g.plan_year}` : ""}` : g.unplanned ? "Unplanned" : null;
   const val = (name: string, orig: number | null) => draft[name]?.qty ?? (orig == null ? "" : String(orig));
   const set = (name: string, v: string) => setDraft((d) => ({ ...d, [name]: { qty: v } }));
@@ -129,7 +133,7 @@ export function ApprovalCard({
             {g.entries.map((e) => (
               <tr key={e.name} className="border-t border-[var(--sd-line)]">
                 <td className="py-1.5 pr-3 text-[var(--sd-ink)]">{e.employee_name || e.employee}</td>
-                {sentBack ? (
+                {editable ? (
                   <>
                     <td className="py-1 pr-3 text-right">
                       <Input
@@ -165,7 +169,7 @@ export function ApprovalCard({
       {g.note && <p className="mx-5 mt-2 text-[12px] italic text-[var(--sd-muted)]">Plan note: {g.note}</p>}
 
       <footer className="flex items-center justify-end gap-2 px-5 pb-4 pt-3">
-        {(g.status === "Pending" || g.status === "Checked") && (
+        {!readOnly && (g.status === "Pending" || g.status === "Checked") && (
           <>
             <button
               type="button"
@@ -185,7 +189,7 @@ export function ApprovalCard({
             </button>
           </>
         )}
-        {sentBack && (
+        {editable && (
           <button
             type="button"
             disabled={busy}

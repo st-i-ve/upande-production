@@ -1,6 +1,7 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderPage } from "./helpers";
+import { labourMode } from "./wm-fixtures";
 
 vi.mock("@/lib/labourers-api", () => ({ listLabourers: vi.fn() }));
 vi.mock("@/lib/labourpay-api", async (orig) => ({
@@ -18,7 +19,7 @@ const person = (employee: string, employee_name: string) => ({ name: employee, e
 
 beforeEach(() => {
   vi.mocked(lab.listLabourers).mockResolvedValue({ rows: [person("E1", "Jane Wanjiru"), person("E2", "Peter Otieno"), person("E3", "Achieng Awino")], days: [], totals: {} } as never);
-  vi.mocked(pay.labourModeStatus).mockResolvedValue({ mode: "Automatic", wm_installed: false, wm_active: false });
+  vi.mocked(pay.labourModeStatus).mockResolvedValue(labourMode("absent"));
   vi.mocked(pay.getLabourSettings).mockResolvedValue({ attendance_required: 1, attendance_source: "Production", options: {} } as never);
   vi.mocked(pay.attendanceDay).mockResolvedValue({ date: "2026-11-16", rows: [{ name: "A1", employee: "E3", employee_name: "Achieng Awino", status: "Absent", farm: null, note: null }] });
   vi.mocked(pay.markAttendance).mockReset().mockImplementation(async (employees) => ({ marked: employees.length, names: [] }));
@@ -45,10 +46,28 @@ describe("Attendance", () => {
     expect(calls).toContainEqual(["On Leave", ["E2"]]);
   });
 
-  it("points to the Work Assigner when Work Management is active", async () => {
-    vi.mocked(pay.labourModeStatus).mockResolvedValue({ mode: "Automatic", wm_installed: true, wm_active: true });
+  it("shows nothing about Work Management when it is not installed", async () => {
     renderPage(<Attendance />);
-    const link = await screen.findByRole("link", { name: /Work Assigner/ });
-    expect(link).toHaveAttribute("href", "/work-assigner");
+    await screen.findByText("Jane Wanjiru");
+    expect(screen.queryByTestId("wm-banner")).toBeNull();
+  });
+
+  it("advises connecting Work Management while marking still works", async () => {
+    vi.mocked(pay.labourModeStatus).mockResolvedValue(labourMode("advice"));
+    renderPage(<Attendance />);
+    expect(await screen.findByText(/connect it so labour runs there/)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Connect" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Mark all present/ })).toBeEnabled();
+  });
+
+  it("steps aside when labour is recorded in Work Management", async () => {
+    vi.mocked(pay.labourModeStatus).mockResolvedValue(labourMode("connected"));
+    renderPage(<Attendance />);
+    expect(await screen.findByText("Labour is recorded in Work Management (and its app).")).toBeInTheDocument();
+    await screen.findByText("Jane Wanjiru");
+    expect(screen.queryByRole("button", { name: /Mark all present/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Save attendance/ })).toBeNull();
+    expect(within(screen.getByTestId("att-E1")).getByRole("radio", { name: "Present" })).toBeDisabled();
+    expect(screen.queryByText(/Attendance is required/)).toBeNull();
   });
 });

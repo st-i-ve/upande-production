@@ -96,6 +96,8 @@ export interface ApprovalList {
   /** Cards per status (ignoring the status filter) plus how many Pending cards are stale. */
   counts: Record<ApprovalStatus, number> & { Checked?: number; stale: number; /** Cards in the requested queue (Checked included for approve). */ queue?: number };
   stale_days: number;
+  /** Labour runs in Work Management: what is listed is read-only here (approve, check, send back step aside). */
+  labour_in_work_management?: boolean;
 }
 
 export interface ApprovalFilters {

@@ -16,6 +16,7 @@ import { SearchPicker } from "@/components/ui/search-picker";
 import { Textarea } from "@/components/ui/textarea";
 import { BlockNotice, OverrideReasonDialog, RuleFlag } from "@/components/rules/RuleParts";
 import { ruleFailure, type RuleFailure } from "@/lib/rules";
+import { WM_POINTER } from "@/components/WorkManagementBanner";
 import { LogProgressDialog } from "@/components/plan/LogProgressDialog";
 import { ProgressTimeline } from "@/components/plan/ProgressTimeline";
 import { TargetBadge } from "@/components/casuallabourers/TargetBadge";
@@ -45,6 +46,7 @@ export function TickOffDialog({
   onSaved,
   onLogged,
   canLog = true,
+  labourInWm = false,
 }: {
   plan: string;
   task: PlanTask;
@@ -55,6 +57,8 @@ export function TickOffDialog({
   onLogged?: () => void;
   /** False for viewers and for a task awaiting a manager while the assistant step is on. */
   canLog?: boolean;
+  /** Labour is recorded in Work Management: no crew entry here; status, note and progress logs stay. */
+  labourInWm?: boolean;
 }) {
   const [status, setStatus] = useState(task.status || "Open");
   const [rows, setRows] = useState<EntryRow[]>([]);
@@ -62,6 +66,9 @@ export function TickOffDialog({
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const [rule, setRule] = useState<RuleFailure | null>(null);
+  // the server can say so too (connected since the page loaded)
+  const [serverInWm, setServerInWm] = useState(false);
+  const inWm = labourInWm || serverInWm;
   const seq = useRef(0);
   const [logging, setLogging] = useState(false);
   const [logsKey, setLogsKey] = useState(0);
@@ -86,7 +93,7 @@ export function TickOffDialog({
     setRows((all) => all.map((r) => (r.key === key ? { ...r, ...p } : r)));
 
   // A row is saved when it names a person; it must carry a quantity (work is per unit, so there are no hours).
-  const filled = rows.filter((r) => r.employee);
+  const filled = inWm ? [] : rows.filter((r) => r.employee);
   const bad = filled.some((r) => num(r.qty) <= 0);
 
   async function save(overrideReason?: string) {
@@ -100,6 +107,10 @@ export function TickOffDialog({
       const rf = ruleFailure(r);
       if (rf) setRule(rf);
       else setFailure(r.error);
+      if ((r as { labour_in_work_management?: boolean }).labour_in_work_management) {
+        setServerInWm(true);
+        setRows([]);
+      }
       return;
     }
     draft.clear();
@@ -165,6 +176,11 @@ export function TickOffDialog({
           </div>
         )}
 
+        {inWm ? (
+          <p role="note" data-testid="tick-wm-note" className="rounded-[var(--sd-radius)] bg-[var(--sd-alert-info)] px-3 py-2 text-[13px] text-[var(--sd-ink)]">
+            {WM_POINTER} Who did the work and how much is recorded there; set the status and note here.
+          </p>
+        ) : (
         <div className="flex flex-col gap-2">
           <Label>Add {labourWords().plural}</Label>
           {rows.map((r) => {
@@ -219,6 +235,7 @@ export function TickOffDialog({
           </div>
           {bad && <p className="text-[12px] text-[var(--sd-amber)]">Give each person the quantity they did.</p>}
         </div>
+        )}
 
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="tick-note">Note</Label>

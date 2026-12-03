@@ -27,6 +27,8 @@
   "labour_section",
   "labour_term",
   "labour_mode",
+  "wm_connected_on",
+  "wm_connected_by",
   "labour_column",
   "duplicate_rule",
   "multiple_jobs_per_day",
@@ -175,10 +177,26 @@
   {
    "fieldname": "labour_mode",
    "fieldtype": "Select",
-   "label": "Labour Mode",
-   "options": "Automatic\nBuilt-in only",
-   "default": "Automatic",
-   "description": "Automatic: when the Work Management app is installed, labour runs through it. Built-in only: production's own attendance and approvals are always used. Pay and rates live in Work Management."
+   "label": "Labour Runs In",
+   "options": "Built-in\nWork Management",
+   "default": "Built-in",
+   "description": "Built-in: production records labour itself (tick-off crews, attendance, approvals). Work Management: production sends its plan tasks to Work Management, tagged as Production, and labour is recorded there (and in its app). Changed with Connect / Disconnect on the Labour settings page; Work Management can be chosen only when it is installed and can receive tasks.",
+   "read_only": 1
+  },
+  {
+   "fieldname": "wm_connected_on",
+   "fieldtype": "Datetime",
+   "label": "Connected On",
+   "read_only": 1,
+   "depends_on": "eval:doc.labour_mode=='Work Management'"
+  },
+  {
+   "fieldname": "wm_connected_by",
+   "fieldtype": "Link",
+   "options": "User",
+   "label": "Connected By",
+   "read_only": 1,
+   "depends_on": "eval:doc.labour_mode=='Work Management'"
   },
   {
    "fieldname": "labour_column",
@@ -281,7 +299,7 @@
  ],
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-12-03 09:00:00.000000",
+ "modified": "2026-12-03 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Production",
  "name": "Upande Production Settings",

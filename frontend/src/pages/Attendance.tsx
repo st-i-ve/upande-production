@@ -18,7 +18,8 @@ import {
   markAttendance,
   type AttendanceStatus,
 } from "@/lib/labourpay-api";
-import { useLabourMode } from "@/lib/use-labour-mode";
+import { useLabourModeState } from "@/lib/use-labour-mode";
+import { WorkManagementBanner } from "@/components/WorkManagementBanner";
 import { cn, matchesQuery, todayISO } from "@/lib/utils";
 import { labourWords } from "../lib/labour-term";
 
@@ -33,8 +34,10 @@ const TH = "px-4 py-2.5 font-medium";
 export function Attendance() {
   const crop = useCurrentCrop();
   const toast = useToast();
-  const canMark = crop.boot.can_manage;
-  const mode = useLabourMode();
+  const [mode, setMode] = useLabourModeState();
+  // connected: attendance is recorded in Work Management (and its app); the roster stays readable here
+  const inWm = !!mode?.connected;
+  const canMark = crop.boot.can_manage && !inWm;
   const [date, setDate] = useState(todayISO());
   const [query, setQuery] = useState("");
   const [people, setPeople] = useState<RosterRow[] | null>(null);
@@ -121,7 +124,7 @@ export function Attendance() {
       <DatePicker aria-label="Attendance date" value={date} onChange={(d) => d && setDate(d)} max={todayISO()} className="h-9" />
       <SearchInput size="md" value={query} onChange={setQuery} placeholder="Search" className="w-44" />
       {canMark && (
-        <ToolbarButton onClick={markAll} disabled={!shown.length || mode?.wm_active}>
+        <ToolbarButton onClick={markAll} disabled={!shown.length}>
           <Check className="h-4 w-4" strokeWidth={1.75} />
           Mark all present
         </ToolbarButton>
@@ -143,13 +146,8 @@ export function Attendance() {
       actions={actions}
       description="Mark who was at work on a day. Pick the date, set each person's status, then save."
     >
-      {mode?.wm_active && (
-        <div role="note" className="rounded-[var(--sd-radius-toast)] bg-[var(--sd-alert-info)] px-4 py-3 text-[13px] font-medium text-[var(--sd-ink)]">
-          Work Management is handling labour. Attendance is assigned there: open the{" "}
-          <a className="underline" href="/work-assigner">Work Assigner</a>.
-        </div>
-      )}
-      {note && (
+      <WorkManagementBanner status={mode} onChange={setMode} />
+      {note && !inWm && (
         <div role="note" className="rounded-[var(--sd-radius-toast)] bg-[var(--sd-bg-soft)] px-4 py-3 text-[13px] text-[var(--sd-muted)]">
           {note}
         </div>

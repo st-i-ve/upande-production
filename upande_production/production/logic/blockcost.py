@@ -12,7 +12,7 @@ import frappe
 from frappe import _
 from frappe.utils import flt, getdate, today
 
-from upande_production.production.logic import analytics, wm_pay
+from upande_production.production.logic import analytics, wm_bridge, wm_pay
 from upande_production.production.logic.analytics import merge_uoms
 
 
@@ -147,24 +147,31 @@ def _labour(units, frm, to, paid=None):
 		count(distinct employee, work_date) from `tabCasual Labour Work`
 		where docstatus = 1 and unit in %(u)s and work_date between %(f)s and %(t)s group by operation""",
 		{"u": tuple(units), "f": frm, "t": to})}
+	wm_days = wm_bridge.person_days_by(units, frm, to, lambda r: r.operation)
 	out = [{"operation": o["operation"], "operation_name": o["operation_name"], "qty_by_uom": merge_uoms(o["parts"]),
-		"workers": counts.get(o["operation"], (0, 0))[0], "person_days": counts.get(o["operation"], (0, 0))[1],
+		"workers": counts.get(o["operation"], (0, 0))[0],
+		"person_days": counts.get(o["operation"], (0, 0))[1] + wm_days.get(o["operation"], 0),
 		"paid": round(paid.get(o["operation"], 0), 2) if paid is not None else None}
 		for o in ops.values()]
-	# work WM's own users recorded (no production rows): its paid amount still shows, under its activity
-	for op, amount in (paid or {}).items():
-		if op not in ops and amount:
+	# work recorded in WM (no production rows): its confirmed person-days and paid amount still show, under its
+	# operation (or activity)
+	for op in dict.fromkeys([*wm_days, *(paid or {})]):
+		amount = (paid or {}).get(op, 0)
+		if op not in ops and (amount or wm_days.get(op)):
 			label = frappe.db.get_value("Field Operation", op, "operation_name") if op else None
 			out.append({"operation": op, "operation_name": label or op or _("Other work (Work Management)"),
-				"qty_by_uom": [], "workers": 0, "person_days": 0, "paid": round(amount, 2)})
+				"qty_by_uom": [], "workers": 0, "person_days": wm_days.get(op, 0),
+				"paid": round(amount, 2) if paid is not None else None})
 	return sorted(out, key=lambda r: (-r["person_days"], -(r["paid"] or 0), r["operation_name"]))
 
 
 def _person_days(units, frm, to) -> int:
-	"""Approved person-days on the units: one per worker per day, whatever they did."""
-	return int(frappe.db.sql("""select count(distinct employee, work_date) from `tabCasual Labour Work`
+	"""Approved person-days on the units: one per worker per day, whatever they did, plus the person-days Work
+	Management confirmed on their plan tasks."""
+	own = int(frappe.db.sql("""select count(distinct employee, work_date) from `tabCasual Labour Work`
 		where docstatus = 1 and unit in %(u)s and work_date between %(f)s and %(t)s""",
 		{"u": tuple(units), "f": frm, "t": to})[0][0] or 0)
+	return own + sum(wm_bridge.person_days_by(units, frm, to, lambda r: 1).values())
 
 
 def _inputs(ccs, frm, to, area):
