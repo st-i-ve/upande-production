@@ -67,6 +67,25 @@ A first-run wizard, reachable again from Settings:
 5. Labour, approvals and plug-ins (Crop Nutrition, SCP, Work Management) as today.
 A site that already has data skips straight to a review screen showing what the migration set.
 
+## Sampling types and methods (added 2026-12-03)
+Sampling is data, not code (production/logic/sampling.py):
+- **Sampling Type** (user master): what is sampled (Bed / Plant / Fruit / Unit), what it measures, and where it is
+  recorded (`records_in`: Dry Matter Test, Yield Sample, or the generic Sampling Record), plus its default method.
+- **Sampling Method** (per type, user master): how a value is obtained (`calculation`): *Wet and dry weights* (the %
+  is computed, e.g. oven drying), *Direct value* (entered as read off a machine, optional instrument), *Count*,
+  *Measurement*; result unit, sample size, every N days.
+- **Crop** (Production Field Crop > Sampling table): the types it samples and the default method of each, with
+  optional sample size / frequency. A sub-crop's rows replace the crop's row of the same type.
+- Records: Dry Matter Test and Yield Sample keep their pages and data and gain a `sampling_method`; a Dry Matter Test
+  computes each sample's % from the wet and dry weights for a weights method and takes the % as entered for a
+  direct one. Types without a document of their own (bed, fruit sampling) are saved as Sampling Record.
+- Setup (install.after_sync / after_migrate, no patch): the starting types are made once (Dry matter with Oven drying
+  and Direct reading; Fruit, Bed and Yield sampling), flagged in settings so a deleted one stays deleted; each crop
+  testing dry matter gets a Dry matter row, its `dry_matter_method` mapped to a method (Samples -> the direct method,
+  Tagged fruit -> the weights method). `dry_matter_method` itself stays: it still chooses the pages (sample tests or
+  tagged fruit), the sampling method says how the value is obtained.
+- Onboarding step 5 "Sampling" (after Settings) and Settings > Sampling are the same editor.
+
 ## Kaitet compatibility (install main today, run as before)
 - The settings rename (`Upande Production Settings`) removes the clash with upande_quality.
 - The ported rose code keeps Kaitet's doctypes and field names, so data is re-homed, not copied.

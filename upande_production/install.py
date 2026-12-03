@@ -15,7 +15,9 @@ then syncs fixtures and customisations and runs after_sync. So:
   that app is installed and the site migrated).
 * both run the crop properties setup (production/setup/crop_properties.py): it copies today's section flags
   onto the crops and fills each section's crop table, only where values are unset, so it is safe on every
-  migrate. A failure there is logged and never stops the install or migrate. Then the role table
+  migrate. A failure there is logged and never stops the install or migrate. Then the sampling setup
+  (production/setup/sampling.py: the generic starting sampling types, made once, and each dry matter crop's
+  sampling row from its dry_matter_method), logged the same way. Then the role table
   (production/setup/role_sections.py) is seeded once.
 
 Nothing here creates client records: no companies, farms, sections, varieties, warehouses or users.
@@ -74,6 +76,15 @@ def setup_crop_properties():
 	except Exception:
 		frappe.db.rollback(save_point="upande_crop_properties")
 		frappe.log_error(title="upande_production: crop properties setup")
+	# then the sampling types (made once) and each dry matter crop's sampling row, which read the properties
+	frappe.db.savepoint("upande_sampling")
+	try:
+		from upande_production.production.setup import sampling
+
+		sampling.run(commit=False)
+	except Exception:
+		frappe.db.rollback(save_point="upande_sampling")
+		frappe.log_error(title="upande_production: sampling setup")
 	# then the role table, which reads the properties just set up
 	frappe.db.savepoint("upande_role_sections")
 	try:

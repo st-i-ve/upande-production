@@ -1,0 +1,198 @@
+{
+ "actions": [],
+ "creation": "2026-12-03 09:00:00.000000",
+ "custom": 0,
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "sampling_type",
+  "sampling_method",
+  "calculation",
+  "instrument",
+  "sample_date",
+  "recorded_by",
+  "column_break_1",
+  "unit",
+  "bed",
+  "crop",
+  "field_crop",
+  "sub_crop",
+  "cycle",
+  "samples_section",
+  "samples",
+  "average",
+  "result_uom",
+  "notes"
+ ],
+ "fields": [
+  {
+   "fieldname": "sampling_type",
+   "fieldtype": "Link",
+   "label": "Sampling Type",
+   "options": "Sampling Type",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "sampling_method",
+   "fieldtype": "Link",
+   "label": "Method",
+   "options": "Sampling Method",
+   "in_list_view": 1,
+   "description": "Blank: the crop's default method for this type."
+  },
+  {
+   "fieldname": "calculation",
+   "fieldtype": "Data",
+   "label": "How The Value Is Obtained",
+   "read_only": 1
+  },
+  {
+   "fieldname": "instrument",
+   "fieldtype": "Data",
+   "label": "Instrument",
+   "depends_on": "eval:doc.calculation=='Direct value'"
+  },
+  {
+   "fieldname": "sample_date",
+   "fieldtype": "Date",
+   "label": "Date",
+   "reqd": 1,
+   "default": "Today",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "recorded_by",
+   "fieldtype": "Link",
+   "label": "Recorded By",
+   "options": "User"
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "unit",
+   "fieldtype": "Link",
+   "label": "Unit",
+   "options": "Production Unit",
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "bed",
+   "fieldtype": "Data",
+   "label": "Bed"
+  },
+  {
+   "fieldname": "crop",
+   "fieldtype": "Link",
+   "label": "Section",
+   "options": "Production Section",
+   "read_only": 1
+  },
+  {
+   "fieldname": "field_crop",
+   "fieldtype": "Link",
+   "label": "Crop",
+   "options": "Production Field Crop"
+  },
+  {
+   "fieldname": "sub_crop",
+   "fieldtype": "Link",
+   "label": "Sub-crop",
+   "options": "Production Sub Crop"
+  },
+  {
+   "fieldname": "cycle",
+   "fieldtype": "Link",
+   "label": "Cycle",
+   "options": "Production Crop Cycle"
+  },
+  {
+   "fieldname": "samples_section",
+   "fieldtype": "Section Break",
+   "label": "Samples"
+  },
+  {
+   "fieldname": "samples",
+   "fieldtype": "Table",
+   "label": "Samples",
+   "options": "Sampling Record Value"
+  },
+  {
+   "fieldname": "average",
+   "fieldtype": "Float",
+   "label": "Average",
+   "read_only": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "result_uom",
+   "fieldtype": "Data",
+   "label": "Unit Of Result",
+   "read_only": 1
+  },
+  {
+   "fieldname": "notes",
+   "fieldtype": "Small Text",
+   "label": "Notes"
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-03 09:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Production",
+ "name": "Sampling Record",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "share": 1,
+   "write": 1,
+   "role": "System Manager"
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "share": 1,
+   "write": 1,
+   "role": "Production Manager"
+  },
+  {
+   "create": 1,
+   "read": 1,
+   "write": 1,
+   "report": 1,
+   "role": "Production Supervisor"
+  },
+  {
+   "read": 1,
+   "report": 1,
+   "role": "Production Assistant Manager"
+  },
+  {
+   "read": 1,
+   "report": 1,
+   "role": "Production Viewer"
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "autoname": "SMP-.YYYY.-.#####",
+ "naming_rule": "Expression (old style)",
+ "track_changes": 1
+}

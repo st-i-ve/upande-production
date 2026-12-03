@@ -1,0 +1,145 @@
+{
+ "actions": [],
+ "creation": "2026-12-03 09:00:00.000000",
+ "custom": 0,
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "method_name",
+  "sampling_type",
+  "enabled",
+  "calculation",
+  "result_uom",
+  "instrument",
+  "column_break_1",
+  "sample_size",
+  "frequency_days",
+  "description"
+ ],
+ "fields": [
+  {
+   "fieldname": "method_name",
+   "fieldtype": "Data",
+   "label": "Method",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "sampling_type",
+   "fieldtype": "Link",
+   "label": "Sampling Type",
+   "options": "Sampling Type",
+   "reqd": 1,
+   "in_list_view": 1,
+   "in_standard_filter": 1
+  },
+  {
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "label": "Enabled",
+   "default": "1"
+  },
+  {
+   "fieldname": "calculation",
+   "fieldtype": "Select",
+   "label": "How The Value Is Obtained",
+   "options": "Direct value\nWet and dry weights\nCount\nMeasurement",
+   "default": "Direct value",
+   "reqd": 1,
+   "in_list_view": 1,
+   "description": "Direct value: entered as read (a machine or instrument gives it). Wet and dry weights: both weights entered, the % is computed. Count: a whole number. Measurement: a measured value."
+  },
+  {
+   "fieldname": "result_uom",
+   "fieldtype": "Data",
+   "label": "Result Unit",
+   "description": "e.g. %, fruit, cm, kg."
+  },
+  {
+   "fieldname": "instrument",
+   "fieldtype": "Data",
+   "label": "Instrument",
+   "depends_on": "eval:doc.calculation=='Direct value'",
+   "description": "Optional: the machine or meter that gives the value."
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "sample_size",
+   "fieldtype": "Int",
+   "label": "Sample Size",
+   "description": "How many samples make one test."
+  },
+  {
+   "fieldname": "frequency_days",
+   "fieldtype": "Int",
+   "label": "Every (Days)",
+   "description": "How often to sample; blank when it is not fixed."
+  },
+  {
+   "fieldname": "description",
+   "fieldtype": "Small Text",
+   "label": "Description"
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-03 09:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Production",
+ "name": "Sampling Method",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "share": 1,
+   "write": 1,
+   "role": "System Manager"
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "share": 1,
+   "write": 1,
+   "role": "Production Manager"
+  },
+  {
+   "read": 1,
+   "report": 1,
+   "role": "Production Supervisor"
+  },
+  {
+   "read": 1,
+   "report": 1,
+   "role": "Production Assistant Manager"
+  },
+  {
+   "read": 1,
+   "report": 1,
+   "role": "Production Viewer"
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "autoname": "hash",
+ "naming_rule": "Random",
+ "title_field": "method_name",
+ "show_title_field_in_link": 1,
+ "search_fields": "method_name,sampling_type",
+ "track_changes": 1
+}

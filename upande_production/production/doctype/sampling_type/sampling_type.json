@@ -1,0 +1,132 @@
+{
+ "actions": [],
+ "creation": "2026-12-03 09:00:00.000000",
+ "custom": 0,
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "sampling_type_name",
+  "enabled",
+  "sampled_item",
+  "measures",
+  "column_break_1",
+  "records_in",
+  "default_method",
+  "description"
+ ],
+ "fields": [
+  {
+   "fieldname": "sampling_type_name",
+   "fieldtype": "Data",
+   "label": "Sampling Type",
+   "reqd": 1,
+   "unique": 1,
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "enabled",
+   "fieldtype": "Check",
+   "label": "Enabled",
+   "default": "1",
+   "in_list_view": 1
+  },
+  {
+   "fieldname": "sampled_item",
+   "fieldtype": "Select",
+   "label": "What Is Sampled",
+   "options": "Bed\nPlant\nFruit\nUnit",
+   "default": "Unit",
+   "reqd": 1,
+   "in_list_view": 1,
+   "description": "A bed, a plant, a fruit, or the whole unit (block / greenhouse)."
+  },
+  {
+   "fieldname": "measures",
+   "fieldtype": "Data",
+   "label": "What It Measures",
+   "in_list_view": 1,
+   "description": "e.g. Dry matter, Fruit count, Stems per bed, Yield."
+  },
+  {
+   "fieldname": "column_break_1",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "records_in",
+   "fieldtype": "Select",
+   "label": "Recorded In",
+   "options": "Sampling Record\nDry Matter Test\nYield Sample",
+   "default": "Sampling Record",
+   "reqd": 1,
+   "description": "The document a sample of this type is saved in. Dry Matter Test and Yield Sample keep their own pages; anything else is a Sampling Record."
+  },
+  {
+   "fieldname": "default_method",
+   "fieldtype": "Link",
+   "label": "Default Method",
+   "options": "Sampling Method",
+   "description": "Used when a crop does not choose one. Must be a method of this type."
+  },
+  {
+   "fieldname": "description",
+   "fieldtype": "Small Text",
+   "label": "Description"
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-03 09:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Production",
+ "name": "Sampling Type",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "share": 1,
+   "write": 1,
+   "role": "System Manager"
+  },
+  {
+   "create": 1,
+   "delete": 1,
+   "email": 1,
+   "export": 1,
+   "print": 1,
+   "read": 1,
+   "report": 1,
+   "share": 1,
+   "write": 1,
+   "role": "Production Manager"
+  },
+  {
+   "read": 1,
+   "report": 1,
+   "role": "Production Supervisor"
+  },
+  {
+   "read": 1,
+   "report": 1,
+   "role": "Production Assistant Manager"
+  },
+  {
+   "read": 1,
+   "report": 1,
+   "role": "Production Viewer"
+  }
+ ],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "allow_rename": 1,
+ "autoname": "field:sampling_type_name",
+ "naming_rule": "By fieldname",
+ "title_field": "sampling_type_name",
+ "track_changes": 1
+}

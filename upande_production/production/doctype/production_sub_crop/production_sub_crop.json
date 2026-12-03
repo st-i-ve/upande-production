@@ -26,7 +26,9 @@
   "grown_for_silage",
   "has_irrigation",
   "harvest_grading",
-  "tree_yield_model"
+  "tree_yield_model",
+  "sampling_section",
+  "sampling"
  ],
  "fields": [
   {
@@ -164,11 +166,23 @@
    "fieldtype": "Select",
    "label": "Tree yield model (yield by tree age, fruit counts, picking plan)",
    "options": "\nYes\nNo"
+  },
+  {
+   "fieldname": "sampling_section",
+   "fieldtype": "Section Break",
+   "label": "Sampling"
+  },
+  {
+   "fieldname": "sampling",
+   "fieldtype": "Table",
+   "label": "Sampling",
+   "options": "Production Crop Sampling",
+   "description": "Rows here replace the crop's row of the same sampling type; leave empty to sample as the crop."
   }
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-02 09:00:00.000000",
+ "modified": "2026-12-03 09:00:00.000000",
  "modified_by": "Administrator",
  "module": "Production",
  "name": "Production Sub Crop",

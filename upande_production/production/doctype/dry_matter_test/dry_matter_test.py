@@ -6,7 +6,7 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.utils import flt
 
-from upande_production.production.logic import drymatter
+from upande_production.production.logic import drymatter, sampling
 
 
 class DryMatterTest(Document):
@@ -27,10 +27,44 @@ class DryMatterTest(Document):
 		self.tested_by = self.tested_by or frappe.session.user
 		self.stage = drymatter.stage_of_cycle(self.cycle, self.test_date)
 
-		vals = [flt(s.dry_matter_pct) for s in self.samples or []]
-		if not vals:
+		if not self.samples:
 			frappe.throw(_("Add at least one sample."), frappe.ValidationError)
+		self.apply_method()
+		vals = [flt(s.dry_matter_pct) for s in self.samples]
 		self.avg_pct = round(sum(vals) / len(vals), 2)
 
 		self.target_pct = flt(rule["target"])
 		self.ready = 1 if self.avg_pct >= self.target_pct else 0
+
+	def apply_method(self):
+		"""The method decides each sample's %: computed from the wet and dry weights ("Wet and dry weights", e.g. oven
+		drying), or taken as entered ("Direct value", e.g. a dry matter meter). With no sampling types set up at all, the
+		% is taken as entered, as before."""
+		has_weights = any(flt(s.fresh_g) or flt(s.dry_g) for s in self.samples)
+		if not self.sampling_method and sampling.installed():
+			default = sampling.default_method(sampling.DRY_MATTER_TEST, variety=self.variety)
+			info = sampling.method_info(default)
+			_types, methods = sampling.catalog()
+			direct = sampling.direct_method_of(info.sampling_type, methods) if info else None
+			self.sampling_method = sampling.choose_method(None, default, info.calculation if info else None, has_weights, direct)
+		m = sampling.method_info(self.sampling_method)
+		if self.sampling_method and not m:
+			frappe.throw(_("Sampling method {0} was not found.").format(self.sampling_method), frappe.ValidationError)
+		self.calculation = m.calculation if m else sampling.DIRECT
+		if self.calculation not in (sampling.DIRECT, sampling.WEIGHTS):
+			frappe.throw(_("A dry matter test is entered as a % or as wet and dry weights; {0} is a {1} method.").format(
+				m.method_name, self.calculation.lower()), frappe.ValidationError)
+		if self.calculation != sampling.DIRECT:
+			self.instrument = None
+		elif not self.instrument and m:
+			self.instrument = m.instrument
+		for i, s in enumerate(self.samples, start=1):
+			s.sample_no = s.sample_no or i
+			try:
+				if self.calculation == sampling.WEIGHTS:
+					s.dry_matter_pct = sampling.weights_pct(s.fresh_g, s.dry_g, s.dish_g)
+				else:
+					s.fresh_g = s.dry_g = s.dish_g = None
+					s.dry_matter_pct = sampling.sample_value(sampling.DIRECT, {"value": s.dry_matter_pct}, percent=True)
+			except sampling.SamplingError as e:
+				frappe.throw(_("Sample {0}: {1}").format(s.sample_no, str(e)), frappe.ValidationError)

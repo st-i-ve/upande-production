@@ -13,6 +13,7 @@
   "sub_crop",
   "cycle",
   "growth_stage",
+  "sampling_method",
   "sample_basis",
   "sample_size",
   "sampled_yield",
@@ -66,6 +67,13 @@
    "label": "Growth Stage"
   },
   {
+   "fieldname": "sampling_method",
+   "fieldtype": "Link",
+   "label": "Method",
+   "options": "Sampling Method",
+   "description": "Blank: the crop's default yield sampling method."
+  },
+  {
    "fieldname": "sample_basis",
    "fieldtype": "Select",
    "label": "Sample Basis",
@@ -104,7 +112,7 @@
  ],
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-11-27 12:00:00.000000",
+ "modified": "2026-12-03 09:00:00.000000",
  "modified_by": "Administrator",
  "module": "Production",
  "name": "Yield Sample",

@@ -4,11 +4,18 @@
 import frappe
 from frappe.model.document import Document
 
+from upande_production.production.logic import sampling
+
 
 class YieldSample(Document):
 	def validate(self):
 		if not self.crop:
 			self.crop = frappe.db.get_value("Production Unit", self.unit, "crop")
+		if not self.sampling_method and sampling.installed():
+			# the crop's default yield sampling method (by the cycle's variety when the crop is not stamped yet)
+			variety = frappe.db.get_value("Production Crop Cycle", self.cycle, "variety") if self.cycle else None
+			self.sampling_method = sampling.default_method(sampling.YIELD_SAMPLE, field_crop=self.get("field_crop"),
+				sub_crop=self.get("sub_crop"), variety=None if self.get("field_crop") else variety)
 		if not self.unit_population:
 			area, plants = frappe.db.get_value("Production Unit", self.unit, ["area_ha", "plant_count"])
 			if self.sample_basis == "Square Metres":
