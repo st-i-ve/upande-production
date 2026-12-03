@@ -21,7 +21,19 @@ import { Label } from "@/components/ui/label";
 import { Picker } from "@/components/ui/picker";
 import { listUnits, type UnitRow } from "@/lib/api";
 import { useCurrentCrop, viewLabel } from "@/lib/crops";
-import { listDryMatterDue, listDryMatterTests, saveDryMatterTest, type DryMatterTest, type DueList, type DueRow } from "@/lib/drymatter-api";
+import {
+  listDryMatterDue,
+  listDryMatterMethods,
+  listDryMatterTests,
+  saveDryMatterTest,
+  weightsPct,
+  type DryMatterMethodOption,
+  type DryMatterSample,
+  type DryMatterTest,
+  type DueList,
+  type DueRow,
+} from "@/lib/drymatter-api";
+import { Choice } from "@/components/sampling/SamplingTypesEditor";
 import { isError } from "@/lib/frappe";
 import { shortDate } from "@/lib/format";
 import { cn, todayISO } from "@/lib/utils";
@@ -81,6 +93,7 @@ export function DryMatterTests() {
   const [loading, setLoading] = useState(true);
   const [unit, setUnit] = useState("");
   const [recording, setRecording] = useState(false);
+  const [methods, setMethods] = useState<{ methods: DryMatterMethodOption[]; default: string | null }>({ methods: [], default: null });
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -98,6 +111,17 @@ export function DryMatterTests() {
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    // the methods a test can use (oven drying, direct reading ...); none set up means the % is entered as before
+    let live = true;
+    void Promise.resolve(listDryMatterMethods(crop.name)).then((r) => {
+      if (live && r && !isError(r)) setMethods({ methods: r.methods ?? [], default: r.default ?? null });
+    });
+    return () => {
+      live = false;
+    };
+  }, [crop.name]);
 
   useEffect(() => {
     let live = true;
@@ -119,6 +143,7 @@ export function DryMatterTests() {
   const dueRows = useMemo(() => (due?.rows ?? []).filter((r) => !unit || r.unit === unit), [due, unit]);
   const dueNow = dueRows.filter((r) => r.state === "due").length;
   const dueOf = (u: string) => (due?.rows ?? []).find((r) => r.unit === u) ?? null;
+  const methodLabel = (n: string | null | undefined) => (n ? (methods.methods.find((m) => m.name === n)?.method_name ?? n) : "—");
 
   return (
     <PageShell
@@ -215,6 +240,7 @@ export function DryMatterTests() {
                   <th className={TH}>{crop.unit_label}</th>
                   <th className={TH}>Variety</th>
                   <th className={TH}>Stage</th>
+                  <th className={TH}>Method</th>
                   <th className={THR}>Samples</th>
                   <th className={THR}>Average</th>
                   <th className={THR}>Target</th>
@@ -228,6 +254,7 @@ export function DryMatterTests() {
                     <td className={TD}>{t.unit}</td>
                     <td className={cn(TD, "text-[var(--sd-muted)]")}>{t.variety || "—"}</td>
                     <td className={cn(TD, "text-[var(--sd-muted)]")} data-testid={`dm-stage-${t.name}`}>{t.stage || "—"}</td>
+                    <td className={cn(TD, "text-[var(--sd-muted)]")} data-testid={`dm-method-${t.name}`}>{methodLabel(t.sampling_method)}</td>
                     <td className={TDR}>{t.samples.length}</td>
                     <td className={cn(TDR, "font-semibold")}>{t.avg_pct.toFixed(1)}%</td>
                     <td className={cn(TDR, "text-[var(--sd-muted)]")}>{t.target_pct != null ? `${t.target_pct}%` : "—"}</td>
@@ -244,7 +271,7 @@ export function DryMatterTests() {
         )}
       </Card>
 
-      <RecordTestDialog open={recording} onOpenChange={(o) => { setRecording(o); if (!o) setRecordFor(""); }} unitOptions={unitOptions} defaultUnit={recordFor || unit} dueOf={dueOf} fallbackTarget={crop.dry_matter_target_pct ?? null} crop={crop.name} onSaved={load} />
+      <RecordTestDialog open={recording} onOpenChange={(o) => { setRecording(o); if (!o) setRecordFor(""); }} unitOptions={unitOptions} defaultUnit={recordFor || unit} dueOf={dueOf} fallbackTarget={crop.dry_matter_target_pct ?? null} crop={crop.name} onSaved={load} methods={methods.methods} defaultMethod={methods.default} />
     </PageShell>
   );
 }
@@ -258,6 +285,8 @@ function RecordTestDialog({
   fallbackTarget,
   crop,
   onSaved,
+  methods,
+  defaultMethod,
 }: {
   open: boolean;
   onOpenChange: (o: boolean) => void;
@@ -268,11 +297,18 @@ function RecordTestDialog({
   fallbackTarget: number | null;
   crop: string;
   onSaved: () => void;
+  /** The methods a test can use; empty: the % is entered as before. */
+  methods: DryMatterMethodOption[];
+  defaultMethod: string | null;
 }) {
   const toast = useToast();
   const [unit, setUnit] = useState("");
   const [date, setDate] = useState(todayISO());
   const [vals, setVals] = useState<string[]>(["", "", ""]);
+  const [wets, setWets] = useState<string[]>(["", "", ""]);
+  const [drys, setDrys] = useState<string[]>(["", "", ""]);
+  const [method, setMethod] = useState("");
+  const [methodTouched, setMethodTouched] = useState(false);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -280,13 +316,39 @@ function RecordTestDialog({
       setUnit(defaultUnit);
       setDate(todayISO());
       setVals(["", "", ""]);
+      setWets(["", "", ""]);
+      setDrys(["", "", ""]);
+      setMethodTouched(false);
     }
   }, [open, defaultUnit]);
-  const draft = useDraftFields({ key: `fv-dry-matter-test:${defaultUnit}`, open, fields: { unit: [unit, setUnit], date: [date, setDate], vals: [vals, setVals] } });
+  // until someone picks a method, the test follows the chosen block's default (its crop's), else the farm's
+  const blockMethod = dueOf(unit)?.sampling_method ?? null;
+  useEffect(() => {
+    if (open && !methodTouched) setMethod(blockMethod ?? defaultMethod ?? methods[0]?.name ?? "");
+  }, [open, methodTouched, blockMethod, defaultMethod, methods]);
+  const draft = useDraftFields({
+    key: `fv-dry-matter-test:${defaultUnit}`,
+    open,
+    fields: { unit: [unit, setUnit], date: [date, setDate], vals: [vals, setVals], wets: [wets, setWets], drys: [drys, setDrys] },
+  });
 
-  const nums = vals.map((v) => (v.trim() === "" ? null : Number(v)));
-  const valid = nums.filter((n): n is number => n != null && Number.isFinite(n) && n > 0 && n < 100);
-  const bad = nums.some((n, i) => vals[i].trim() !== "" && (n == null || !Number.isFinite(n) || n <= 0 || n >= 100));
+  const chosen = methods.find((m) => m.name === method) ?? null;
+  const byWeight = chosen?.calculation === "Wet and dry weights";
+  const num = (v: string | undefined) => (v === undefined || v.trim() === "" ? null : Number(v));
+  const count = vals.length;
+  // per sample: its % (typed, or computed from the weights) and whether what was typed is wrong
+  const perSample = Array.from({ length: count }, (_, i) => {
+    if (byWeight) {
+      const typed = (wets[i] ?? "").trim() !== "" || (drys[i] ?? "").trim() !== "";
+      const pct = typed ? weightsPct(num(wets[i]), num(drys[i])) : null;
+      return { pct, bad: typed && pct == null };
+    }
+    const n = num(vals[i]);
+    const ok = n != null && Number.isFinite(n) && n > 0 && n < 100;
+    return { pct: ok ? n : null, bad: vals[i].trim() !== "" && !ok };
+  });
+  const valid = perSample.map((p) => p.pct).filter((n): n is number => n != null);
+  const bad = perSample.some((p) => p.bad);
   const avg = averageOf(valid);
   const info = dueOf(unit);
   const target = info?.target_pct ?? fallbackTarget;
@@ -294,12 +356,10 @@ function RecordTestDialog({
 
   async function save() {
     setBusy(true);
-    const r = await saveDryMatterTest({
-      crop,
-      unit,
-      test_date: date,
-      samples: valid.map((v, i) => ({ sample_no: i + 1, dry_matter_pct: v })),
-    });
+    const samples: DryMatterSample[] = byWeight
+      ? perSample.flatMap((p, i) => (p.pct == null ? [] : [{ fresh_g: num(wets[i]), dry_g: num(drys[i]) }])).map((x, i) => ({ sample_no: i + 1, ...x }))
+      : valid.map((v, i) => ({ sample_no: i + 1, dry_matter_pct: v }));
+    const r = await saveDryMatterTest({ crop, unit, test_date: date, ...(method ? { sampling_method: method } : {}), samples });
     setBusy(false);
     if (isError(r)) {
       toast(r.error, "error");
@@ -316,7 +376,9 @@ function RecordTestDialog({
       <DialogContent className="max-w-md" aria-describedby="dmt-desc">
         <DialogHeader>
           <DialogTitle>Record a dry matter test</DialogTitle>
-          <DialogDescription id="dmt-desc">Enter the dry matter % of each sample. The average is compared with the target.</DialogDescription>
+          <DialogDescription id="dmt-desc">
+            {byWeight ? "Enter the wet and dry weight of each sample; the dry matter % is computed." : "Enter the dry matter % of each sample."} The average is compared with the target.
+          </DialogDescription>
         </DialogHeader>
         <DraftBar restored={draft.restored} onDiscard={draft.discard} />
         <div className="flex flex-col gap-1.5">
@@ -332,25 +394,77 @@ function RecordTestDialog({
           <Label>Test date</Label>
           <DatePicker variant="field" value={date} onChange={setDate} aria-label="Test date" className="w-full" />
         </div>
+        {methods.length > 0 && (
+          <div className="flex flex-col gap-1.5" data-testid="dmt-method">
+            <Label>Method</Label>
+            {methods.length > 1 ? (
+              <Choice
+                label="Method"
+                value={method || null}
+                options={methods.map((m) => m.name)}
+                render={(v) => methods.find((m) => m.name === v)?.method_name ?? v}
+                onChange={(v) => {
+                  setMethodTouched(true);
+                  setMethod(v);
+                }}
+              />
+            ) : (
+              <span className="text-[13px] text-[var(--sd-ink)]">{methods[0].method_name}</span>
+            )}
+            {chosen && (
+              <span className="text-[12px] text-[var(--sd-quiet)]">
+                {byWeight ? "Weighed wet and dry: the % is computed." : `Entered as read${chosen.instrument ? ` from ${chosen.instrument}` : ""}.`}
+              </span>
+            )}
+          </div>
+        )}
         <div className="flex flex-col gap-2">
-          <Label>Samples (dry matter %)</Label>
+          <Label>{byWeight ? "Samples (wet and dry weight, g)" : "Samples (dry matter %)"}</Label>
           {vals.map((v, i) => (
             <div key={i} className="flex items-center gap-2">
-              <span className="w-16 text-[12px] text-[var(--sd-quiet)]">Sample {i + 1}</span>
-              <Input
-                inputMode="decimal"
-                aria-label={`Sample ${i + 1} dry matter`}
-                value={v}
-                onChange={(e) => setVals((a) => a.map((x, j) => (j === i ? e.target.value : x)))}
-              />
+              <span className="w-16 shrink-0 text-[12px] text-[var(--sd-quiet)]">Sample {i + 1}</span>
+              {byWeight ? (
+                <>
+                  <Input inputMode="decimal" placeholder="wet g" aria-label={`Sample ${i + 1} wet weight`} value={wets[i] ?? ""} onChange={(e) => setWets((a) => Array.from({ length: count }, (_, j) => (j === i ? e.target.value : (a[j] ?? ""))))} />
+                  <Input inputMode="decimal" placeholder="dry g" aria-label={`Sample ${i + 1} dry weight`} value={drys[i] ?? ""} onChange={(e) => setDrys((a) => Array.from({ length: count }, (_, j) => (j === i ? e.target.value : (a[j] ?? ""))))} />
+                  <span className="w-14 shrink-0 text-right text-[12px] tabular-nums text-[var(--sd-muted)]" data-testid={`dmt-computed-${i + 1}`}>
+                    {perSample[i].pct != null ? `${perSample[i].pct.toFixed(1)}%` : "—"}
+                  </span>
+                </>
+              ) : (
+                <Input
+                  inputMode="decimal"
+                  aria-label={`Sample ${i + 1} dry matter`}
+                  value={v}
+                  onChange={(e) => setVals((a) => a.map((x, j) => (j === i ? e.target.value : x)))}
+                />
+              )}
               {vals.length > 1 && (
-                <button type="button" aria-label={`Remove sample ${i + 1}`} className="text-[var(--sd-quiet)] hover:text-[var(--sd-ink)]" onClick={() => setVals((a) => a.filter((_, j) => j !== i))}>
+                <button
+                  type="button"
+                  aria-label={`Remove sample ${i + 1}`}
+                  className="text-[var(--sd-quiet)] hover:text-[var(--sd-ink)]"
+                  onClick={() => {
+                    const drop = (a: string[]) => a.filter((_, j) => j !== i);
+                    setVals(drop);
+                    setWets(drop);
+                    setDrys(drop);
+                  }}
+                >
                   <X className="h-4 w-4" />
                 </button>
               )}
             </div>
           ))}
-          <Button variant="outline" className="self-start" onClick={() => setVals((a) => [...a, ""])}>
+          <Button
+            variant="outline"
+            className="self-start"
+            onClick={() => {
+              setVals((a) => [...a, ""]);
+              setWets((a) => [...a, ""]);
+              setDrys((a) => [...a, ""]);
+            }}
+          >
             Add a sample
           </Button>
         </div>
@@ -360,7 +474,11 @@ function RecordTestDialog({
           {avg != null && target != null && <Badge ready={isReady} />}
           {target != null && <span className="text-[var(--sd-quiet)]">target {target}%</span>}
         </div>
-        {bad && <p className="text-[12px] text-[var(--sd-data-red)]">Each sample must be a percentage between 0 and 100.</p>}
+        {bad && (
+          <p className="text-[12px] text-[var(--sd-data-red)]">
+            {byWeight ? "Each sample needs a wet and a dry weight, the dry weight no more than the wet." : "Each sample must be a percentage between 0 and 100."}
+          </p>
+        )}
         <div className="flex justify-end gap-2">
           <Button variant="outline" onClick={() => onOpenChange(false)} disabled={busy}>
             Cancel

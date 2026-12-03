@@ -4,10 +4,16 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderPage } from "./helpers";
 import type { Crop } from "@/lib/api";
 
-vi.mock("@/lib/drymatter-api", () => ({ listDryMatterTests: vi.fn(), saveDryMatterTest: vi.fn(), listDryMatterDue: vi.fn() }));
+vi.mock("@/lib/drymatter-api", async (orig) => ({
+  ...(await orig<typeof import("@/lib/drymatter-api")>()),
+  listDryMatterTests: vi.fn(),
+  saveDryMatterTest: vi.fn(),
+  listDryMatterDue: vi.fn(),
+  listDryMatterMethods: vi.fn(),
+}));
 vi.mock("@/lib/api", async (orig) => ({ ...(await orig<typeof import("@/lib/api")>()), listUnits: vi.fn() }));
 import * as api from "@/lib/api";
-import { listDryMatterDue, listDryMatterTests, saveDryMatterTest } from "@/lib/drymatter-api";
+import { listDryMatterDue, listDryMatterMethods, listDryMatterTests, saveDryMatterTest, weightsPct } from "@/lib/drymatter-api";
 import { viewAllowed } from "@/lib/nav";
 import { DryMatterTests } from "@/pages/fruits-vegetables/DryMatterTests";
 
@@ -35,6 +41,7 @@ describe("DryMatterTests", () => {
         { unit: "Block C", cycle: "C3", variety: "Gloria F1", stage: "Vegetative", from_stage: "Head formation", on: "Head", target_pct: 8, state: "not_yet", last_test: null, days_since: null, last_pct: null, next_due: null },
       ],
     } as never);
+    vi.mocked(listDryMatterMethods).mockReset().mockResolvedValue({ methods: [], default: null });
     vi.mocked(api.listUnits).mockReset().mockResolvedValue({ units: [{ name: "Block A", is_group: 0 }] } as never);
   });
 
@@ -77,6 +84,76 @@ describe("DryMatterTests", () => {
     expect(avg).toHaveTextContent("21.0%");
     expect(avg).toHaveTextContent("Ready to pick");
     expect(screen.getByRole("button", { name: "Save test" })).toBeDisabled(); // no unit yet
+  });
+
+  it("computes the % from the weights the way the server does", () => {
+    expect(weightsPct(100, 22)).toBe(22);
+    expect(weightsPct(110, 32, 10)).toBe(22);
+    expect(weightsPct(80, 20)).toBe(25);
+    expect(weightsPct(20, 30)).toBeNull();
+    expect(weightsPct(null, 20)).toBeNull();
+    expect(weightsPct(10, 5, 12)).toBeNull();
+  });
+
+  it("records with the oven method: wet and dry weights in, % computed, the method sent", async () => {
+    vi.mocked(listDryMatterMethods).mockResolvedValue({
+      methods: [
+        { name: "m-oven", method_name: "Oven drying", sampling_type: "Test DM", calculation: "Wet and dry weights", result_uom: "%", instrument: null },
+        { name: "m-direct", method_name: "Direct reading", sampling_type: "Test DM", calculation: "Direct value", result_uom: "%", instrument: "Test meter" },
+      ],
+      default: "m-direct",
+    });
+    vi.mocked(api.listUnits).mockResolvedValue({ units: [{ name: "Block A", is_group: 0 }, { name: "Block B", is_group: 0 }] } as never);
+    renderPage(<DryMatterTests />, {}, potatoes);
+    fireEvent.click(await screen.findByRole("button", { name: "Record a test for Block A" }));
+    // the farm's default first: a direct reading, entered as a %
+    expect(await screen.findByLabelText("Sample 1 dry matter")).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "Direct reading" })).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByTestId("dmt-method")).toHaveTextContent("Test meter");
+    fireEvent.click(screen.getByRole("radio", { name: "Oven drying" }));
+    expect(screen.queryByLabelText("Sample 1 dry matter")).toBeNull();
+    fireEvent.change(screen.getByLabelText("Sample 1 wet weight"), { target: { value: "100" } });
+    fireEvent.change(screen.getByLabelText("Sample 1 dry weight"), { target: { value: "22" } });
+    fireEvent.change(screen.getByLabelText("Sample 2 wet weight"), { target: { value: "80" } });
+    fireEvent.change(screen.getByLabelText("Sample 2 dry weight"), { target: { value: "20" } });
+    expect(screen.getByTestId("dmt-computed-1")).toHaveTextContent("22.0%");
+    expect(screen.getByTestId("dmt-computed-2")).toHaveTextContent("25.0%");
+    expect(screen.getByTestId("dmt-average")).toHaveTextContent("23.5%");
+    fireEvent.click(screen.getByRole("button", { name: "Save test" }));
+    await waitFor(() => expect(save).toHaveBeenCalled());
+    expect(save.mock.calls[0][0]).toMatchObject({
+      unit: "Block A",
+      sampling_method: "m-oven",
+      samples: [{ sample_no: 1, fresh_g: 100, dry_g: 22 }, { sample_no: 2, fresh_g: 80, dry_g: 20 }],
+    });
+  });
+
+  it("follows the block's own default method", async () => {
+    vi.mocked(listDryMatterMethods).mockResolvedValue({
+      methods: [
+        { name: "m-oven", method_name: "Oven drying", sampling_type: "Test DM", calculation: "Wet and dry weights", result_uom: "%", instrument: null },
+        { name: "m-direct", method_name: "Direct reading", sampling_type: "Test DM", calculation: "Direct value", result_uom: "%", instrument: null },
+      ],
+      default: "m-direct",
+    });
+    const base = await dueList.getMockImplementation()?.("Potatoes");
+    const rows = (base as { rows: object[] }).rows.map((r, i) => (i === 0 ? { ...r, sampling_method: "m-oven" } : r));
+    dueList.mockResolvedValue({ ...(base as object), rows } as never);
+    renderPage(<DryMatterTests />, {}, potatoes);
+    fireEvent.click(await screen.findByRole("button", { name: "Record a test for Block A" }));
+    expect(await screen.findByLabelText("Sample 1 wet weight")).toBeInTheDocument();
+    expect(screen.getByRole("radio", { name: "Oven drying" })).toHaveAttribute("aria-checked", "true");
+  });
+
+  it("shows each test's method", async () => {
+    vi.mocked(listDryMatterMethods).mockResolvedValue({
+      methods: [{ name: "m-oven", method_name: "Oven drying", sampling_type: "Test DM", calculation: "Wet and dry weights", result_uom: "%", instrument: null }],
+      default: "m-oven",
+    });
+    list.mockResolvedValue({ rows: [{ ...test("DMT-1", 21.5, true), sampling_method: "m-oven" }, test("DMT-2", 18, false)] } as never);
+    renderPage(<DryMatterTests />, {}, potatoes);
+    expect(await screen.findByTestId("dm-method-DMT-1")).toHaveTextContent("Oven drying");
+    expect(screen.getByTestId("dm-method-DMT-2")).toHaveTextContent("—");
   });
 
   it("is only offered for sample-based dry matter testing", () => {

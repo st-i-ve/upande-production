@@ -9,6 +9,7 @@ import { PluginsStep } from "@/components/onboarding/PluginsStep";
 import { ReviewScreen } from "@/components/onboarding/ReviewScreen";
 import { SectionCropsStep } from "@/components/onboarding/SectionCropsStep";
 import { SectionsStep } from "@/components/onboarding/SectionsStep";
+import { SamplingSetup } from "@/components/sampling/SamplingSetup";
 import { STEP, STEPS, hasUnlockedSettings, placedCrops, type StepIndex } from "@/components/onboarding/shared";
 import { VarietiesStep } from "@/components/onboarding/VarietiesStep";
 import type { Boot } from "@/lib/api";
@@ -79,7 +80,7 @@ export function Onboarding({ boot, onDone }: { boot: Boot; onDone: () => void })
         description={
           reviewing
             ? "What the setup read from this site's sections, crops and varieties."
-            : "Sections, the crops each holds, what each crop does, and the settings that follow. You can come back to this from Settings."
+            : "Sections, the crops each holds, what each crop does, the settings that follow and how each crop is sampled. You can come back to this from Settings."
         }
       >
         {!canEdit && (
@@ -163,6 +164,7 @@ export function Onboarding({ boot, onDone }: { boot: Boot; onDone: () => void })
                   empty="No crop has a ticked property with settings to fill in."
                 />
               )}
+              {step === STEP.sampling && <SamplingSetup crops={placed} selected={crop} onSelect={setCrop} />}
               {step === STEP.varieties && <VarietiesStep data={data} />}
               {step === STEP.plugins && <PluginsStep data={data} />}
             </section>

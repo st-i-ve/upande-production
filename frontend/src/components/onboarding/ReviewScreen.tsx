@@ -70,6 +70,9 @@ export function ReviewScreen({
                           <Button variant="outline" size="sm" aria-label={`Edit settings of ${c.crop_name}`} onClick={() => onEdit(STEP.settings, n)}>
                             <Pencil className="h-3.5 w-3.5" /> Settings
                           </Button>
+                          <Button variant="outline" size="sm" aria-label={`Edit sampling of ${c.crop_name}`} onClick={() => onEdit(STEP.sampling, n)}>
+                            <Pencil className="h-3.5 w-3.5" /> Sampling
+                          </Button>
                         </div>
                       )}
                     </div>

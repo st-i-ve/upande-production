@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Lock, Plus, Wand2 } from "lucide-react";
 import { CropPropertiesEditor } from "@/components/onboarding/CropPropertiesEditor";
+import { SamplingSetup } from "@/components/sampling/SamplingSetup";
 import { getPropertyCatalog, type PropertyDef } from "@/lib/crop-properties-api";
 import { getOnboarding } from "@/lib/onboarding-api";
 import { cn } from "@/lib/utils";
@@ -48,8 +49,9 @@ import { routeHash } from "@/lib/router";
 import { matchesQuery } from "@/lib/utils";
 import { sectionLayout } from "@/lib/properties";
 
-/** The tabs a beds section's Settings has: its crops and what they do (its work is set up in the flower pages). */
-const BEDS_TABS = ["crops", "properties"];
+/** The tabs a beds section's Settings has: its crops, what they do and how they are sampled (its work is set up in the
+ *  flower pages). */
+const BEDS_TABS = ["crops", "properties", "sampling"];
 
 /**
  * Operations (with their default rates) and protocols for the crop, laid out
@@ -85,10 +87,12 @@ export function Settings() {
   );
   const [sectionCropsFailure, setSectionCropsFailure] = useState<string | null>(null);
   const [propCrop, setPropCrop] = useState<string | null>(null);
+  const [samplingCrop, setSamplingCrop] = useState<string | null>(null);
   const [catalog, setCatalog] = useState<PropertyDef[] | null>(null);
   useEffect(() => {
     setSectionCropsState(bootSectionCrops ? bootSectionCrops.map((c) => ({ name: c.name, crop_name: c.crop_name || c.name })) : null);
     setPropCrop(null);
+    setSamplingCrop(null);
     // bootSectionCrops is read when the section changes; a new bootstrap object for the same section keeps local edits
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [crop.name]);
@@ -97,7 +101,7 @@ export function Settings() {
     if (needCatalog) void Promise.resolve(getPropertyCatalog()).then((r) => r && !isError(r) && setCatalog(r.properties));
   }, [needCatalog]);
   useEffect(() => {
-    if ((tab !== "properties" && tab !== "crops") || sectionCrops) return;
+    if ((tab !== "properties" && tab !== "crops" && tab !== "sampling") || sectionCrops) return;
     setSectionCropsFailure(null);
     let live = true;
     void Promise.resolve(getOnboarding()).then((r) => {
@@ -255,6 +259,7 @@ export function Settings() {
             <TabsList>
               {(withCrops || canManage) && <TabsTrigger value="crops">Crops</TabsTrigger>}
               <TabsTrigger value="properties">Crop properties</TabsTrigger>
+              <TabsTrigger value="sampling">Sampling</TabsTrigger>
             </TabsList>
           ) : (
           <TabsList>
@@ -263,6 +268,7 @@ export function Settings() {
             <TabsTrigger value="varieties">Varieties</TabsTrigger>
             {(withCrops || canManage) && <TabsTrigger value="crops">Crops</TabsTrigger>}
             <TabsTrigger value="properties">Crop properties</TabsTrigger>
+            <TabsTrigger value="sampling">Sampling</TabsTrigger>
             <TabsTrigger value="rules">Activity rules</TabsTrigger>
             <TabsTrigger value="labour">Labour</TabsTrigger>
             <TabsTrigger value="model">Crop model</TabsTrigger>
@@ -450,6 +456,31 @@ export function Settings() {
                   </div>
                   {shownPropCrop && <CropPropertiesEditor key={shownPropCrop} fieldCrop={shownPropCrop} mode="full" catalog={catalog} />}
                 </div>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="sampling" className="mt-0">
+          <Card>
+            <CardHeaderRow>
+              <CardHeading>
+                <CardTitle>Sampling</CardTitle>
+                <CardDescription>The sampling types and methods of the farm, and which of them each crop in this section uses.</CardDescription>
+              </CardHeading>
+            </CardHeaderRow>
+            <CardContent>
+              {!sectionCrops ? (
+                sectionCropsFailure ? <p role="alert" className="text-[13px] text-[var(--sd-sev-high)]">{sectionCropsFailure}</p> : <RowsSkeleton rows={4} />
+              ) : (
+                tab === "sampling" && (
+                  <SamplingSetup
+                    crops={sectionCrops}
+                    selected={samplingCrop}
+                    onSelect={setSamplingCrop}
+                    empty={`No crops are placed in ${crop.name} yet.${canManage ? " Place them in the Crops tab or the setup wizard." : ""}`}
+                  />
+                )
               )}
             </CardContent>
           </Card>

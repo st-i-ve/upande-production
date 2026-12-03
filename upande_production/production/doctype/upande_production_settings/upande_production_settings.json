@@ -39,7 +39,8 @@
   "role_sections",
   "role_sections_set",
   "onboarding_section",
-  "onboarding_completed"
+  "onboarding_completed",
+  "sampling_seeded"
  ],
  "fields": [
   {
@@ -268,11 +269,19 @@
    "label": "Onboarding completed",
    "default": "0",
    "description": "Set when a manager finishes the setup wizard (or confirms the review screen) in the Production app. Untick it to offer the wizard again."
+  },
+  {
+   "fieldname": "sampling_seeded",
+   "fieldtype": "Check",
+   "label": "Starting sampling types made",
+   "default": "0",
+   "read_only": 1,
+   "description": "Set once the generic starting sampling types and methods were made; they are never made again, so they can be edited or deleted."
   }
  ],
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-12-02 20:00:00.000000",
+ "modified": "2026-12-03 09:00:00.000000",
  "modified_by": "Administrator",
  "module": "Production",
  "name": "Upande Production Settings",

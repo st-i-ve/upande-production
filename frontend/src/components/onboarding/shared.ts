@@ -2,9 +2,9 @@ import type { PropertyDef, PropertyValues } from "@/lib/crop-properties-api";
 import type { OnboardingCrop, OnboardingData } from "@/lib/onboarding-api";
 
 /** The wizard's steps, in order. Review "Edit" buttons jump to these indexes. */
-export const STEPS = ["Sections", "Crops", "Properties", "Settings", "Varieties", "Labour & plug-ins"] as const;
-export type StepIndex = 0 | 1 | 2 | 3 | 4 | 5;
-export const STEP = { sections: 0, crops: 1, properties: 2, settings: 3, varieties: 4, plugins: 5 } as const;
+export const STEPS = ["Sections", "Crops", "Properties", "Settings", "Sampling", "Varieties", "Labour & plug-ins"] as const;
+export type StepIndex = 0 | 1 | 2 | 3 | 4 | 5 | 6;
+export const STEP = { sections: 0, crops: 1, properties: 2, settings: 3, sampling: 4, varieties: 5, plugins: 6 } as const;
 
 export const LAYOUT_LABELS = { fields: "Fields and blocks", beds: "Greenhouses or blocks with beds" } as const;
 

@@ -14,6 +14,9 @@
   "stage",
   "tested_on",
   "tested_by",
+  "sampling_method",
+  "calculation",
+  "instrument",
   "col_a",
   "avg_pct",
   "target_pct",
@@ -73,6 +76,25 @@
    "options": "User"
   },
   {
+   "fieldname": "sampling_method",
+   "fieldtype": "Link",
+   "label": "Method",
+   "options": "Sampling Method",
+   "description": "How the dry matter was obtained. Blank: the crop's default dry matter method."
+  },
+  {
+   "fieldname": "calculation",
+   "fieldtype": "Data",
+   "label": "How The Value Is Obtained",
+   "read_only": 1
+  },
+  {
+   "fieldname": "instrument",
+   "fieldtype": "Data",
+   "label": "Instrument",
+   "depends_on": "eval:doc.calculation=='Direct value'"
+  },
+  {
    "fieldname": "col_a",
    "fieldtype": "Column Break"
   },
@@ -117,7 +139,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-11-27 12:00:00.000000",
+ "modified": "2026-12-03 09:00:00.000000",
  "modified_by": "Administrator",
  "module": "Production",
  "name": "Dry Matter Test",

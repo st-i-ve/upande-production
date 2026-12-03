@@ -1,0 +1,72 @@
+{
+ "actions": [],
+ "creation": "2026-12-03 09:00:00.000000",
+ "custom": 0,
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "sample_no",
+  "label",
+  "wet_g",
+  "dry_g",
+  "tare_g",
+  "value"
+ ],
+ "fields": [
+  {
+   "fieldname": "sample_no",
+   "fieldtype": "Int",
+   "label": "Sample",
+   "in_list_view": 1,
+   "columns": 1
+  },
+  {
+   "fieldname": "label",
+   "fieldtype": "Data",
+   "label": "Bed / Plant / Fruit",
+   "in_list_view": 1,
+   "columns": 2
+  },
+  {
+   "fieldname": "wet_g",
+   "fieldtype": "Float",
+   "label": "Wet Weight (g)",
+   "in_list_view": 1,
+   "columns": 2
+  },
+  {
+   "fieldname": "dry_g",
+   "fieldtype": "Float",
+   "label": "Dry Weight (g)",
+   "in_list_view": 1,
+   "columns": 2
+  },
+  {
+   "fieldname": "tare_g",
+   "fieldtype": "Float",
+   "label": "Dish / Tare (g)",
+   "columns": 1
+  },
+  {
+   "fieldname": "value",
+   "fieldtype": "Float",
+   "label": "Value",
+   "in_list_view": 1,
+   "columns": 2,
+   "description": "Computed from the weights for a weights method, else as entered."
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2026-12-03 09:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Production",
+ "name": "Sampling Record Value",
+ "owner": "Administrator",
+ "permissions": [],
+ "sort_field": "creation",
+ "sort_order": "DESC",
+ "states": [],
+ "istable": 1,
+ "editable_grid": 1
+}

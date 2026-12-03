@@ -6,6 +6,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import type { Boot } from "@/lib/api";
 import * as cp from "@/lib/crop-properties-api";
 import * as ob from "@/lib/onboarding-api";
+import * as sm from "@/lib/sampling-api";
 import { saveVariety } from "@/lib/varieties-api";
 import { Onboarding } from "@/pages/Onboarding";
 import { CATALOG, cropProps, onboardingData } from "@/components/onboarding/__tests__/fixtures";
@@ -19,6 +20,16 @@ vi.mock("@/lib/crop-properties-api", () => ({
   setSectionCrops: vi.fn(),
 }));
 vi.mock("@/lib/varieties-api", () => ({ saveVariety: vi.fn() }));
+vi.mock("@/lib/sampling-api", async (orig) => ({
+  ...(await orig<typeof import("@/lib/sampling-api")>()),
+  getSamplingCatalog: vi.fn(),
+  getCropSampling: vi.fn(),
+  saveCropSampling: vi.fn(),
+  saveSamplingType: vi.fn(),
+  deleteSamplingType: vi.fn(),
+  saveSamplingMethod: vi.fn(),
+  deleteSamplingMethod: vi.fn(),
+}));
 vi.mock("@/components/cycles/ItemField", () => ({
   ItemField: ({ id, value, onChange }: { id?: string; value: string; onChange: (v: string) => void }) => (
     <input id={id} aria-label={id} value={value} onChange={(e) => onChange(e.target.value)} />
@@ -57,20 +68,28 @@ describe("Onboarding", () => {
     vi.mocked(cp.saveCropProperties).mockReset().mockResolvedValue({ name: "Test Crop X" });
     vi.mocked(cp.setSectionCrops).mockReset().mockImplementation(async (section, crops) => ({ section, crops }));
     vi.mocked(saveVariety).mockReset().mockResolvedValue({ name: "Test Variety" });
+    vi.mocked(sm.getSamplingCatalog).mockReset().mockResolvedValue(samplingCatalog());
+    vi.mocked(sm.getCropSampling).mockReset().mockImplementation(async (fc) => cropSampling(fc));
+    vi.mocked(sm.saveCropSampling).mockReset().mockImplementation(async (fc, rows) => ({ name: fc, rows }));
+    vi.mocked(sm.saveSamplingType).mockReset().mockResolvedValue({ name: "Test Bed Sampling" });
+    vi.mocked(sm.saveSamplingMethod).mockReset().mockResolvedValue({ name: "m-new" });
+    vi.mocked(sm.deleteSamplingType).mockReset().mockResolvedValue({ deleted: "Test Fruit Sampling" });
+    vi.mocked(sm.deleteSamplingMethod).mockReset().mockResolvedValue({ deleted: "m-oven" });
+    vi.spyOn(window, "confirm").mockReturnValue(true);
   });
 
   it("walks the steps in order with back and next", async () => {
     renderOnboarding();
     await screen.findByRole("heading", { level: 2, name: "Sections" });
     const steps = within(screen.getByRole("list", { name: "Setup steps" })).getAllByRole("button").map((b) => b.textContent?.replace(/^\d+\s*/, ""));
-    expect(steps).toEqual(["Sections", "Crops", "Properties", "Settings", "Varieties", "Labour & plug-ins"]);
+    expect(steps).toEqual(["Sections", "Crops", "Properties", "Settings", "Sampling", "Varieties", "Labour & plug-ins"]);
     expect(screen.getByRole("button", { name: /Back/ })).toBeDisabled();
     const order: (string | null)[] = [heading()];
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < 6; i++) {
       fireEvent.click(screen.getByRole("button", { name: /Next/ }));
       order.push(heading());
     }
-    expect(order).toEqual(["Sections", "Crops", "Properties", "Settings", "Varieties", "Labour & plug-ins"]);
+    expect(order).toEqual(["Sections", "Crops", "Properties", "Settings", "Sampling", "Varieties", "Labour & plug-ins"]);
     expect(screen.queryByRole("button", { name: /Next/ })).toBeNull();
     expect(screen.getByRole("button", { name: /Finish/ })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Back/ }));
@@ -129,7 +148,7 @@ describe("Onboarding", () => {
   it("adds a variety", async () => {
     renderOnboarding();
     await screen.findByRole("heading", { level: 2, name: "Sections" });
-    fireEvent.click(screen.getByRole("button", { name: /5\s*Varieties/ }));
+    fireEvent.click(screen.getByRole("button", { name: /6\s*Varieties/ }));
     expect(screen.getByText(/Settings › Varieties/)).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("Variety name"), { target: { value: "Test Variety" } });
     fireEvent.click(screen.getByRole("button", { name: /Add variety/ }));
@@ -140,7 +159,7 @@ describe("Onboarding", () => {
   it("finish calls complete_onboarding, then onDone", async () => {
     const onDone = renderOnboarding();
     await screen.findByRole("heading", { level: 2, name: "Sections" });
-    fireEvent.click(screen.getByRole("button", { name: /6\s*Labour/ }));
+    fireEvent.click(screen.getByRole("button", { name: /7\s*Labour/ }));
     expect(screen.getByText("Test Plug-in")).toBeInTheDocument();
     expect(screen.getByText("Casual Labourers")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Finish/ }));
@@ -153,10 +172,105 @@ describe("Onboarding", () => {
     vi.mocked(ob.completeOnboarding).mockResolvedValue({ error: "Nope" });
     const onDone = renderOnboarding();
     await screen.findByRole("heading", { level: 2, name: "Sections" });
-    fireEvent.click(screen.getByRole("button", { name: /6\s*Labour/ }));
+    fireEvent.click(screen.getByRole("button", { name: /7\s*Labour/ }));
     fireEvent.click(screen.getByRole("button", { name: /Finish/ }));
     await waitFor(() => expect(ob.completeOnboarding).toHaveBeenCalled());
     expect(onDone).not.toHaveBeenCalled();
+  });
+
+  describe("sampling step", () => {
+    const openSampling = async () => {
+      renderOnboarding();
+      await screen.findByRole("heading", { level: 2, name: "Sections" });
+      fireEvent.click(screen.getByRole("button", { name: /5\s*Sampling/ }));
+      expect(heading()).toBe("Sampling");
+    };
+
+    it("comes after the crop settings and lists the farm's types with their methods", async () => {
+      await openSampling();
+      const dm = await screen.findByTestId("sampling-type-Test DM");
+      expect(within(dm).getByText("Oven drying")).toBeInTheDocument();
+      expect(within(dm).getByText("Direct reading")).toBeInTheDocument();
+      expect(within(dm).getByText("Default")).toBeInTheDocument();
+      expect(within(dm).getByText(/Wet and dry weights/)).toBeInTheDocument();
+      expect(screen.getByTestId("sampling-type-Test Fruit Sampling")).toBeInTheDocument();
+    });
+
+    it("switches a type on for a crop, picks its method and saves the row", async () => {
+      await openSampling();
+      expect(await screen.findByRole("tab", { name: "Test Crop X", selected: true })).toBeInTheDocument();
+      await waitFor(() => expect(sm.getCropSampling).toHaveBeenCalledWith("Test Crop X"));
+      const dmSwitch = await screen.findByRole("switch", { name: "Sample Test DM" });
+      // the crop already samples dry matter (from its dry matter method): its row is on with the type's default
+      expect(dmSwitch).toHaveAttribute("aria-checked", "true");
+      expect(screen.getByRole("radio", { name: "Direct reading" })).toHaveAttribute("aria-checked", "true");
+      fireEvent.click(screen.getByRole("radio", { name: "Oven drying" }));
+      fireEvent.change(screen.getByLabelText("Test DM sample size"), { target: { value: "6" } });
+      fireEvent.click(screen.getByRole("switch", { name: "Sample Test Fruit Sampling" }));
+      fireEvent.click(screen.getByRole("button", { name: "Save sampling for Test Crop X" }));
+      await waitFor(() => expect(sm.saveCropSampling).toHaveBeenCalled());
+      expect(vi.mocked(sm.saveCropSampling).mock.calls[0]).toEqual([
+        "Test Crop X",
+        [
+          { sampling_type: "Test DM", default_method: "m-oven", sample_size: 6, frequency_days: null },
+          { sampling_type: "Test Fruit Sampling", default_method: null, sample_size: null, frequency_days: null },
+        ],
+        null,
+      ]);
+    });
+
+    it("switching a type off drops its row", async () => {
+      await openSampling();
+      fireEvent.click(await screen.findByRole("switch", { name: "Sample Test DM" }));
+      fireEvent.click(screen.getByRole("button", { name: "Save sampling for Test Crop X" }));
+      await waitFor(() => expect(sm.saveCropSampling).toHaveBeenCalledWith("Test Crop X", [], null));
+    });
+
+    it("adds a sampling type and a method the user names", async () => {
+      await openSampling();
+      fireEvent.click(await screen.findByRole("button", { name: /Add a sampling type/ }));
+      const form = screen.getByTestId("sampling-type-form");
+      fireEvent.change(within(form).getByLabelText("Sampling type"), { target: { value: "Test Bed Sampling" } });
+      fireEvent.change(within(form).getByLabelText("What it measures"), { target: { value: "Stems per bed" } });
+      fireEvent.click(within(form).getByRole("radio", { name: "Bed" }));
+      fireEvent.click(within(form).getByRole("button", { name: "Save type" }));
+      await waitFor(() => expect(sm.saveSamplingType).toHaveBeenCalled());
+      expect(vi.mocked(sm.saveSamplingType).mock.calls[0][0]).toMatchObject({
+        sampling_type_name: "Test Bed Sampling", sampled_item: "Bed", measures: "Stems per bed", records_in: "Sampling Record", enabled: 1,
+      });
+
+      fireEvent.click(screen.getByRole("button", { name: "Add a method to Test DM" }));
+      const mform = await screen.findByTestId("sampling-method-form");
+      fireEvent.change(within(mform).getByLabelText("Method"), { target: { value: "Test NIR meter" } });
+      fireEvent.change(within(mform).getByLabelText("Instrument (optional)"), { target: { value: "Test meter 2" } });
+      fireEvent.change(within(mform).getByLabelText("Every (days)"), { target: { value: "7" } });
+      fireEvent.click(within(mform).getByRole("button", { name: "Save method" }));
+      await waitFor(() => expect(sm.saveSamplingMethod).toHaveBeenCalled());
+      expect(vi.mocked(sm.saveSamplingMethod).mock.calls[0][0]).toMatchObject({
+        sampling_type: "Test DM", method_name: "Test NIR meter", calculation: "Direct value", instrument: "Test meter 2", frequency_days: 7, sample_size: null,
+      });
+    });
+
+    it("an oven method has no instrument; the default can be moved; types and methods can be deleted", async () => {
+      await openSampling();
+      const dm = await screen.findByTestId("sampling-type-Test DM");
+      fireEvent.click(within(dm).getByRole("button", { name: "Make Oven drying the default of Test DM" }));
+      await waitFor(() => expect(sm.saveSamplingMethod).toHaveBeenCalledWith({ name: "m-oven", sampling_type: "Test DM", is_default: 1 }));
+      fireEvent.click(within(dm).getByRole("button", { name: "Edit Oven drying" }));
+      expect(within(dm).queryByLabelText("Instrument (optional)")).toBeNull();
+      fireEvent.click(within(dm).getByRole("button", { name: "Cancel" }));
+      fireEvent.click(within(dm).getByRole("button", { name: "Delete Oven drying" }));
+      await waitFor(() => expect(sm.deleteSamplingMethod).toHaveBeenCalledWith("m-oven"));
+      fireEvent.click(screen.getByRole("button", { name: "Delete Test Fruit Sampling" }));
+      await waitFor(() => expect(sm.deleteSamplingType).toHaveBeenCalledWith("Test Fruit Sampling"));
+    });
+
+    it("shows a refused delete as an error", async () => {
+      vi.mocked(sm.deleteSamplingType).mockResolvedValue({ error: "Test Fruit Sampling is linked with Test Crop X" });
+      await openSampling();
+      fireEvent.click(await screen.findByRole("button", { name: "Delete Test Fruit Sampling" }));
+      expect(await screen.findByText(/is linked with Test Crop X/)).toBeInTheDocument();
+    });
   });
 
   describe("review mode", () => {
@@ -183,6 +297,9 @@ describe("Onboarding", () => {
       fireEvent.click(screen.getByRole("button", { name: "Back to review" }));
       fireEvent.click(await screen.findByRole("button", { name: "Edit crops of Test Section A" }));
       expect(heading()).toBe("Crops");
+      fireEvent.click(screen.getByRole("button", { name: "Back to review" }));
+      fireEvent.click(await screen.findByRole("button", { name: "Edit sampling of Test Crop X" }));
+      expect(heading()).toBe("Sampling");
     });
 
     it("Looks right completes the setup", async () => {
@@ -193,3 +310,37 @@ describe("Onboarding", () => {
     });
   });
 });
+
+function samplingCatalog(): sm.SamplingCatalog {
+  const method = (name: string, type: string, method_name: string, calculation: sm.Calculation, extra: Partial<sm.SamplingMethod> = {}): sm.SamplingMethod => ({
+    name, method_name, sampling_type: type, enabled: 1, calculation, result_uom: "%", instrument: null, sample_size: null, frequency_days: null, description: null, ...extra,
+  });
+  return {
+    can_edit: true,
+    calculations: ["Direct value", "Wet and dry weights", "Count", "Measurement"],
+    sampled_items: ["Bed", "Plant", "Fruit", "Unit"],
+    records_in: ["Sampling Record", "Dry Matter Test", "Yield Sample"],
+    types: [
+      {
+        name: "Test DM", sampling_type_name: "Test DM", enabled: 1, sampled_item: "Fruit", measures: "Dry matter %", records_in: "Dry Matter Test",
+        default_method: "m-direct", description: null,
+        methods: [method("m-oven", "Test DM", "Oven drying", "Wet and dry weights", { sample_size: 4 }), method("m-direct", "Test DM", "Direct reading", "Direct value", { instrument: "Test meter" })],
+      },
+      {
+        name: "Test Fruit Sampling", sampling_type_name: "Test Fruit Sampling", enabled: 1, sampled_item: "Fruit", measures: "Fruit count", records_in: "Sampling Record",
+        default_method: null, description: null, methods: [method("m-count", "Test Fruit Sampling", "Fruit count", "Count", { result_uom: "fruit" })],
+      },
+    ],
+  };
+}
+
+function cropSampling(fieldCrop: string): sm.CropSampling {
+  return {
+    field_crop: fieldCrop,
+    crop_name: fieldCrop,
+    can_edit: true,
+    rows: fieldCrop === "Test Crop X" ? [{ sampling_type: "Test DM", default_method: null, sample_size: null, frequency_days: null }] : [],
+    effective: [],
+    sub_crops: [],
+  };
+}

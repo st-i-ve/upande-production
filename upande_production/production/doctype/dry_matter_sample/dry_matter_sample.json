@@ -7,6 +7,9 @@
  "engine": "InnoDB",
  "field_order": [
   "sample_no",
+  "fresh_g",
+  "dry_g",
+  "dish_g",
   "dry_matter_pct"
  ],
  "fields": [
@@ -17,6 +20,26 @@
    "in_list_view": 1
   },
   {
+   "fieldname": "fresh_g",
+   "fieldtype": "Float",
+   "label": "Wet Weight (g)",
+   "in_list_view": 1,
+   "columns": 2
+  },
+  {
+   "fieldname": "dry_g",
+   "fieldtype": "Float",
+   "label": "Dry Weight (g)",
+   "in_list_view": 1,
+   "columns": 2
+  },
+  {
+   "fieldname": "dish_g",
+   "fieldtype": "Float",
+   "label": "Dish / Tare (g)",
+   "columns": 1
+  },
+  {
    "fieldname": "dry_matter_pct",
    "fieldtype": "Float",
    "label": "Dry Matter %",
@@ -25,7 +48,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-10-28 12:00:00.000000",
+ "modified": "2026-12-03 09:00:00.000000",
  "modified_by": "Administrator",
  "module": "Production",
  "name": "Dry Matter Sample",
