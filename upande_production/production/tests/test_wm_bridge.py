@@ -328,5 +328,6 @@ class TestWMBridgeHarmless(IntegrationTestCase):
 		top = [n for n in tree.body if isinstance(n, (ast.Import, ast.ImportFrom))]
 		self.assertFalse([n for n in top if "work_management" in ast.dump(n)])
 		hooks = frappe.get_hooks("doc_events")
-		for dt in ("Work Management Actuals", "Work Management Payment"):
-			self.assertIn(dt, hooks)
+		self.assertIn("Work Management Actuals", hooks)
+		# pay is Work Management's: production no longer listens to its payments
+		self.assertNotIn("Work Management Payment", hooks)
