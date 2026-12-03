@@ -16,7 +16,7 @@ from upande_production.production.logic import drymatter_monitor as mon
 def _need(roles, what):
 	if frappe.session.user == "Administrator" or roles & set(frappe.get_roles()):
 		return
-	frappe.throw(_("You are not permitted to {0} avocado dry matter readings.").format(what), frappe.PermissionError)
+	frappe.throw(_("You are not permitted to {0} dry matter readings.").format(what), frappe.PermissionError)
 
 
 def _tag_of(doc):

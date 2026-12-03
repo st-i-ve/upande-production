@@ -219,7 +219,7 @@
   {
    "fieldname": "avocado_harvest_log",
    "fieldtype": "Link",
-   "label": "Avocado Harvest Log",
+   "label": "Harvest Log",
    "options": "Avocado Harvest Log",
    "read_only": 1,
    "no_copy": 1

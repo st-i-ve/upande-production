@@ -897,8 +897,8 @@ def _block_source():
 		return BLOCK_DOCTYPE
 	if frappe.db.exists("DocType", LOCAL_BLOCK_DOCTYPE):
 		return LOCAL_BLOCK_DOCTYPE
-	frappe.throw("No avocado block master on this site. Install avocado_production, "
-				 "or load blocks into Avocado Yield Block.")
+	frappe.throw("No orchard block master on this site. Install avocado_production, "
+				 "or load blocks into Tree Yield Block.")
 
 
 def retired_codes():

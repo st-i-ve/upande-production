@@ -44,7 +44,7 @@
    "options": "AFC-.YYYY.-.####"
   },
   {
-   "description": "Block code from the orchard block master, e.g. LB-BONDENI 2. Typed rather than picked because this doctype also installs on sites with no avocado app.",
+   "description": "Block code from the orchard block master, e.g. LB-BONDENI 2. Typed rather than picked because this doctype also installs on sites without an orchard block app.",
    "fieldname": "orchard_block",
    "fieldtype": "Data",
    "in_list_view": 1,
@@ -96,7 +96,7 @@
    "fieldtype": "Column Break"
   },
   {
-   "description": "Leave blank to use this block's latest Avocado Fruit Sample.",
+   "description": "Leave blank to use this block's latest fruit sample.",
    "fieldname": "avg_fruit_weight_g",
    "fieldtype": "Float",
    "label": "Avg Fruit Weight (g)"

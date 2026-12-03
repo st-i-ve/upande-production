@@ -103,7 +103,7 @@
   {
    "fieldname": "avocado_block_code",
    "fieldtype": "Data",
-   "label": "Avocado Block Code"
+   "label": "Block Code"
   },
   {
    "fieldname": "status",

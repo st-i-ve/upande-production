@@ -1,12 +1,12 @@
 <!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Upande · Avocado · Production Forecast</title>
+<title>Upande · Tree Yield · Production Forecast</title>
 </head>
 <body>
 {% include "templates/includes/avocado_shell.html" %}
 <div class="wrap">
   <div class="pagehead">
     <div>
-      <div class="eyebrow">Upande · Avocado</div>
+      <div class="eyebrow">Upande · Tree Yield</div>
       <h1>Production Forecast</h1>
       <p class="sub" id="sub">Loading the orchard…</p>
     </div>
@@ -465,7 +465,7 @@ function renderBudget(b, forecastKg, price) {
   if (!b || !b.set) {
     el.innerHTML = "<div class='budget-empty'>No budget has been set for " +
       (b && b.season ? b.season : "this season") +
-      " yet. Add one from the <a href='/app/avocado-production-budget/new'>Avocado " +
+      " yet. Add one from the <a href='/app/avocado-production-budget/new'>Tree " +
       "Production Budget</a> list, or from the phone app.</div>";
     return;
   }
@@ -501,7 +501,7 @@ function renderBudget(b, forecastKg, price) {
       "</tbody></table></div>"
     : "<div class='note'>No months have been broken out yet — the total above is " +
       (b.budget_kg ? "typed as one figure" : "empty") + ". Add monthly rows from the " +
-      "<a href='/app/avocado-production-budget'>Avocado Production Budget</a> list for the " +
+      "<a href='/app/avocado-production-budget'>Tree Production Budget</a> list for the " +
       "month-by-month view.</div>";
 
   el.innerHTML = "<div class='figs'>" + figs.join("") + "</div>" + monthTable +
@@ -533,7 +533,7 @@ function renderMode() {
           (manual.entries === 1 ? "" : "s") + " of " + (auto.blocks || 0) +
           " orchard blocks. Switch to Automatic for the estate's calculated forecast."
         : "No manual forecasts have been entered yet for this season — add them from the " +
-          "<a href='/app/avocado-production-forecast/new'>Avocado Production Forecast</a> list, " +
+          "<a href='/app/avocado-production-forecast/new'>Tree Production Forecast</a> list, " +
           "or from the phone app in the field. Switch to Automatic to see the calculated forecast.");
 
   render(view);

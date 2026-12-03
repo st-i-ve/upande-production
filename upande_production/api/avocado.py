@@ -59,13 +59,13 @@ def _user():
 def _need_read():
 	if _user() == "Administrator" or READ_ROLES & set(frappe.get_roles()):
 		return
-	frappe.throw("You are not permitted to see the avocado forecast.", frappe.PermissionError)
+	frappe.throw("You are not permitted to see the tree yield forecast.", frappe.PermissionError)
 
 
 def _need_write():
 	if _user() == "Administrator" or WRITE_ROLES & set(frappe.get_roles()):
 		return
-	frappe.throw("You are not permitted to change avocado records.", frappe.PermissionError)
+	frappe.throw("You are not permitted to change tree yield records.", frappe.PermissionError)
 
 
 def _num(v):

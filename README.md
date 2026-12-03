@@ -1,6 +1,6 @@
 ### Upande Production
 
-Avocado orchard operations: forecast, maturity, harvest scheduling and labour
+Multi-crop production planning, field tracking, block costing and forecasting
 
 ### Installation
 

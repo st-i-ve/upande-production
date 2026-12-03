@@ -39,7 +39,7 @@ class AvocadoMaturityTest(Document):
 		if not (5.0 <= flt(self.dry_matter_pct) <= 60.0):
 			frappe.throw(
 				f"Moisture {self.moisture_pct} gives {self.dry_matter_pct}% dry matter, "
-				f"which no avocado has. Check the reading."
+				f"which no fruit has. Check the reading."
 			)
 		# the model of the block's section when a unit carries the block, else the model's single section
 		section = (frappe.db.get_value("Production Unit", {"avocado_block_code": self.orchard_block}, "crop")

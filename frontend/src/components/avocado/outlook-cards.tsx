@@ -292,7 +292,7 @@ export function AlertsList({ alerts }: { alerts: OutlookAlert[] }) {
 export function DeliveredBySeason({ rows }: { rows: SeasonOutlook["delivered_by_season"] }) {
   const hi = Math.max(1, ...rows.map((r) => r.kg));
   return (
-    <SectionCard testId="outlook-delivered" title="Delivered by season" description="Kilograms delivered per season from the yield history; avocados alternate on and off years.">
+    <SectionCard testId="outlook-delivered" title="Delivered by season" description="Kilograms delivered per season from the yield history; tree crops alternate on and off years.">
       {!rows.length ? (
         <EmptyNote>No delivered kilograms on file yet.</EmptyNote>
       ) : (
