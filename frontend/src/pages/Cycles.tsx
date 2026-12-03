@@ -26,7 +26,8 @@ import { CYCLE_STATUSES, NewCycleDialog } from "@/components/cycles/NewCycleDial
 import { Card, CardContent, CardDescription, CardHeaderRow, CardHeading, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { harvestPatternLabel, listCycles, listUnits, type Cycle, type UnitRow } from "@/lib/api";
-import { pluralise, useCurrentCrop, viewLabel } from "@/lib/crops";
+import { useCurrentCrop, viewLabel } from "@/lib/crops";
+import { unitPlural } from "@/lib/unit-words";
 import { canAddCycle, canManageCycles, hasNewCycleTab } from "@/lib/cycle-setup-api";
 import { isError } from "@/lib/frappe";
 import { ha, qty, shortDate } from "@/lib/format";
@@ -192,7 +193,7 @@ export function Cycles() {
   // The switcher's scope is not one of the page's filters: Clear leaves it alone.
   const ownFilters = !!status || !!unit || !!q || !!variety || (!switcher && !!localCrop);
   const filtered = ownFilters || !!fieldCrop;
-  const unitWord = pluralise(crop.unit_label).toLowerCase();
+  const unitWord = unitPlural(crop).toLowerCase();
   const empty = !!cycles && shown.length === 0;
 
   const emptyText = filtered ? "No cycles match these filters." : `No crop cycles for ${crop.name} yet. Use New cycle to start one.`;

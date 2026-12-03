@@ -13,6 +13,8 @@ then syncs fixtures and customisations and runs after_sync. So:
   roles and the Crop Protocol state field exist by then.
 * after_migrate keeps the shared fields in step (a field pointing at another app's doctype appears once
   that app is installed and the site migrated).
+* both make the standard unit types that are missing and mark an unambiguous primary type once
+  (production/setup/unit_types.py; no longer a fixture, which a migrate would re-import over a site's flags).
 * both run the crop properties setup (production/setup/crop_properties.py): it copies today's section flags
   onto the crops and fills each section's crop table, only where values are unset, so it is safe on every
   migrate. A failure there is logged and never stops the install or migrate. Then the sampling setup
@@ -55,6 +57,7 @@ def after_sync():
 	bands.run(commit=False)
 	protocol_merge.after_migrate()
 	tours.sync_form_tours()
+	setup_unit_types()
 	setup_crop_properties()
 
 
@@ -62,7 +65,21 @@ def after_migrate():
 	from upande_production.production.setup import shared_fields
 
 	shared_fields.ensure_all()
+	setup_unit_types()
 	setup_crop_properties()
+
+
+def setup_unit_types():
+	"""The standard unit types (missing ones only) and the primary flag (production/setup/unit_types.py).
+	Logged, never raised: install and migrate go on."""
+	frappe.db.savepoint("upande_unit_types")
+	try:
+		from upande_production.production.setup import unit_types
+
+		unit_types.run(commit=False)
+	except Exception:
+		frappe.db.rollback(save_point="upande_unit_types")
+		frappe.log_error(title="upande_production: unit types setup")
 
 
 def setup_crop_properties():

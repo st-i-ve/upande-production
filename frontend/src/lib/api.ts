@@ -31,9 +31,15 @@ export interface Crop {
   crop_key: string;
   accent_color: string;
   icon_key: string;
+  /** What one unit is called. The server takes it from the section's primary units (Production Unit Type >
+   *  Primary production unit), falling back to the section's typed label, then "Unit". */
   unit_label: string;
   parent_unit_label: string;
   sub_unit_label: string;
+  /** The plural of unit_label (Greenhouses, Pivot Blocks); older servers do not send it. */
+  unit_label_plural?: string | null;
+  /** The primary unit type the words came from, null when no type is marked primary for this section. */
+  primary_unit_type?: string | null;
   yield_uom: string;
   /** 0 for a section whose blocks do not run in crop cycles. */
   uses_crop_cycles?: number | boolean;
@@ -139,6 +145,9 @@ export interface OverviewBlock {
   unit: string;
   unit_type: string;
   parent: string | null;
+  is_group?: 0 | 1 | boolean;
+  /** 1 when the unit's type is a primary production unit (the units the dashboards count). */
+  is_primary?: 0 | 1 | boolean;
   area_ha: number;
   cycle: string | null;
   item: string | null;
@@ -170,6 +179,8 @@ export interface UnitRow {
   unit_type: string;
   parent: string | null;
   is_group: 0 | 1 | boolean;
+  /** 1 when the unit's type is a primary production unit (the units the dashboards count). */
+  is_primary?: 0 | 1 | boolean;
   area_ha: number;
   plant_count: number;
   cost_center: string | null;
@@ -632,6 +643,7 @@ export interface BlockCostRow {
   unit_type: string;
   parent: string | null;
   is_group: 0 | 1 | boolean;
+  is_primary?: 0 | 1 | boolean;
   area_ha: number;
   /** Person-days of approved work (not money). */
   person_days: number;

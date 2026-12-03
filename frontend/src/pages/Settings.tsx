@@ -44,6 +44,7 @@ import {
 } from "@/lib/protocols-api";
 import { APPROVALS_CHANGED } from "@/pages/Approvals";
 import { useCurrentCrop, viewLabel } from "@/lib/crops";
+import { unitWord } from "@/lib/unit-words";
 import { isError } from "@/lib/frappe";
 import { routeHash } from "@/lib/router";
 import { matchesQuery } from "@/lib/utils";
@@ -541,7 +542,7 @@ export function Settings() {
               </CardHeading>
             </CardHeaderRow>
             <CardContent>
-              <BlockLinksPanel crop={crop.name} unitLabel={crop.unit_label || "Block"} query={q} />
+              <BlockLinksPanel crop={crop.name} unitLabel={unitWord(crop)} query={q} />
             </CardContent>
           </Card>
         </TabsContent>

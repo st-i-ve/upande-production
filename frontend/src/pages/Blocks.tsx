@@ -24,7 +24,8 @@ import { BlockFigure } from "@/components/BlockFigure";
 import { cycleFlags, getOverview, listUnits, type OverviewBlock, type RunningCycle, type UnitRow } from "@/lib/api";
 import { canAddCycle, canManageCycles, hasNewCycleTab } from "@/lib/cycle-setup-api";
 import { blockLinks } from "@/lib/blockcost-api";
-import { cropUsesCycles, pluralise, useCurrentCrop, viewLabel } from "@/lib/crops";
+import { cropUsesCycles, useCurrentCrop, viewLabel } from "@/lib/crops";
+import { countedUnits, unitPlural } from "@/lib/unit-words";
 import { isError } from "@/lib/frappe";
 import { ha, qty } from "@/lib/format";
 import { cn, matchesQuery } from "@/lib/utils";
@@ -152,13 +153,18 @@ export function Blocks() {
   }, [units, collapsed, dirty, scope, query, status, type, cycleOnly]);
 
   const waiting = firstLoad(loading, !!units);
-  const plural = pluralise(crop.unit_label);
+  const plural = unitPlural(crop);
   const statuses = useMemo(() => [...new Set((units ?? []).map((u) => u.status).filter(Boolean))].sort(), [units]);
   const types = useMemo(() => [...new Set((units ?? []).map((u) => u.unit_type).filter(Boolean))].sort(), [units]);
 
   // Groups hold the area of their children already; count leaves only.
   const leaves = useMemo(() => (units ?? []).filter((u) => !u.is_group && unitInScope(u, scope)), [units, scope]);
-  const groupCount = useMemo(() => (units ?? []).filter((u) => !!u.is_group).length, [units]);
+  // The count: the primary units (greenhouses, blocks) when a unit type is marked primary, else the leaves.
+  const counted = useMemo(() => countedUnits(units ?? [], (u) => !u.is_group).filter((u) => unitInScope(u, scope)), [units, scope]);
+  const groupCount = useMemo(
+    () => (units ?? []).filter((u) => !!u.is_group && !counted.some((c) => c.name === u.name)).length,
+    [units, counted],
+  );
   const totalArea = leaves.reduce((s, u) => s + (u.area_ha || 0), 0);
   const usesCycles = cropUsesCycles(crop);
   const addable = usesCycles && canAddCycle(crop);
@@ -217,7 +223,7 @@ export function Blocks() {
       }
     >
       <KpiGrid cols={usesCycles ? 4 : 3}>
-        <KpiCard label={plural} value={units ? leaves.length : "—"} hint={units ? `${qty(groupCount)} groups` : undefined} loading={waiting} />
+        <KpiCard label={plural} value={units ? counted.length : "—"} hint={units ? `${qty(groupCount)} groups` : undefined} loading={waiting} />
         <KpiCard label="Total area" value={units ? `${ha(totalArea)} ha` : "—"} hint="across all units" loading={waiting} />
         {usesCycles && (
         <KpiCard

@@ -22,6 +22,7 @@ import {
   setCoverageSelected,
 } from "@/components/map";
 import { useCurrentCrop, viewLabel } from "@/lib/crops";
+import { unitWord } from "@/lib/unit-words";
 import { isError } from "@/lib/frappe";
 import { COVERAGE_STATES, COVERAGE_STATE_LABEL, coverageMap, type CoverageMap as Data, type CoverageState } from "@/lib/map-api";
 import { routeHash } from "@/lib/router";
@@ -183,7 +184,7 @@ export function CoverageMap() {
           {noGeometry ? (
             <div className="absolute inset-0 z-[500] flex items-center justify-center p-6 pointer-events-none">
               <p className="rounded-2xl bg-[var(--sd-card)] px-5 py-4 text-center text-[13px] text-[var(--sd-muted)] shadow-[var(--sd-shadow-1)]">
-                No {(crop.unit_label || "block").toLowerCase()} on this map has a boundary drawn yet.
+                No {unitWord(crop).toLowerCase()} on this map has a boundary drawn yet.
               </p>
             </div>
           ) : null}

@@ -22,6 +22,7 @@ import {
 } from "@/components/overview/Panels";
 import { cycleFlags, getOverview, type CycleFlagRow, type Overview as OverviewData } from "@/lib/api";
 import { cropUsesCycles, pluralise, useCurrentCrop, viewLabel } from "@/lib/crops";
+import { unitPlural } from "@/lib/unit-words";
 import { isError } from "@/lib/frappe";
 import { kes, qty } from "@/lib/format";
 import { getOverviewExtras, type BlockExtra, type OverviewExtras } from "@/lib/overview-api";
@@ -83,7 +84,7 @@ export function Overview() {
   const waiting = firstLoad(loading, !!data);
   const exLoading = firstLoad(loadingExtras, !!extras);
   const t = data?.tiles;
-  const units = pluralise(crop.unit_label).toLowerCase();
+  const units = unitPlural(crop).toLowerCase();
   const uom = crop.yield_uom;
   const usesCycles = cropUsesCycles(crop);
   const withCrops = hasFieldCrops(crop);
@@ -248,7 +249,7 @@ export function Overview() {
 
       <Panel
         className="mt-4"
-        title={pluralise(crop.unit_label)}
+        title={unitPlural(crop)}
         hint={`${usesCycles ? "Current cycle, stage, open tasks" : "Open tasks"}, crew and season totals for each ${crop.unit_label.toLowerCase()}.`}
         tools={
           <div className="flex flex-wrap items-center gap-2">

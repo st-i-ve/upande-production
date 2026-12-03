@@ -3,7 +3,7 @@ import frappe
 from frappe.utils import cint, getdate, today
 
 from upande_production.mobile import access
-from upande_production.production.logic import analytics, approvals, field_crops, labourers, plans, progress, rules, supervisors, task_approval, wm_bridge, work
+from upande_production.production.logic import analytics, approvals, field_crops, labourers, plans, progress, rules, supervisors, task_approval, unit_words, wm_bridge, work
 from upande_production.production.logic.units import unit_filter
 from upande_production.production.logic.weeks import iso_of, iso_week_bounds
 
@@ -133,6 +133,8 @@ def productionListCrops():
 		for r in rows:  # Cabbage, Maize ... inside a section like Fruits & Vegetables, each with its harvest unit
 			# list_for falls back to every crop for a section with none; a section shows only its own
 			r["field_crops"] = field_crops.list_for(r.name, enabled_only=True) if field_crops.crops_of(r.name) else []
+		# unit_label / sub_unit_label from the section's primary units, the typed labels the fallback
+		unit_words.apply_words(rows)
 		return rows
 
 	_run("productionListCrops", go)
@@ -153,6 +155,7 @@ def productionListUnits():
 				"area_ha", "plant_count"],
 			order_by="unit_name asc",
 		)
+		unit_words.mark_primary(rows)
 		info = _stage_info([r.name for r in rows])
 		# every running cycle per block: a block can run several at once (Hass and Fuerte) and Add task picks one
 		running = {}

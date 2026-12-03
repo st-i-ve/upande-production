@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { Bar, BarChart, CartesianGrid, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import type { OverviewBlock } from "@/lib/api";
 import { ha, qty } from "@/lib/format";
+import { hasPrimary } from "@/lib/unit-words";
 import { cn } from "@/lib/utils";
 
 /**
@@ -31,10 +32,12 @@ export function hasGroupFigures(rows: GroupRow[]): boolean {
 
 export function groupRows(blocks: OverviewBlock[]): GroupRow[] {
   const parents = new Set(blocks.map((b) => b.parent).filter(Boolean));
+  // With a primary unit type the primary units are compared (their figures already sum their beds or rows);
+  // without one, the leaves: the units that hold the work, not a group that already sums them.
+  const primary = hasPrimary(blocks);
   const by = new Map<string, GroupRow>();
   for (const b of blocks) {
-    // Count the units that hold the work, not a group that already sums them.
-    if (!b.parent || parents.has(b.unit)) continue;
+    if (!b.parent || (primary ? !Number(b.is_primary ?? 0) : parents.has(b.unit))) continue;
     const g = by.get(b.parent) ?? { group: b.parent, area: 0, units: 0, harvest: 0, personDays: 0, harvestHa: 0, personDaysHa: 0 };
     g.area += b.area_ha || 0;
     g.units += 1;

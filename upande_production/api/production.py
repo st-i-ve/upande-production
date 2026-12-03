@@ -12,7 +12,7 @@ from upande_production.production.logic import task_schedule
 from upande_production.production.logic.settings import (
 	PAY_ROLES, assistant_step_on, can_reschedule, can_see_pay, is_assistant_manager, is_manager, limited_sections,
 )
-from upande_production.production.logic import progress, task_approval
+from upande_production.production.logic import progress, task_approval, unit_words
 from upande_production.production.logic.units import unit_filter
 from upande_production.production.logic.weeks import iso_week_bounds
 
@@ -72,6 +72,7 @@ def _unit_rows(crop):
 		(crop,),
 		as_dict=True,
 	)
+	unit_words.mark_primary(rows)  # is_primary: the units the dashboards count when a type is marked primary
 	cycles = analytics.current_cycles(crop)
 	running = analytics.running_cycles(crop)
 	flag_by_cycle = {x["cycle"]: x["flags"] for x in cycle_chain.flag_rows(crop)} if _can_see_flags() else {}
@@ -161,6 +162,9 @@ def get_bootstrap():
 		c["has_field_crops"] = int(field_crops.has_field_crops(c["name"]))
 	for c in crops:  # layout, properties and the section's crops with theirs (what the sidebar and crop switcher read)
 		c.update(crop_properties.section_payload(c["name"]))
+	# unit_label / parent_unit_label / sub_unit_label from the section's primary units (the typed labels are the
+	# fallback), plus unit_label_plural and primary_unit_type
+	unit_words.apply_words(crops)
 	return {
 		"crops": crops,
 		"crop_groups": crop_groups.tree(),

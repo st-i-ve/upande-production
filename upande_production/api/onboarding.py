@@ -10,7 +10,8 @@ from upande_production.production.logic import onboarding
 @frappe.whitelist(methods=["POST"])
 @run
 def get_onboarding():
-	"""{mode: "wizard"|"review", completed, can_edit, sections, unit_types, crop_groups, crops, plugins, labour_term}"""
+	"""{mode: "wizard"|"review", completed, can_edit, sections, unit_types, primary_unit_types, crop_groups, crops, plugins,
+	labour_term}"""
 	_need("Production Section")
 	return onboarding.get_onboarding(labour_term())
 
@@ -18,8 +19,9 @@ def get_onboarding():
 @frappe.whitelist(methods=["POST"])
 @run
 def save_section(data):
-	"""data: {name?, crop_name, layout: "fields"|"beds", parent_unit_label, unit_label, sub_unit_label, accent_color?}.
-	Managers only. Missing unit types are created."""
+	"""data: {name?, crop_name, layout: "fields"|"beds", parent_unit_label, unit_label, sub_unit_label, accent_color?,
+	unit_is_primary?}. Managers only. Missing unit types are created; unit_is_primary ticks (or unticks) the
+	unit_label type as the primary production unit the dashboards count and name."""
 	return {"name": onboarding.save_section(dict(as_dict(data) or {}))}
 
 

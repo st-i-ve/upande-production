@@ -47,6 +47,7 @@ import {
   type SectionLayout,
 } from "@/lib/properties";
 import type { View } from "@/lib/router";
+import { unitPlural } from "@/lib/unit-words";
 
 type IconType = React.ComponentType<{ className?: string }>;
 
@@ -197,6 +198,9 @@ export function viewAllowed(view: View, section: Crop, scope?: string | null): b
   return candidates(section, scope).some((c) => satisfies(rule, c));
 }
 
+/** The group headed by the section's word for its units (see navForCrop). */
+const UNITS_GROUP = "Blocks";
+
 const GROUPS: { label: string; views: View[] }[] = [
   { label: "Overview", views: ["overview", "approvals"] },
   { label: "Field work", views: ["plan", "map", "supervisors", "casual-labourers", "attendance", "silage"] },
@@ -204,7 +208,7 @@ const GROUPS: { label: string; views: View[] }[] = [
     label: "Field logs",
     views: ["irrigation", "grading"],
   },
-  { label: "Blocks", views: ["blocks", "cycles", "costs"] },
+  { label: UNITS_GROUP, views: ["blocks", "cycles", "costs"] },
   {
     label: "Forecast",
     views: ["forecast", "outlook", "block-forecast", "harvest-calendar", "picking-plan", "dry-matter", "dry-matter-monitoring", "dry-matter-tests"],
@@ -257,7 +261,8 @@ export function navForCrop(
   const layout = sectionLayout(crop);
   const hidden = opts.canManage ? [] : (MANAGER_ONLY[layout] ?? []);
   return (layout === "beds" ? FLOWER_GROUPS : GROUPS).map((g) => ({
-    label: g.label,
+    // the units group is headed with the section's own word for its units (Blocks, Greenhouses, Ponds)
+    label: g.label === UNITS_GROUP ? unitPlural(crop) : g.label,
     items: g.views
       .filter((v) => !hidden.includes(v) && viewAllowed(v, crop, scope))
       .map((v) => ({ view: v, label: viewLabel(v, crop), icon: ICONS[v] })),

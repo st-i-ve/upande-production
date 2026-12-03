@@ -42,7 +42,7 @@ describe("flower crops", () => {
     expect(viewAllowed("farm-map", CROP)).toBe(false);
     expect(viewAllowed("overview", CROP)).toBe(true);
     const items = navForCrop(ROSES).flatMap((g) => g.items.map((i) => i.label));
-    expect(items).toEqual(["Overview", "Protocols", "Approvals", "Cut Stages", "Greenhouses", "Crop Cycles", "Bed Work Orders", "Block Changes", "Farm Map", "Planting Calendars", "Weekly Plan", "Harvesting", "Machines", "Allocations", "Scan a machine"]);
+    expect(items).toEqual(["Overview", "Protocols", "Approvals", "Cut Stages", "Greenhouses & Beds", "Crop Cycles", "Bed Work Orders", "Block Changes", "Farm Map", "Planting Calendars", "Weekly Plan", "Harvesting", "Machines", "Allocations", "Scan a machine"]);
   });
 
   it("has no Protocol Versions (crop material planning) and keeps Approvals for flowers, with Approvals unchanged elsewhere", () => {
