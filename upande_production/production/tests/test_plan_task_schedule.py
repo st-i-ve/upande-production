@@ -44,6 +44,9 @@ class TestPlanTaskSchedule(IntegrationTestCase):
 		cls.sup = _user("pts.sup@x.test", "Production Supervisor")
 		cls.editor = _user("pts.editor@x.test", "Production Supervisor", "Production Plan Editor")
 		cls.avo = _user("pts.avo@x.test", "Avocado Production Manager", "Production Plan Editor")
+		# the role sees only another section, so this plan's crop is refused to it
+		from upande_production.production.tests.role_limits import limit_role
+		cls.role_rows = limit_role("Avocado Production Manager", "PTS Other Section")
 		cls.employee = _make("Employee", first_name="PTSEmp", gender="Male", date_of_birth="1990-01-01",
 			date_of_joining="2020-01-01", company=cls.company)
 		cls.year, cls.week = iso_of(today())
@@ -61,6 +64,8 @@ class TestPlanTaskSchedule(IntegrationTestCase):
 			frappe.delete_doc(dt, doc.name, force=True)
 		for u in (cls.mgr, cls.sup, cls.editor, cls.avo):
 			frappe.delete_doc("User", u, force=True)
+		from upande_production.production.tests.role_limits import unlimit
+		unlimit(cls.role_rows)
 		frappe.db.commit()
 		super().tearDownClass()
 

@@ -338,10 +338,17 @@ class TestProtocols(IntegrationTestCase):
 		email = "np_avocado@example.com"
 		if not frappe.db.exists("User", email):
 			_make("User", email=email, first_name="Avo", send_welcome_email=0, roles=[{"role": ROLE}])
-		frappe.set_user(email)
-		self._refused(self.crop.name, "NP Not Avocado", exc=frappe.PermissionError)
-		self.assertFalse(frappe.db.exists("Production Protocol", "NP Not Avocado"))
-		self.assertEqual(P.create_protocol(avocado, "NP Avocado Proto")["version_status"], "Draft")
+		from upande_production.production.tests.role_limits import limit_role, unlimit
+
+		rows = limit_role(ROLE, avocado)  # the role sees only the avocado section
+		try:
+			frappe.set_user(email)
+			self._refused(self.crop.name, "NP Not Avocado", exc=frappe.PermissionError)
+			self.assertFalse(frappe.db.exists("Production Protocol", "NP Not Avocado"))
+			self.assertEqual(P.create_protocol(avocado, "NP Avocado Proto")["version_status"], "Draft")
+		finally:
+			frappe.set_user("Administrator")
+			unlimit(rows)
 
 class TestProtocolTables(IntegrationTestCase):
 	@classmethod
