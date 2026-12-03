@@ -13,6 +13,8 @@ export interface CostTrendWeek {
   iso_week: number;
   /** Person-days of approved work that week (not money). */
   person_days: number;
+  /** What Work Management paid for this work (its paid person-days, read from WM; production sets no rate). null when WM is not installed or the viewer may not see pay. */
+  labour_paid?: number | null;
   inputs: number;
   revenue: number;
   harvest_qty: number;

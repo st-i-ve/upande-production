@@ -1,7 +1,8 @@
 """Aggregation queries behind the desk API. Each takes plain values and returns plain dicts.
 
 Production keeps no labour pay or rates (Work Management does): labour is reported as work (quantities,
-person-days), never as money. `_pay` hides the remaining money figures from viewers without `can_see_pay`.
+person-days), plus the amount Work Management actually paid for it (`wm_pay`, read-only, labelled "paid by Work
+Management"). `_pay` hides money figures from viewers without `can_see_pay`.
 """
 
 from datetime import timedelta
@@ -9,7 +10,7 @@ from datetime import timedelta
 import frappe
 from frappe.utils import add_days, getdate, today
 
-from upande_production.production.logic import field_crops, rules, schedule
+from upande_production.production.logic import field_crops, rules, schedule, wm_pay
 from upande_production.production.logic.cycles import crop_uses_cycles
 from upande_production.production.logic.units import retired_sql, unit_filter
 from upande_production.production.logic.weeks import iso_of
@@ -28,6 +29,22 @@ def _monday(d):
 
 def _pay(v, can_see_pay):
 	return v if can_see_pay else None
+
+
+def _see_pay(can_see_pay=None) -> bool:
+	if can_see_pay is None:
+		from upande_production.production.logic.settings import can_see_pay as _can
+
+		return _can()
+	return bool(can_see_pay)
+
+
+def _paid_by_unit(names, frm, to, can_see_pay) -> dict | None:
+	"""unit -> amount Work Management paid for the work on it (by work date); None when WM is not installed or the
+	viewer may not see pay, so callers show no paid-labour figure at all rather than a misleading zero."""
+	if not can_see_pay or not wm_pay.available():
+		return None
+	return wm_pay.by_unit(names, frm, to)
 
 
 # -- units -------------------------------------------------------------------
@@ -156,7 +173,7 @@ def _week_tasks(crop, year, week):
 	)
 
 
-def overview(crop):
+def overview(crop, can_see_pay=None):
 	t = getdate(today())
 	iso_y, iso_w = iso_of(t)
 	units = crop_units(crop)
@@ -170,6 +187,10 @@ def overview(crop):
 	harvest_qty, _val = _harvest_by_unit(names, season_from, t)
 	harvest_roll = _rollup(units, harvest_qty)
 	days_mtd = sum(_labour_by_unit(names, month_from, t).values())
+	pay = _see_pay(can_see_pay)
+	paid_season = _paid_by_unit(names, season_from, t, pay)
+	paid_season_roll = _rollup(units, paid_season) if paid_season is not None else None
+	paid_mtd = _paid_by_unit(names, month_from, t, pay)
 
 	open_by_unit = {}
 	for k in tasks:
@@ -204,6 +225,7 @@ def overview(crop):
 			"done_pct": round(done / total * 100, 1) if total else 0,
 			"deviations": n_deviations,
 			"person_days_mtd": days_mtd,
+			"labour_paid_mtd": round(sum(paid_mtd.values()), 2) if paid_mtd is not None else None,
 			"forecast_next4": float(forecast_next4 or 0),
 			"committed_next4": float(committed_next4 or 0),
 			"harvest_qty_season": sum(harvest_qty.values()),
@@ -222,6 +244,7 @@ def overview(crop):
 				"variety": cycles[u.name].variety if u.name in cycles else None,
 				"tasks_open": open_roll.get(u.name, 0),
 				"person_days_season": days_season.get(u.name, 0),
+				"labour_paid_season": round(paid_season_roll.get(u.name, 0), 2) if paid_season_roll is not None else None,
 				"harvest_qty_season": harvest_roll.get(u.name, 0),
 			}
 			for u in units
@@ -232,13 +255,16 @@ def overview(crop):
 # -- block costs -------------------------------------------------------------
 
 
-def block_costs(crop, from_date, to_date):
-	"""Per unit: approved person-days, input cost, harvest and its value. Costs are inputs only: production
-	keeps no labour pay (Work Management does)."""
+def block_costs(crop, from_date, to_date, can_see_pay=None):
+	"""Per unit: approved person-days, what Work Management paid for that work (labour_paid; None when WM is not
+	installed or the viewer may not see pay), input cost, harvest and its value. Total cost is inputs plus the
+	WM-paid labour: production sets no rate and computes no pay."""
 	frm, to = _range(from_date, to_date)
 	units = crop_units(crop)
 	names = [u.name for u in units]
 	days = _rollup(units, _labour_by_unit(names, frm, to))
+	paid = _paid_by_unit(names, frm, to, _see_pay(can_see_pay))
+	paid = _rollup(units, paid) if paid is not None else None
 	gl = _inputs_by_cc([u.cost_center for u in units], frm, to)
 	inputs = _rollup(units, {u.name: gl.get(u.cost_center, 0) for u in units})
 	hq, hv = _harvest_by_unit(names, frm, to)
@@ -246,17 +272,20 @@ def block_costs(crop, from_date, to_date):
 	rows = []
 	for u in units:
 		inp, rev = inputs.get(u.name, 0), hv.get(u.name, 0)
+		lab = paid.get(u.name, 0) if paid is not None else 0
+		total = inp + lab
 		area = u.area_ha or 0
 		rows.append({
 			"unit": u.name, "unit_type": u.unit_type, "parent": u.parent, "is_group": u.is_group,
 			"area_ha": area,
 			"person_days": days.get(u.name, 0),
+			"labour_paid": round(lab, 2) if paid is not None else None,
 			"inputs": round(inp, 2),
-			"total_cost": round(inp, 2),
-			"cost_per_ha": round(inp / area, 2) if area else 0,
+			"total_cost": round(total, 2),
+			"cost_per_ha": round(total / area, 2) if area else 0,
 			"harvest_qty": hq.get(u.name, 0),
 			"revenue": round(rev, 2),
-			"margin": round(rev - inp, 2),
+			"margin": round(rev - total, 2),
 		})
 	return {"rows": rows}
 

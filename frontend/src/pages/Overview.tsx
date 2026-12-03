@@ -23,7 +23,7 @@ import {
 import { cycleFlags, getOverview, type CycleFlagRow, type Overview as OverviewData } from "@/lib/api";
 import { cropUsesCycles, pluralise, useCurrentCrop, viewLabel } from "@/lib/crops";
 import { isError } from "@/lib/frappe";
-import { qty } from "@/lib/format";
+import { kes, qty } from "@/lib/format";
 import { getOverviewExtras, type BlockExtra, type OverviewExtras } from "@/lib/overview-api";
 import { routeHash } from "@/lib/router";
 import { useCropScope } from "@/lib/crop-scope";
@@ -140,7 +140,11 @@ export function Overview() {
         <KpiCard
           label="Person-days this month"
           value={t ? qty(t.person_days_mtd) : "—"}
-          hint={`${labourWords().singular} work approved, month to date`}
+          hint={
+            t?.labour_paid_mtd != null
+              ? `${labourWords().singular} work approved, month to date · ${kes(t.labour_paid_mtd)} paid by Work Management`
+              : `${labourWords().singular} work approved, month to date`
+          }
           series={trend?.length ? series((w) => w.person_days ?? 0) : undefined}
           loading={waiting}
         />

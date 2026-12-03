@@ -98,6 +98,9 @@ export function Costs() {
     const sum = (f: (r: BlockCostRow) => number) => roots.reduce((t, r) => t + f(r), 0);
     return {
       personDays: sum((r) => r.person_days || 0),
+      paid: sum((r) => r.labour_paid || 0),
+      /** Work Management sent what it paid (installed, and this viewer may see pay). */
+      paidKnown: (rows ?? []).some((r) => r.labour_paid != null),
       inputs: sum((r) => r.inputs || 0),
       cost: sum((r) => r.total_cost || 0),
       revenue: sum((r) => r.revenue || 0),
@@ -113,15 +116,17 @@ export function Costs() {
     const pts = (f: (x: CostTrendWeek) => number) => flagCurrentWeek(w.map((x) => ({ week: x.week_start, value: f(x) }))) ?? [];
     return {
       personDays: pts((x) => x.person_days ?? 0),
+      paid: pts((x) => x.labour_paid ?? 0),
       inputs: pts((x) => x.inputs),
+      cost: pts((x) => (x.labour_paid ?? 0) + x.inputs),
       revenue: pts((x) => x.revenue),
-      margin: pts((x) => x.revenue - x.inputs),
-      perKg: pts((x) => (x.harvest_qty > 0 ? x.inputs / x.harvest_qty : 0)),
+      margin: pts((x) => x.revenue - (x.labour_paid ?? 0) - x.inputs),
+      perKg: pts((x) => (x.harvest_qty > 0 ? ((x.labour_paid ?? 0) + x.inputs) / x.harvest_qty : 0)),
       harvest: pts((x) => x.harvest_qty),
     };
   }, [trend]);
   const perHaSeries = useMemo(
-    () => (totals.area > 0 ? series.inputs.map((p) => ({ week: p.week, partial: p.partial, value: p.value / totals.area })) : []),
+    () => (totals.area > 0 ? series.cost.map((p) => ({ week: p.week, partial: p.partial, value: p.value / totals.area })) : []),
     [series, totals.area],
   );
 
@@ -180,6 +185,16 @@ export function Costs() {
 
       <div className="grid grid-cols-2 gap-4 xl:grid-cols-3">
         <KpiCard loading={first} label="Person-days" value={qty(totals.personDays)} hint="approved work; pay is kept in Work Management" series={series.personDays} />
+        {canSeePay && totals.paidKnown && (
+          <KpiCard
+            loading={first}
+            label="Labour paid"
+            value={kes(totals.paid)}
+            hint="paid to casual workers by Work Management"
+            series={series.paid}
+            goodDirection="down"
+          />
+        )}
         {canSeePay && <KpiCard loading={first} label="Inputs" value={kes(totals.inputs)} hint="expense postings on cost centres" series={series.inputs} goodDirection="down" />}
         {canSeePay && <KpiCard loading={first} label="Harvest value" value={kes(totals.revenue)} hint={`${qty(totals.harvest)} ${uom} harvested`} series={series.revenue} goodDirection="up" />}
         {canSeePay && (
@@ -205,7 +220,7 @@ export function Costs() {
               loading={first}
               label={`Cost per ${uom}`}
               value={totals.harvest > 0 ? `KES ${qty(totals.cost / totals.harvest, 2)}` : "—"}
-              hint="inputs per unit harvested"
+              hint={totals.paidKnown ? "labour paid by Work Management + inputs, per unit harvested" : "inputs per unit harvested"}
               series={series.perKg}
               goodDirection="down"
             />
@@ -264,7 +279,7 @@ export function Costs() {
           <CardHeaderRow>
             <CardHeading>
               <CardTitle>Margin by block</CardTitle>
-              <CardDescription>Revenue less inputs, for each individual block.</CardDescription>
+              <CardDescription>{totals.paidKnown ? "Revenue less labour paid by Work Management and inputs" : "Revenue less inputs"}, for each individual block.</CardDescription>
             </CardHeading>
           </CardHeaderRow>
           <CardContent className="pt-0">{!rows ? <ChartSkeleton height={220} /> : <MarginChart rows={rows} />}</CardContent>

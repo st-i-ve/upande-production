@@ -60,6 +60,8 @@ export function BlockBreakdown({
   const budget = data?.budget;
   const over = !!budget?.erp_budget && (budget.actual_this_fy ?? 0) > budget.erp_budget;
   const hasPlanned = !!data?.inputs.some((i) => i.planned_qty != null);
+  /** Work Management sent what it paid (it is installed and the viewer may see pay). */
+  const paidKnown = canSeePay && data?.totals.labour_paid != null;
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
@@ -79,7 +81,7 @@ export function BlockBreakdown({
         ) : (
           <>
             <KpiGrid cols={2}>
-              {canSeePay && <KpiCard label="Total" value={kes(data.totals.total)} hint="inputs + other" goodDirection="down" />}
+              {canSeePay && <KpiCard label="Total" value={kes(data.totals.total)} hint={paidKnown ? "labour paid by Work Management + inputs + other" : "inputs + other"} goodDirection="down" />}
               {canSeePay && <KpiCard label="Per ha" value={data.totals.per_ha != null ? kes(data.totals.per_ha) : "—"} hint="over the block's area" goodDirection="down" />}
               <KpiCard
                 label="ERP budget"
@@ -93,7 +95,14 @@ export function BlockBreakdown({
               />
             </KpiGrid>
 
-            <Section title="Labour by activity" hint="Approved work by casual workers. Pay is kept in Work Management.">
+            <Section
+              title="Labour by activity"
+              hint={
+                paidKnown
+                  ? "Approved work by casual workers, and what Work Management paid them for it (unpaid work shows person-days only)."
+                  : "Approved work by casual workers. Pay is kept in Work Management."
+              }
+            >
               {data.labour.length === 0 ? (
                 <Empty>No labour in this period.</Empty>
               ) : (
@@ -104,15 +113,17 @@ export function BlockBreakdown({
                       <th className={cn(TH, "text-right")}>Quantity</th>
                       <th className={cn(TH, "text-right")}>Workers</th>
                       <th className={cn(TH, "text-right")}>Person-days</th>
+                      {paidKnown && <th className={cn(TH, "text-right")}>Paid by WM</th>}
                     </tr>
                   </thead>
                   <tbody>
                     {data.labour.map((l) => (
-                      <tr key={l.operation} className="border-b border-[var(--sd-line-soft)] last:border-0">
+                      <tr key={l.operation || l.operation_name || "wm"} className="border-b border-[var(--sd-line-soft)] last:border-0">
                         <td className="px-2 py-2 text-[var(--sd-ink)]">{l.operation_name || l.operation}</td>
                         <td className={cn(TD, "text-right")}>{formatUoms(l.qty_by_uom) || "—"}</td>
                         <td className={cn(TD, "text-right")}>{qty(l.workers)}</td>
                         <td className={cn(TD, "text-right")}>{qty(l.person_days)}</td>
+                        {paidKnown && <td className={cn(TD, "text-right")}>{kes(l.paid ?? 0)}</td>}
                       </tr>
                     ))}
                   </tbody>
@@ -179,9 +190,10 @@ export function BlockBreakdown({
                   <tbody>
                     {(
                       [
-                        ["Inputs", data.totals.inputs],
-                        ["Other", data.totals.other],
-                      ] as const
+                        ...(paidKnown ? [["Labour paid by Work Management", data.totals.labour_paid ?? 0] as const] : []),
+                        ["Inputs", data.totals.inputs] as const,
+                        ["Other", data.totals.other] as const,
+                      ]
                     ).map(([label, v]) => (
                       <tr key={label} className="border-b border-[var(--sd-line-soft)]">
                         <td className="px-2 py-2 text-[var(--sd-muted)]">{label}</td>

@@ -35,7 +35,8 @@ function Money({ v, testId }: { v: number | null; testId?: string }) {
 /**
  * The cost table. Groups (pivots) show the totals rolled up from their blocks
  * and open to reveal them. With no pay visibility every money column is left
- * out rather than shown as dashes.
+ * out rather than shown as dashes. Labour money is only what Work Management
+ * paid (its column shows when WM sends it); production sets no rate.
  */
 export function CostsTable({
   rows,
@@ -50,6 +51,7 @@ export function CostsTable({
   onOpenUnit?: (unit: string) => void;
 }) {
   const tree = useMemo(() => buildTree(rows), [rows]);
+  const showPaid = canSeePay && rows.some((r) => r.labour_paid != null);
   const [open, setOpen] = useState<Set<string>>(new Set());
   const toggle = (u: string) =>
     setOpen((s) => {
@@ -60,10 +62,11 @@ export function CostsTable({
     });
 
   const totals = useMemo(() => {
-    const t = { area: 0, personDays: 0, inputs: 0, total: 0, harvest: 0, revenue: 0, margin: 0 };
+    const t = { area: 0, personDays: 0, paid: 0, inputs: 0, total: 0, harvest: 0, revenue: 0, margin: 0 };
     tree.forEach(({ row: r }) => {
       t.area += r.area_ha || 0;
       t.personDays += r.person_days || 0;
+      t.paid += r.labour_paid || 0;
       t.inputs += r.inputs || 0;
       t.total += r.total_cost || 0;
       t.harvest += r.harvest_qty || 0;
@@ -125,6 +128,7 @@ export function CostsTable({
         </td>
         <td className={NUM}>{ha(r.area_ha)}</td>
         <td className={NUM}>{qty(r.person_days || 0, 0)}</td>
+        {showPaid && <Money v={r.labour_paid ?? null} testId={`paid-${r.unit}`} />}
         {canSeePay && (
           <>
             <Money v={r.inputs} />
@@ -163,6 +167,11 @@ export function CostsTable({
             <th className={head}>Block</th>
             <th className={hr}>{areaLabel}</th>
             <th className={hr}>Person-days</th>
+            {showPaid && (
+              <th className={hr} title="What Work Management paid the casual workers for this work">
+                Paid by WM
+              </th>
+            )}
             {canSeePay && (
               <>
                 <th className={hr}>Inputs</th>
@@ -185,6 +194,7 @@ export function CostsTable({
             <td className="px-3 py-2.5">Total</td>
             <td className={NUM}>{ha(totals.area)}</td>
             <td className={NUM}>{qty(totals.personDays, 0)}</td>
+            {showPaid && <td className={NUM}>{kes(totals.paid)}</td>}
             {canSeePay && (
               <>
                 <td className={NUM}>{kes(totals.inputs)}</td>

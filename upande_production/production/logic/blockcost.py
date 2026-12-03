@@ -2,8 +2,9 @@
 
 Everything done on a block is charged to its cost centre. SCP's chemical plan issues stock against the
 cost centre whose name equals the *block warehouse* name, so the block's warehouse and cost centre must
-carry the same name (`links` checks it). Labour is shown as work (quantities, workers, person-days), not
-money: production keeps no pay (Work Management does). ERPNext v16 keeps one account and one amount on a Budget (no Budget Account table), with a
+carry the same name (`links` checks it). Labour is shown as work (quantities, workers, person-days) and, money,
+only as what Work Management actually paid for that work (`wm_pay`, read live, shown to pay viewers): production
+sets no rate and computes no pay. ERPNext v16 keeps one account and one amount on a Budget (no Budget Account table), with a
 fiscal year range, so a block's ERP budget is the sum of its submitted Budgets overlapping the fiscal year.
 """
 
@@ -11,7 +12,7 @@ import frappe
 from frappe import _
 from frappe.utils import flt, getdate, today
 
-from upande_production.production.logic import analytics
+from upande_production.production.logic import analytics, wm_pay
 from upande_production.production.logic.analytics import merge_uoms
 
 
@@ -66,10 +67,11 @@ def erp_budget(cost_center: str | None, fiscal_year: str | None = None) -> float
 	return flt(row[0][0]) if row and row[0][0] else 0.0
 
 
-def actual_this_fy(units, ccs, fy=None) -> float:
+def actual_this_fy(units, ccs, fy=None, with_wm_pay=True) -> float:
 	"""What a block (or group) has cost in the current fiscal year, to compare with its ERP budget: setup
-	costs posted in the year + running GL expense (no Harvesting receipt, no capital accounts). Raw number:
-	callers that gate money hide it with `_pay`."""
+	costs posted in the year + running GL expense (no Harvesting receipt, no capital accounts) + what Work
+	Management paid for the work on it (when installed). Raw number: callers that gate money hide it with `_pay`,
+	or pass with_wm_pay=False for a viewer who may not see pay."""
 	from upande_production.production.logic import breakeven, establishment  # they import this module
 	fy = fy or fiscal_year_range()
 	if not fy:
@@ -78,6 +80,8 @@ def actual_this_fy(units, ccs, fy=None) -> float:
 	capital = breakeven._capital_accounts()
 	for cc in ccs:
 		total += sum(v for d, v in breakeven._gl_events(cc, capital) if fy[1] <= getdate(d) <= fy[2])
+	if units and with_wm_pay:
+		total += wm_pay.total(list(units), fy[1], fy[2])
 	return total
 
 
@@ -99,8 +103,9 @@ def _scope(unit: str):
 	return [s.name for s in subs], ccs, area
 
 
-def _labour(units, frm, to):
-	"""Approved work per operation: quantity per UOM, distinct workers and person-days, most person-days first."""
+def _labour(units, frm, to, paid=None):
+	"""Approved work per operation: quantity per UOM, distinct workers, person-days and (`paid`: operation ->
+	amount, or None to leave it out) what Work Management paid for it; most person-days first."""
 	rows = frappe.db.sql("""select w.operation, o.operation_name, w.uom, sum(w.qty)
 		from `tabCasual Labour Work` w left join `tabField Operation` o on o.name = w.operation
 		where w.docstatus = 1 and w.unit in %(u)s and w.work_date between %(f)s and %(t)s
@@ -114,9 +119,16 @@ def _labour(units, frm, to):
 		where docstatus = 1 and unit in %(u)s and work_date between %(f)s and %(t)s group by operation""",
 		{"u": tuple(units), "f": frm, "t": to})}
 	out = [{"operation": o["operation"], "operation_name": o["operation_name"], "qty_by_uom": merge_uoms(o["parts"]),
-		"workers": counts.get(o["operation"], (0, 0))[0], "person_days": counts.get(o["operation"], (0, 0))[1]}
+		"workers": counts.get(o["operation"], (0, 0))[0], "person_days": counts.get(o["operation"], (0, 0))[1],
+		"paid": round(paid.get(o["operation"], 0), 2) if paid is not None else None}
 		for o in ops.values()]
-	return sorted(out, key=lambda r: (-r["person_days"], r["operation_name"]))
+	# work WM's own users recorded (no production rows): its paid amount still shows, under its activity
+	for op, amount in (paid or {}).items():
+		if op not in ops and amount:
+			label = frappe.db.get_value("Field Operation", op, "operation_name") if op else None
+			out.append({"operation": op, "operation_name": label or op or _("Other work (Work Management)"),
+				"qty_by_uom": [], "workers": 0, "person_days": 0, "paid": round(amount, 2)})
+	return sorted(out, key=lambda r: (-r["person_days"], -(r["paid"] or 0), r["operation_name"]))
 
 
 def _person_days(units, frm, to) -> int:
@@ -159,17 +171,22 @@ def _other(ccs, frm, to):
 	return [{"account": acc, "amount": round(flt(amt), 2)} for acc, amt in rows if flt(amt)]
 
 
-def breakdown(unit: str, from_date, to_date) -> dict:
+def breakdown(unit: str, from_date, to_date, can_see_pay=None) -> dict:
+	"""Labour (person-days, and what Work Management paid: None when WM is not installed or the viewer may not see
+	pay), inputs and other costs on a block or group. The total is WM-paid labour + inputs + other."""
 	frm, to = analytics._range(from_date, to_date)
 	units, ccs, area = _scope(unit)
-	labour = _labour(units, frm, to)
+	pay = analytics._see_pay(can_see_pay)
+	paid = wm_pay.by_operation(units, frm, to) if pay and wm_pay.available() else None
+	labour = _labour(units, frm, to, paid)
 	inputs = _inputs(ccs, frm, to, area)
 	other = _other(ccs, frm, to)
+	lab_total = round(sum(paid.values()), 2) if paid is not None else None
 	inp_total = round(sum(r["amount"] for r in inputs), 2)
 	oth_total = round(sum(r["amount"] for r in other), 2)
-	total = round(inp_total + oth_total, 2)
-	actual = actual_this_fy(units, ccs)
+	total = round((lab_total or 0) + inp_total + oth_total, 2)
+	actual = actual_this_fy(units, ccs, with_wm_pay=pay)
 	return {"unit": unit, "area_ha": area, "labour": labour, "inputs": inputs, "other": other,
-		"totals": {"person_days": _person_days(units, frm, to), "inputs": inp_total, "other": oth_total,
-			"total": total, "per_ha": round(total / area, 2) if area else 0},
+		"totals": {"person_days": _person_days(units, frm, to), "labour_paid": lab_total, "inputs": inp_total,
+			"other": oth_total, "total": total, "per_ha": round(total / area, 2) if area else 0},
 		"budget": {"erp_budget": round(sum(erp_budget(cc) for cc in ccs), 2), "actual_this_fy": round(actual, 2)}}
