@@ -7,14 +7,14 @@ from upande_production.production.logic import rules, task_approval, wm_bridge
 STATUSES = ("Open", "In Progress", "Done", "Partly Done", "Skipped")
 
 
-def _insert_vaw(entry, work_date, unit, operation, uom, rate, cycle=None, plan=None, plan_task=None, stamp=None):
+def _insert_vaw(entry, work_date, unit, operation, uom, cycle=None, plan=None, plan_task=None, stamp=None):
 	qty = float(entry.get("qty") or 0)
 	if qty <= 0:
 		frappe.throw(_("Quantity must be greater than zero"), frappe.ValidationError)
 	doc = frappe.get_doc({
 		"doctype": "Casual Labour Work", "work_date": work_date, "employee": entry.get("employee"),
 		"plan": plan, "plan_task": plan_task, "unit": unit, "cycle": cycle, "operation": operation,
-		"qty": qty, "uom": uom, "rate": rate,
+		"qty": qty, "uom": uom,
 		"approval_status": "Pending", "submitted_by": frappe.session.user, **(stamp or {}),
 	})
 	doc.insert()  # stays a draft: it counts only once a manager approves (submits) it
@@ -78,7 +78,7 @@ def record_task_work(plan, task, status, entries, note="", work_date=None, overr
 	if status in ("Done", "Partly Done") and not entries and not frappe.db.exists(
 		"Casual Labour Work", {"plan": plan, "plan_task": row.name, "docstatus": ("<", 2)}
 	):
-		# Done with nobody recorded has no quantity and no one to pay (the mobile app asks the same).
+		# Done with nobody recorded has no quantity and nobody who did it (the mobile app asks the same).
 		frappe.throw(_("Record who did the work before marking it {0}.").format(_(status)),
 			frappe.ValidationError)
 	work_date = work_date or today()
@@ -112,7 +112,7 @@ def record_task_work(plan, task, status, entries, note="", work_date=None, overr
 		# Work Management decides this work: its planner must be approved and the crew on its assignment
 		asg = wm_bridge.before_task_work(doc, row, [e.get("employee") for e in entries], override_reason)
 	names = [
-		_insert_vaw(e, work_date, row.unit, row.operation, row.uom, row.rate, row.cycle, plan, row.name, stamp)
+		_insert_vaw(e, work_date, row.unit, row.operation, row.uom, row.cycle, plan, row.name, stamp)
 		for e in entries
 	]
 	wm_out = {}
@@ -136,13 +136,13 @@ def record_task_work(plan, task, status, entries, note="", work_date=None, overr
 def record_unplanned_work(unit, operation, entries, work_date, note="", override_reason=None) -> list[str]:
 	work_date = work_date or today()
 	stamp = rules.enforce(rules.check(unit=unit, operation=operation, on_date=work_date), override_reason)
-	op = frappe.db.get_value("Field Operation", operation, ["work_uom", "default_rate"], as_dict=True)
+	work_uom = frappe.db.get_value("Field Operation", operation, "work_uom")
 	asg = None
 	if wm_bridge.active() and entries:
 		asg = wm_bridge.before_unplanned_work(unit, operation, [e.get("employee") for e in entries], work_date,
 			sum(float(e.get("qty") or 0) for e in entries), override_reason)
 	names = [
-		_insert_vaw(e, work_date, unit, operation, op.work_uom, op.default_rate, stamp=stamp)
+		_insert_vaw(e, work_date, unit, operation, work_uom, stamp=stamp)
 		for e in entries
 	]
 	if asg and names:

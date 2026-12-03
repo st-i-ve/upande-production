@@ -96,10 +96,10 @@ def seed_masters():
 			_insert({"doctype": "Customer", "customer_name": cust, "customer_type": "Company",
 				"customer_group": "Commercial", "territory": "Kenya"})
 	for crop, ops in DEMO["operations"].items():
-		for name, uom, rate, cat, harvest in ops:
+		for name, uom, cat, harvest in ops:
 			if not frappe.db.exists("Field Operation", {"crop": crop, "operation_name": name}):
 				_insert({"doctype": "Field Operation", "crop": crop, "operation_name": name,
-					"category": cat, "work_uom": uom, "default_rate": rate, "is_harvest": harvest})
+					"category": cat, "work_uom": uom, "is_harvest": harvest})
 	for pname, (crop, item, steps) in DEMO["protocols"].items():
 		if frappe.db.exists("Production Protocol", pname):
 			continue
@@ -133,7 +133,7 @@ def seed_activities():
 				continue
 			color = free.pop(0) if free else palette[C["Field Operation"] % len(palette)]
 			_insert({"doctype": "Field Operation", "crop": crop, "operation_name": name, "category": cat,
-				"work_uom": uom if frappe.db.exists("UOM", uom) else None, "default_rate": 0,
+				"work_uom": uom if frappe.db.exists("UOM", uom) else None,
 				"is_harvest": 0, "activity_type": typ, "color": color})
 	frappe.db.commit()
 

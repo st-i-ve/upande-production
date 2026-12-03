@@ -13,7 +13,6 @@
     <div class="ctl">
       <div><label for="crew">Crew available</label><input id="crew" type="number" value="60" min="0"></div>
       <div><label for="days">Picking days / week</label><input id="days" type="number" value="5" min="1" max="7"></div>
-      <div><label for="pay">Pay / picker-day</label><input id="pay" type="number" value="500" min="0"></div>
     </div>
   </div>
 
@@ -100,7 +99,6 @@ function render(d) {
   var s = d.summary || {};
   var rows = d.rows || [];
   var crew = val("crew");
-  var pay = val("pay");
 
   document.getElementById("sub").textContent = rows.length
     ? s.weeks + " picking weeks · " + fmtT(s.total_kg) + " · " + fmt(s.total_crates) + " crates · " +
@@ -117,8 +115,6 @@ function render(d) {
                        : (crew ? "your " + fmt(crew) + " cover every week" : "set a crew size to check") },
     { l: "Picker-days", v: s.total_picker_days ? fmt(s.total_picker_days) : "—",
       h: "whole season, at " + d.days_per_week + " days a week" },
-    { l: "Wage bill", v: s.wage_cost ? "KES " + fmt(s.wage_cost) : "—",
-      h: pay ? "at " + fmt(pay) + " a picker-day" : "set a pay rate" },
     { l: "Cannot staff", v: d.unscheduled_kg ? fmtT(d.unscheduled_kg) : "—",
       h: d.unscheduled_kg ? (d.unscheduled || []).length + " block(s) with no pick date"
                           : "every block has a pick date" }
@@ -134,7 +130,7 @@ function render(d) {
   document.getElementById("weeks").innerHTML = rows.length
     ? "<thead><tr><th>Week</th><th class='num'>Kg</th><th class='num'>Crates</th>" +
       "<th class='num'>Picker-days</th><th class='num'>Pickers</th><th>Vs crew</th>" +
-      "<th class='num'>Wages</th><th class='num'>Per kg</th><th>Blocks</th>" +
+      "<th>Blocks</th>" +
       "</tr></thead><tbody>" +
       rows.map(function (r) {
         var over = r.shortfall != null && r.shortfall > 0;
@@ -145,8 +141,6 @@ function render(d) {
           (r.shortfall == null ? "<span class='muted'>set a crew size</span>"
             : over ? "<span class='pill pill--short'>" + fmt(r.shortfall) + " short</span>"
                    : "<span class='pill pill--idle'>" + fmt(-r.shortfall) + " spare</span>") +
-          "</td><td class='num'>" + (r.wage_cost ? fmt(r.wage_cost) : "—") +
-          "</td><td class='num'>" + (r.cost_per_kg ? r.cost_per_kg.toFixed(2) : "—") +
           "</td><td class='muted'>" + esc((r.blocks || []).slice(0, 3).join(", ")) +
           ((r.blocks || []).length > 3 ? " +" + (r.blocks.length - 3) : "") + "</td></tr>";
       }).join("") + "</tbody>"
@@ -192,8 +186,7 @@ function render(d) {
 }
 
 function load() {
-  api("upande_production.api.avocadolabour.get_labour_plan", { crew_available: val("crew"), days_per_week: val("days"),
-                           pay_per_day: val("pay") })
+  api("upande_production.api.avocadolabour.get_labour_plan", { crew_available: val("crew"), days_per_week: val("days") })
     .then(render)
     .catch(function (e) {
       document.getElementById("err").innerHTML = "<div class='err'>" + esc(e.message) + "</div>";
@@ -201,7 +194,7 @@ function load() {
     });
 }
 
-["crew", "days", "pay"].forEach(function (id) {
+["crew", "days"].forEach(function (id) {
   document.getElementById(id).addEventListener("change", load);
 });
 load();

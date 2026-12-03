@@ -1,14 +1,12 @@
 import { useEffect, useRef, useState } from "react";
-import { CalendarClock, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import { FilterSelect } from "@/components/FilterSelect";
 import { useToast } from "@/components/Toast";
-import { RatePeriodsDialog } from "@/components/settings/RatePeriodsDialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { saveOperation, type Row } from "@/lib/api";
 import { isError } from "@/lib/frappe";
-import { kes } from "@/lib/format";
 import { cn, matchesQuery } from "@/lib/utils";
 
 /** Operation categories: the same list the activity rules use. */
@@ -24,7 +22,6 @@ interface Draft {
   operation_name: string;
   category: string;
   work_uom: string;
-  default_rate: string;
   daily_target: string;
   target_uom: string;
   is_harvest: boolean;
@@ -39,7 +36,6 @@ function toDraft(r: Row): Draft {
     operation_name: String(r.operation_name ?? ""),
     category: String(r.category ?? ""),
     work_uom: String(r.work_uom ?? ""),
-    default_rate: r.default_rate == null ? "" : String(r.default_rate),
     daily_target: r.daily_target ? String(r.daily_target) : "",
     target_uom: String(r.target_uom ?? ""),
     is_harvest: !!Number(r.is_harvest ?? 0),
@@ -52,7 +48,6 @@ const same = (a: Draft, b: Draft) =>
   a.operation_name === b.operation_name &&
   a.category === b.category &&
   a.work_uom === b.work_uom &&
-  a.default_rate === b.default_rate &&
   a.daily_target === b.daily_target &&
   a.target_uom === b.target_uom &&
   a.is_harvest === b.is_harvest &&
@@ -62,15 +57,13 @@ const same = (a: Draft, b: Draft) =>
 const TH = "px-3 py-2.5 font-medium";
 
 /**
- * Operations and their default rates. Editable inline when `canEdit`, one Save
- * per row; read-only text otherwise. The rate column is left out entirely when
- * the viewer may not see pay.
+ * Operations: work unit, daily target and type. Editable inline when `canEdit`, one Save
+ * per row; read-only text otherwise. No rates: Work Management prices the work.
  */
 export function OperationsTable({
   crop,
   rows,
   canEdit,
-  canSeePay,
   onSaved,
   query = "",
   category = "",
@@ -80,14 +73,12 @@ export function OperationsTable({
   crop: string;
   rows: Row[];
   canEdit: boolean;
-  canSeePay: boolean;
   onSaved: () => void;
 }) {
   const toast = useToast();
   const [drafts, setDrafts] = useState<Draft[]>(() => rows.map(toDraft));
   const [fresh, setFresh] = useState<Draft[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
-  const [periods, setPeriods] = useState<Draft | null>(null);
   const counter = useRef(0);
 
   // A re-read from the server replaces the saved rows; unsaved new rows stay.
@@ -104,7 +95,7 @@ export function OperationsTable({
   const add = () => {
     counter.current += 1;
     setFresh((f) => [
-      { key: `new-${counter.current}`, operation_name: "", category: "Other", work_uom: "", default_rate: "", daily_target: "", target_uom: "", is_harvest: false, activity_type: "Cultural", color: "" },
+      { key: `new-${counter.current}`, operation_name: "", category: "Other", work_uom: "", daily_target: "", target_uom: "", is_harvest: false, activity_type: "Cultural", color: "" },
       ...f,
     ]);
   };
@@ -120,8 +111,7 @@ export function OperationsTable({
       activity_type: d.activity_type || "Cultural",
       color: d.color || undefined,
     };
-    if (canSeePay && d.default_rate !== "") payload.default_rate = Number(d.default_rate);
-    // A daily target is a yardstick for casual labour (never changes pay); blank clears it.
+    // A daily target is a yardstick for casual labour; blank clears it.
     payload.daily_target = d.daily_target === "" ? 0 : Number(d.daily_target);
     payload.target_uom = d.target_uom.trim() || undefined;
     if (d.name) payload.name = d.name;
@@ -144,15 +134,10 @@ export function OperationsTable({
   const nothingMatches = everything.length > 0 && all.length === 0;
   const emptyText = nothingMatches ? "No activities match these filters." : "No operations defined for this crop yet.";
 
-  const dialog = periods?.name && (
-    <RatePeriodsDialog operation={periods.name} operationName={periods.operation_name} workUom={periods.work_uom} canEdit={canEdit} onClose={() => setPeriods(null)} />
-  );
-
   if (!canEdit) {
     return all.length === 0 ? (
       <p className="px-1 py-6 text-center text-[13px] text-[var(--sd-muted)]">{emptyText}</p>
     ) : (
-      <>
       <div className="overflow-x-auto rounded-[var(--sd-radius-lg)] border border-[var(--sd-line)]">
         <table className="w-full min-w-[48rem] text-[13px]">
           <thead>
@@ -162,10 +147,8 @@ export function OperationsTable({
               <th className={TH}>Colour</th>
               <th className={TH}>Category</th>
               <th className={TH}>Work unit</th>
-              {canSeePay && <th className={`${TH} text-right`}>Rate per unit</th>}
               <th className={`${TH} text-right`}>Daily target</th>
               <th className={TH}>Harvest</th>
-              {canSeePay && <th className={TH} />}
             </tr>
           </thead>
           <tbody>
@@ -178,23 +161,15 @@ export function OperationsTable({
                 </td>
                 <td className="px-3 py-2.5 text-[var(--sd-muted)]">{d.category || "—"}</td>
                 <td className="px-3 py-2.5 text-[var(--sd-muted)]">{d.work_uom || "—"}</td>
-                {canSeePay && <td className="px-3 py-2.5 text-right tabular-nums">{kes(d.default_rate === "" ? null : Number(d.default_rate))}</td>}
                 <td className="px-3 py-2.5 text-right tabular-nums text-[var(--sd-muted)]">
                   {d.daily_target ? `${d.daily_target} ${d.target_uom || d.work_uom}`.trim() : "—"}
                 </td>
                 <td className="px-3 py-2.5 text-[var(--sd-muted)]">{d.is_harvest ? "Yes" : "No"}</td>
-                {canSeePay && (
-                  <td className="px-3 py-2.5 text-right">
-                    <RateButton d={d} onOpen={setPeriods} />
-                  </td>
-                )}
               </tr>
             ))}
           </tbody>
         </table>
       </div>
-      {dialog}
-      </>
     );
   }
 
@@ -209,7 +184,7 @@ export function OperationsTable({
         <p className="px-1 py-6 text-center text-[13px] text-[var(--sd-muted)]">{emptyText}</p>
       ) : (
         <div className="overflow-x-auto rounded-[var(--sd-radius-lg)] border border-[var(--sd-line)]">
-          <table className="w-full min-w-[78rem] text-[13px]">
+          <table className="w-full min-w-[68rem] text-[13px]">
             <thead>
               <tr className="border-b border-[var(--sd-line)] text-left text-[11px] uppercase tracking-[0.1em] text-[var(--sd-quiet)]">
                 <th className={TH}>Operation</th>
@@ -217,10 +192,8 @@ export function OperationsTable({
                 <th className={TH}>Colour</th>
                 <th className={TH}>Category</th>
                 <th className={TH}>Work unit</th>
-                {canSeePay && <th className={`${TH} text-right`}>Rate per unit (KES)</th>}
                 <th className={`${TH} text-right`}>Daily target</th>
                 <th className={TH}>Harvest</th>
-                {canSeePay && <th className={TH} />}
                 <th className={TH} />
               </tr>
             </thead>
@@ -246,11 +219,6 @@ export function OperationsTable({
                     <td className="px-3 py-2">
                       <Input aria-label="Work unit" className="h-8 w-28" value={d.work_uom} onChange={(e) => patch(d.key, { work_uom: e.target.value })} />
                     </td>
-                    {canSeePay && (
-                      <td className="px-3 py-2 text-right">
-                        <Input aria-label="Default rate" type="number" min="0" inputMode="decimal" className="ml-auto h-8 w-28 text-right tabular-nums" value={d.default_rate} onChange={(e) => patch(d.key, { default_rate: e.target.value })} />
-                      </td>
-                    )}
                     <td className="px-3 py-2 text-right">
                       <div className="flex items-center justify-end gap-1.5">
                         <Input aria-label="Daily target" type="number" min="0" inputMode="decimal" placeholder="none" className="h-8 w-20 text-right tabular-nums" value={d.daily_target} onChange={(e) => patch(d.key, { daily_target: e.target.value })} />
@@ -260,11 +228,6 @@ export function OperationsTable({
                     <td className="px-3 py-2">
                       <Switch aria-label="Harvest operation" checked={d.is_harvest} onCheckedChange={(v) => patch(d.key, { is_harvest: v })} />
                     </td>
-                    {canSeePay && (
-                      <td className="px-3 py-2 text-right">
-                        {d.name && <RateButton d={d} onOpen={setPeriods} />}
-                      </td>
-                    )}
                     <td className="px-3 py-2 text-right">
                       <Button size="sm" variant="outline" className="h-8 rounded-full px-3 text-[12px]" disabled={!dirty || !valid || busy === d.key} onClick={() => save(d)} aria-label={`Save ${d.operation_name || "new operation"}`}>
                         {busy === d.key ? "Saving…" : "Save"}
@@ -277,15 +240,6 @@ export function OperationsTable({
           </table>
         </div>
       )}
-      {dialog}
     </div>
-  );
-}
-
-function RateButton({ d, onOpen }: { d: Draft; onOpen: (d: Draft) => void }) {
-  return (
-    <Button size="sm" variant="ghost" className="h-8 rounded-full px-3 text-[12px]" onClick={() => onOpen(d)} aria-label={`Rate periods for ${d.operation_name}`}>
-      <CalendarClock className="mr-1 h-3.5 w-3.5" /> Rate periods
-    </Button>
   );
 }

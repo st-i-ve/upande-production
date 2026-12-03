@@ -5,7 +5,7 @@
  * check `isError(r)` first. Units are in the field names: `_kg` kilograms, `_kes`
  * Kenya shillings, `_pct` percent (0-100), `_ha` hectares. Tonnes are a display
  * choice and never on the wire. Weeks are the Monday as `YYYY-MM-DD`.
- * Money tied to pay (`wage_*`, `pay_per_day_kes`) is null unless the caller may see pay.
+ * No pay figures: picker productivity is planning; Work Management keeps wages.
  * `section` is the page's section (Production Section name): the server reads that section's
  * tree yield model, and only guesses when a site has exactly one section with the model.
  */
@@ -395,8 +395,6 @@ export interface CrewWeek {
   /** Positive = people to find, negative = spare. null when no crew set. */
   shortfall: number | null;
   pct_of_crew: number | null;
-  wage_cost: number | null;
-  cost_per_kg: number | null;
   blocks: string[];
   pct_kg_measured: number | null;
 }
@@ -412,7 +410,6 @@ export interface CrewSummary {
   worst_shortfall?: number;
   first_short_week?: ISODate | null;
   idle_weeks?: number;
-  wage_cost?: number | null;
 }
 
 export interface OutlookAlert {
@@ -619,15 +616,12 @@ export interface PickingPlan {
   farms: string[];
   crew_available: number;
   days_per_week: number;
-  pay_per_day_kes: number | null;
-  can_see_pay: boolean;
   kg_per_crate: number;
   summary: CrewSummary;
   kpis: {
     peak_week: { pickers: number | undefined; week: ISODate | undefined };
     weeks_short: { weeks: number | undefined; first_week: ISODate | null | undefined; worst_shortfall_pickers: number | undefined };
     picker_days: { total: number | undefined; days_per_week: number };
-    wage_bill_kes: number | null | undefined;
     cannot_staff: { kg: number; blocks: number };
   };
   weeks: PlanWeek[];
@@ -649,7 +643,6 @@ export const getPickingPlan = (a: {
   week?: ISODate;
   crew_available?: number;
   days_per_week?: number;
-  pay_per_day?: number;
 } = {}) => rpc<PickingPlan>("picking_plan", clean(a));
 
 // -- Dry Matter --------------------------------------------------------------------

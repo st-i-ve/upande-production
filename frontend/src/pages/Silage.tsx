@@ -106,7 +106,6 @@ export function Silage() {
               </thead>
               <tbody>
                 {cycles.map((c) => {
-                  const labour = c.cost.labour == null ? null : c.cost.labour + (c.cost.casual_labour ?? 0);
                   return (
                     <tr key={c.name} className={`${BODY_ROW} cursor-pointer hover:bg-[var(--sd-bg-soft)]`} onClick={() => setOpenName(c.name)}
                       data-testid={`silage-row-${c.name}`}>
@@ -116,7 +115,7 @@ export function Silage() {
                       <td className={TD}><StatusChip status={c.status} /></td>
                       <td className={TDR}>{kes(c.cost.inputs)}</td>
                       <td className={TDR}>{kes(c.cost.diesel)}</td>
-                      <td className={TDR}>{kes(labour)}</td>
+                      <td className={TDR}>{kes(c.cost.labour)}</td>
                       <td className={`${TDR} font-semibold`}>{kes(c.cost.total)}</td>
                       <td className={TDR}>{c.ensiled_kg > 0 ? `${qty(c.ensiled_kg)} kg` : "—"}</td>
                       <td className={TDR}>{perKgLabel(c.cost_per_kg)}</td>
@@ -178,7 +177,7 @@ export function Silage() {
       )}
       {data && (
         <CycleDialog name={openName} onOpenChange={(o) => !o && setOpenName(null)} options={data.options}
-          canEdit={data.can_edit} canClose={data.can_close} onChanged={load} />
+          canEdit={data.can_edit} canClose={data.can_close} canSeePay={data.can_see_pay} onChanged={load} />
       )}
     </PageShell>
   );

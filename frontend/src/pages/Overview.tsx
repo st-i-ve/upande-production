@@ -23,7 +23,7 @@ import {
 import { cycleFlags, getOverview, type CycleFlagRow, type Overview as OverviewData } from "@/lib/api";
 import { cropUsesCycles, pluralise, useCurrentCrop, viewLabel } from "@/lib/crops";
 import { isError } from "@/lib/frappe";
-import { kes, qty } from "@/lib/format";
+import { qty } from "@/lib/format";
 import { getOverviewExtras, type BlockExtra, type OverviewExtras } from "@/lib/overview-api";
 import { routeHash } from "@/lib/router";
 import { useCropScope } from "@/lib/crop-scope";
@@ -35,7 +35,6 @@ import { labourWords } from "../lib/labour-term";
  *  four weeks of forecast, and where each unit stands. */
 export function Overview() {
   const crop = useCurrentCrop();
-  const { boot } = crop;
   // The crop switcher: one crop's blocks and harvest, or all (null). The tiles and panels from the server stay section-wide.
   const { fieldCrop: scope, current: scopedCrop } = useCropScope();
   const toast = useToast();
@@ -138,15 +137,13 @@ export function Overview() {
           goodDirection="down"
           loading={waiting}
         />
-        {boot.can_see_pay && (
-          <KpiCard
-            label="Labour this month"
-            value={t ? kes(t.labour_cost_mtd) : "—"}
-            hint={`${labourWords().singular} pay, month to date`}
-            series={trend?.some((w) => w.labour != null) ? series((w) => w.labour ?? 0) : undefined}
-            loading={waiting}
-          />
-        )}
+        <KpiCard
+          label="Person-days this month"
+          value={t ? qty(t.person_days_mtd) : "—"}
+          hint={`${labourWords().singular} work approved, month to date`}
+          series={trend?.length ? series((w) => w.person_days ?? 0) : undefined}
+          loading={waiting}
+        />
         <KpiCard
           label="Harvest this season"
           value={t ? (withCrops ? cropTotalsText(byCrop, qty) || "—" : `${qty(t.harvest_qty_season)} ${uom}`) : "—"}
@@ -206,12 +203,12 @@ export function Overview() {
             </Panel>
           </>
         )}
-        {!withCrops && hasGroupFigures(groups, !!boot.can_see_pay) && (
+        {!withCrops && hasGroupFigures(groups) && (
           <Panel
             title={`By ${(crop.parent_unit_label || "section").toLowerCase()}`}
             hint={`This season per hectare, so a small ${(crop.parent_unit_label || "section").toLowerCase()} compares fairly with a big one.`}
           >
-            <GroupComparison blocks={blocks} groupLabel={crop.parent_unit_label || "Section"} uom={uom} canSeePay={!!boot.can_see_pay} color={accent} />
+            <GroupComparison blocks={blocks} groupLabel={crop.parent_unit_label || "Section"} uom={uom} color={accent} />
           </Panel>
         )}
         <Panel title="Upcoming tasks" hint="Open work due soonest.">
@@ -279,7 +276,6 @@ export function Overview() {
             <BlockTable
               blocks={shown}
               extras={extraByUnit}
-              canSeePay={boot.can_see_pay}
               uom={uom}
               cropUnits={withCrops ? data.field_crops : undefined}
               unitLabel={crop.unit_label}

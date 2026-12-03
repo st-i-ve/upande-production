@@ -11,19 +11,19 @@ DEMO = {
 	],
 	"uoms": ["Kg", "Hectare", "Tree", "Crate", "Bed", "Plant"],
 	"items": ["Hass Avocado", "Fuerte Avocado", "Potatoes", "Cabbage", "Onion", "Passion Fruit", "Maize"],
-	# crop -> [(operation, work_uom, default_rate, category, is_harvest)]
+	# crop -> [(operation, work_uom, category, is_harvest)]
 	"operations": {
 		"Avocado": [
-			("Pruning", "Tree", 25, "Pruning", 0), ("Fertiliser Application", "Tree", 10, "Fertilising", 0),
-			("Irrigation Check", "Hectare", 150, "Irrigation", 0), ("Weeding", "Hectare", 1200, "Weeding", 0),
-			("Fruit Count", "Tree", 5, "Other", 0), ("Harvest Picking", "Crate", 30, "Harvesting", 1),
-			("Spraying", "Hectare", 600, "Spraying", 0),
+			("Pruning", "Tree", "Pruning", 0), ("Fertiliser Application", "Tree", "Fertilising", 0),
+			("Irrigation Check", "Hectare", "Irrigation", 0), ("Weeding", "Hectare", "Weeding", 0),
+			("Fruit Count", "Tree", "Other", 0), ("Harvest Picking", "Crate", "Harvesting", 1),
+			("Spraying", "Hectare", "Spraying", 0),
 		],
 		"Fruits & Vegetables": [
-			("Land Preparation", "Hectare", 2500, "Other", 0), ("Planting", "Bed", 60, "Other", 0),
-			("Weeding", "Bed", 40, "Weeding", 0), ("Top Dressing", "Bed", 35, "Fertilising", 0),
-			("Spraying", "Hectare", 600, "Spraying", 0), ("Harvest", "Crate", 25, "Harvesting", 1),
-			("Passion Pruning", "Plant", 8, "Pruning", 0),
+			("Land Preparation", "Hectare", "Other", 0), ("Planting", "Bed", "Other", 0),
+			("Weeding", "Bed", "Weeding", 0), ("Top Dressing", "Bed", "Fertilising", 0),
+			("Spraying", "Hectare", "Spraying", 0), ("Harvest", "Crate", "Harvesting", 1),
+			("Passion Pruning", "Plant", "Pruning", 0),
 		],
 	},
 	# protocol -> (crop, item, [(operation, day_offset, repeat_every, repeat_count, planned_qty)])

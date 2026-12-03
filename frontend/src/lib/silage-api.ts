@@ -2,8 +2,8 @@
  * Typed client for `upande_production.api.silage`: silage cycles, their cost and the pit stock.
  *
  * Every function resolves to an `Envelope<T>` (data, or `{error}`); nothing throws, check `isError(r)`.
- * Labour figures (`labour`, `casual_labour`, an activity's `day_rate` / `labour_cost`) are null when the
- * caller cannot see pay. `cost_per_kg` is null until kilos are ensiled.
+ * Labour figures (`labour`, an activity's typed `labour_cost`) are null when the caller cannot see pay.
+ * There are no day rates and no casual labour pay here: Work Management keeps rates and pay. `cost_per_kg` is null until kilos are ensiled.
  */
 
 import { call, type Envelope } from "@/lib/frappe";
@@ -13,13 +13,12 @@ const rpc = <T>(name: string, args: Record<string, unknown> = {}): Promise<Envel
   call<T>(PREFIX + name, args);
 
 export type SilageStatus = "Planned" | "Growing" | "Harvesting" | "Ensiled" | "Closed" | "Cancelled";
-export type CostKind = "inputs" | "diesel" | "labour" | "casual_labour";
+export type CostKind = "inputs" | "diesel" | "labour";
 
 export interface SilageCost {
   inputs: number;
   diesel: number;
   labour: number | null;
-  casual_labour: number | null;
   total: number;
 }
 
@@ -58,7 +57,6 @@ export interface ActivityRow {
   date: string;
   activity: string;
   workers: number | null;
-  day_rate: number | null;
   labour_cost: number | null;
   notes: string | null;
 }
@@ -92,7 +90,6 @@ export interface AllocationRow {
 
 export interface SilageCycleDetail extends SilageCycle {
   notes: string | null;
-  include_casual_labour: 0 | 1;
   activity_rows: ActivityRow[];
   inputs: InputRow[];
   draft_inputs: string[];
@@ -132,8 +129,6 @@ export interface SilageOptions {
   warehouses: string[];
   input_warehouse: string | null;
   pit_warehouse: string | null;
-  /** The settings day rate per worker; null when the caller cannot see pay. */
-  day_rate: number | null;
 }
 
 export interface SilagePage {
@@ -166,7 +161,6 @@ export interface CycleInput {
   pit_warehouse?: string;
   silage_item?: string;
   ensiled_kg?: number;
-  include_casual_labour?: 0 | 1;
   notes?: string;
 }
 
@@ -180,7 +174,6 @@ export const addSilageActivity = (args: {
   date: string;
   activity: string;
   workers?: number;
-  day_rate?: number;
   labour_cost?: number;
   notes?: string;
 }) => rpc<{ cycle: SilageCycleDetail }>("add_silage_activity", args);

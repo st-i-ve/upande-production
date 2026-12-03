@@ -238,7 +238,7 @@ describe("Plan supervisors view", () => {
       plan: "PLAN-1", week_start: "2026-11-16", week_end: "2026-11-22",
       tasks: [{
         name: "T1", unit: "PH1-B1", cycle: null, operation: "OP-1", operation_name: "Pruning", planned_qty: 1, done_qty: 0,
-        uom: "Tree", rate: 1, due_date: "2026-11-17", supervisor: "EMP-1", supervisor_name: "Stephene", status: "Open",
+        uom: "Tree", due_date: "2026-11-17", supervisor: "EMP-1", supervisor_name: "Stephene", status: "Open",
         deviation: null, protocol_ref: null, note: null, work: [],
       }],
     });

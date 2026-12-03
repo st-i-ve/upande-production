@@ -1,8 +1,8 @@
 """Break-even per block and per crop per farm: cumulative money in against money recovered.
 
-Costs: opening balance (setup + running to date), establishment costs, approved labour pay, and GL
-expense on the block's cost centre (excluding capital accounts, which establishment costs already
-carry, and the stock entries harvesting posts). Value: opening value recovered and Production Harvest value.
+Costs: opening balance (setup + running to date), establishment costs and GL expense on the block's cost
+centre (excluding capital accounts, which establishment costs already carry, and the stock entries harvesting
+posts). Labour pay is not counted here: production keeps no pay (Work Management does). Value: opening value recovered and Production Harvest value.
 With an opening balance, system events only count after its as_of_date (no double count).
 """
 
@@ -79,13 +79,6 @@ def _capital_accounts():
 	return out
 
 
-def _labour_events(unit):
-	rows = frappe.db.sql(
-		"""select work_date, sum(pay_value) from `tabCasual Labour Work` where docstatus = 1 and unit = %s
-		group by work_date""", (unit,))
-	return [(r[0], float(r[1] or 0)) for r in rows]
-
-
 def _gl_events(cost_center, capital):
 	if not cost_center:
 		return []
@@ -132,13 +125,13 @@ def _events(unit, crop, capital):
 
 def _events_split(unit, crop, capital):
 	"""(cost_events, value_events, running_cost_events, running_value_events). The running pair holds
-	only recurring flows (labour, GL running costs, harvest values): no opening-balance lump, no
+	only recurring flows (GL running costs, harvest values): no opening-balance lump, no
 	establishment costs. Projections read it."""
 	ob = frappe.db.get_value("Block Opening Balance", unit,
 		["as_of_date", "setup_cost", "running_costs_to_date", "value_recovered_to_date"], as_dict=True)
 	est = [(getdate(d), float(a or 0)) for _u, d, _op, a in establishment.cost_rows([unit])]
 	cc = frappe.db.get_value("Production Unit", unit, "cost_center")
-	running = [(getdate(d), a) for d, a in _labour_events(unit) + _gl_events(cc, capital)]
+	running = [(getdate(d), a) for d, a in _gl_events(cc, capital)]
 	cost = est + running
 	value = [(getdate(d), a) for d, a in _harvest_events(unit, crop)]
 	cost_ev, value_ev = [], []

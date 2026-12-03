@@ -42,7 +42,7 @@ class TestApprovalChain(IntegrationTestCase):
 			farm_type=[{"farm_type": "Has Blocks"}])
 		cls.crop = _make("Production Section", crop_name="ACH Crop", crop_key="ach-crop", unit_label="Block", yield_uom="Kg", uses_crop_cycles=1)
 		cls.op = _make("Field Operation", crop=cls.crop.name, operation_name="ACH Weeding",
-			category="Other", work_uom="Kg", default_rate=40)
+			category="Other", work_uom="Kg")
 		cls.item = _make("Item", item_code="ACH Tomato", item_name="ACH Tomato", item_group="All Item Groups",
 			stock_uom="Kg", is_stock_item=1).name
 		cls.protocol = _make("Production Protocol", protocol_name="ACH Proto", crop=cls.crop.name,
@@ -263,7 +263,7 @@ class TestApprovalChain(IntegrationTestCase):
 
 	def test_same_qty_as_string_does_not_reawait(self):
 		plan, name = self._forwarded()
-		self.assertEqual(self._edit(self.asst, name, planned_qty="5", rate="40.0").awaiting_approval, 0)
+		self.assertEqual(self._edit(self.asst, name, planned_qty="5").awaiting_approval, 0)
 
 	def test_manager_edit_does_not_reawait(self):
 		plan, name = self._forwarded()
@@ -470,7 +470,7 @@ class TestApprovalChain(IntegrationTestCase):
 		frappe.set_user(self.asst)
 		doc = frappe.get_doc("Production Work Plan", plan)
 		doc.append("tasks", {"unit": self.u2.name, "operation": self.op.name, "planned_qty": 2, "uom": "Kg",
-			"rate": 40, "due_date": self.start, "status": "Open", "assigned_by": self.mgr, "awaiting_approval": 0,
+			"due_date": self.start, "status": "Open", "assigned_by": self.mgr, "awaiting_approval": 0,
 			"forwarded_by": self.mgr})
 		doc.save()
 		frappe.set_user("Administrator")

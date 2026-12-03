@@ -60,10 +60,10 @@ export function CostsTable({
     });
 
   const totals = useMemo(() => {
-    const t = { area: 0, labour: 0, inputs: 0, total: 0, harvest: 0, revenue: 0, margin: 0 };
+    const t = { area: 0, personDays: 0, inputs: 0, total: 0, harvest: 0, revenue: 0, margin: 0 };
     tree.forEach(({ row: r }) => {
       t.area += r.area_ha || 0;
-      t.labour += r.labour || 0;
+      t.personDays += r.person_days || 0;
       t.inputs += r.inputs || 0;
       t.total += r.total_cost || 0;
       t.harvest += r.harvest_qty || 0;
@@ -124,9 +124,9 @@ export function CostsTable({
           )}
         </td>
         <td className={NUM}>{ha(r.area_ha)}</td>
+        <td className={NUM}>{qty(r.person_days || 0, 0)}</td>
         {canSeePay && (
           <>
-            <Money v={r.labour} />
             <Money v={r.inputs} />
             <Money v={r.total_cost} />
             <Money v={r.cost_per_ha} />
@@ -162,9 +162,9 @@ export function CostsTable({
           <tr className="border-b border-[var(--sd-line)] text-left text-[11px] uppercase tracking-[0.1em] text-[var(--sd-quiet)]">
             <th className={head}>Block</th>
             <th className={hr}>{areaLabel}</th>
+            <th className={hr}>Person-days</th>
             {canSeePay && (
               <>
-                <th className={hr}>Labour</th>
                 <th className={hr}>Inputs</th>
                 <th className={hr}>Total</th>
                 <th className={hr}>Cost / ha</th>
@@ -184,9 +184,9 @@ export function CostsTable({
           <tr className="border-t border-[var(--sd-line)] bg-[var(--sd-bg-soft)] font-medium text-[var(--sd-ink)]">
             <td className="px-3 py-2.5">Total</td>
             <td className={NUM}>{ha(totals.area)}</td>
+            <td className={NUM}>{qty(totals.personDays, 0)}</td>
             {canSeePay && (
               <>
-                <td className={NUM}>{kes(totals.labour)}</td>
                 <td className={NUM}>{kes(totals.inputs)}</td>
                 <td className={NUM}>{kes(totals.total)}</td>
                 <td className={NUM}>{totals.area > 0 ? kes(totals.total / totals.area) : "—"}</td>

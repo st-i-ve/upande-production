@@ -8,7 +8,7 @@ import json
 import frappe
 
 from upande_production.mobile import access
-from upande_production.mobile.api import _denied, _fail, _need, _payload, _require, _run, _s, _strip_pay
+from upande_production.mobile.api import _denied, _fail, _need, _payload, _require, _run, _s
 from upande_production.production.logic import approvals, task_approval
 
 QUEUE_CAP = {"check": "plan_check", "approve": "plan_approve"}
@@ -66,9 +66,6 @@ def productionListApprovals():
 			unit=_s(data, "unit") or None, operation=_s(data, "operation") or None,
 			all_teams=data.get("all_teams") or 0,
 		)
-		for g in res["groups"]:
-			_strip_pay(g, "total_pay")
-			_strip_pay(g["entries"], "rate", "pay_value")
 		return {"status": "success", "groups": res["groups"], "counts": res["counts"], "stale_days": res["stale_days"]}
 
 	_guarded("productionListApprovals", go)

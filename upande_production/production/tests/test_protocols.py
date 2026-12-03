@@ -37,7 +37,7 @@ class TestProtocols(IntegrationTestCase):
 			farm_type=[{"farm_type": "Has Blocks"}])
 		cls.crop = _make("Production Section", crop_name="TP Crop", crop_key="tp-crop", unit_label="Block", yield_uom="Kg")
 		cls.op = _make("Field Operation", crop=cls.crop.name, operation_name="TP Weeding",
-			category="Other", work_uom="Kg", default_rate=40)
+			category="Other", work_uom="Kg")
 		cls.sup = _user("tp_supervisor@example.com", "Production Supervisor")
 		cls.mgr = _user("tp_manager@example.com", "Production Manager")
 		cls.viewer = _user("tp_viewer@example.com", "Production Viewer")
@@ -351,7 +351,7 @@ class TestProtocolTables(IntegrationTestCase):
 			_make("UOM", uom_name="Kg")
 		cls.crop = _make("Production Section", crop_name="TPT Crop", crop_key="tpt-crop", unit_label="Block", yield_uom="Kg")
 		mk = lambda n, t: _make("Field Operation", crop=cls.crop.name, operation_name=n, category="Other",
-			work_uom="Kg", default_rate=1, activity_type=t).name
+			work_uom="Kg", activity_type=t).name
 		cls.cap, cls.key, cls.cul = mk("TPT Excavate", "Capital"), mk("TPT Prune", "Key activity"), mk("TPT Weed", "Cultural")
 
 	def _doc(self, **kw):
@@ -401,10 +401,10 @@ class TestConvertSteps(IntegrationTestCase):
 				yield_uom="Kg").name
 		cls.op = frappe.db.get_value("Field Operation", {"crop": cls.crop, "operation_name": "TC Spray"}) or _make(
 			"Field Operation", crop=cls.crop, operation_name="TC Spray", category="Spraying",
-			work_uom="Kg", default_rate=1).name
+			work_uom="Kg").name
 		cls.plant = frappe.db.get_value("Field Operation", {"crop": cls.crop, "operation_name": "Planting"}) or _make(
 			"Field Operation", crop=cls.crop, operation_name="Planting", category="Other",
-			work_uom="Kg", default_rate=1, activity_type="Planting").name
+			work_uom="Kg", activity_type="Planting").name
 
 	def _old(self, name):
 		return _make("Production Protocol", protocol_name=name, crop=self.crop, steps=[
@@ -462,7 +462,7 @@ class TestConvertSteps(IntegrationTestCase):
 	def _cap(self):
 		return frappe.db.get_value("Field Operation", {"crop": self.crop, "operation_name": "TC Capex"}) or _make(
 			"Field Operation", crop=self.crop, operation_name="TC Capex", category="Other",
-			work_uom="Kg", default_rate=1, activity_type="Capital").name
+			work_uom="Kg", activity_type="Capital").name
 
 	def test_patch_keeps_repeat_count_as_occurrences(self):
 		from upande_production.production.logic.protocol_steps import convert

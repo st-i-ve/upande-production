@@ -12,8 +12,8 @@ export interface BreakdownLabour {
   operation_name?: string | null;
   qty_by_uom: { uom: string; qty: number }[];
   workers: number;
-  /** Withheld (null) when the viewer cannot see pay. */
-  pay: number | null;
+  /** Distinct person and day pairs of approved work. */
+  person_days: number;
 }
 
 export interface BreakdownInput {
@@ -39,8 +39,8 @@ export interface BlockBreakdown {
   labour: BreakdownLabour[];
   inputs: BreakdownInput[];
   other: BreakdownOther[];
-  totals: { labour: number | null; inputs: number; other: number; total: number | null; per_ha?: number | null };
-  budget: { erp_budget: number | null; actual_this_fy: number | null };
+  totals: { person_days: number; inputs: number; other: number; total: number; per_ha?: number | null };
+  budget: { erp_budget: number | null; actual_this_fy: number };
 }
 
 export interface BlockLink {

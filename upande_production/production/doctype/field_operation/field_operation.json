@@ -13,7 +13,6 @@
   "role",
   "color",
   "work_uom",
-  "default_rate",
   "daily_target",
   "target_uom",
   "is_harvest",
@@ -48,17 +47,10 @@
    "options": "UOM"
   },
   {
-   "fieldname": "default_rate",
-   "fieldtype": "Currency",
-   "label": "Rate per Unit",
-   "permlevel": 1,
-   "description": "Pay per unit of the work UOM (qty x rate)."
-  },
-  {
    "fieldname": "daily_target",
    "fieldtype": "Float",
    "label": "Daily Target",
-   "description": "Expected quantity per person per day. A yardstick only: it never changes pay."
+   "description": "Expected quantity per person per day. A yardstick for planning and output."
   },
   {
    "fieldname": "target_uom",

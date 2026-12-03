@@ -1,16 +1,13 @@
 /**
  * Casual labour roster and KPIs (`upande_production.api.labourers`).
  *
- * Pay is per unit of work; a daily target is only a yardstick (never changes pay).
- * Money fields are null when the caller cannot see pay.
+ * Work only: a daily target is a yardstick. Production keeps no pay (Work Management does).
  */
 import { call, type Envelope } from "@/lib/frappe";
 import type { UomQty } from "@/lib/format";
 
 const PREFIX = "upande_production.api.labourers.";
 const rpc = <T>(name: string, args: Record<string, unknown> = {}): Promise<Envelope<T>> => call<T>(PREFIX + name, args);
-
-type Money = number | null;
 
 export interface RosterRow {
   name: string;
@@ -33,8 +30,6 @@ export interface RosterRow {
   met_days: number;
   /** % of target-bearing days that met the daily target; null when no day had a target. */
   hit_rate: number | null;
-  pay_value: Money;
-  unpaid_value: Money;
 }
 
 export interface RosterTotals {
@@ -45,14 +40,11 @@ export interface RosterTotals {
   qty_by_uom: UomQty[];
   hit_rate: number | null;
   target_days: number;
-  pay_value: Money;
-  unpaid_value: Money;
 }
 
 export interface RosterDay {
   key: string;
   labourers: number;
-  pay_value: Money;
   hit_rate: number | null;
 }
 
@@ -90,8 +82,6 @@ export interface OperationKpi {
   hit_rate: number | null;
   /** Average per day as a % of the daily target. */
   avg_vs_target: number | null;
-  pay_value: Money;
-  unpaid_value: Money;
   entries: number;
 }
 
@@ -113,10 +103,6 @@ export interface RecentWork {
   operation_name: string;
   qty: number;
   uom: string | null;
-  pay_value: Money;
-  paid: "Unpaid" | "Paid";
-  paid_on: string | null;
-  payroll_reference: string | null;
   target: number | null;
   target_uom: string | null;
   day_qty: number;
@@ -149,9 +135,6 @@ export interface LabourerDetail {
     met_days: number;
     hit_rate: number | null;
     avg_vs_target: number | null;
-    pay_value: Money;
-    paid_value: Money;
-    unpaid_value: Money;
   };
   by_operation: OperationKpi[];
   daily: DailyPoint[];

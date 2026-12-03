@@ -11,8 +11,8 @@ export interface CostTrendWeek {
   week_start: string;
   iso_year: number;
   iso_week: number;
-  /** null when the viewer may not see pay */
-  labour: number | null;
+  /** Person-days of approved work that week (not money). */
+  person_days: number;
   inputs: number;
   revenue: number;
   harvest_qty: number;

@@ -35,7 +35,7 @@ class TestRules(IntegrationTestCase):
 
 		def op(name, cat, harvest=0):
 			return _make("Field Operation", crop=cls.crop, operation_name=name, category=cat,
-				work_uom="Kg", default_rate=10, is_harvest=harvest).name
+				work_uom="Kg", is_harvest=harvest).name
 
 		cls.spray = op("TR Spraying", "Spraying")
 		cls.weed = op("TR Weeding", "Weeding")
@@ -83,7 +83,7 @@ class TestRules(IntegrationTestCase):
 		y, w = iso_of(due or today())
 		plan = plans.get_or_create_plan(self.crop, self.farm.name, y, w)
 		plan.append("tasks", {"unit": unit, "cycle": cycle, "operation": op, "planned_qty": 5, "uom": "Kg",
-			"rate": 10, "due_date": due or today(), "status": "Open"})
+			"due_date": due or today(), "status": "Open"})
 		plan.save()
 		return plan, plan.tasks[-1]
 
@@ -292,7 +292,7 @@ class TestRules(IntegrationTestCase):
 	def _buffer_cycle(self, ago=14, harvest_in=9, **row):
 		op = frappe.db.get_value("Field Operation", {"crop": self.crop, "operation_name": "TR Buffer Op"}) or _make(
 			"Field Operation", crop=self.crop, operation_name="TR Buffer Op", category="Other",
-			work_uom="Kg", default_rate=10).name
+			work_uom="Kg").name
 		proto = _make("Production Protocol", protocol_name=frappe.generate_hash(length=6), crop=self.crop,
 			version_status="Active", cultural_activities=[{"operation": op, "schedule": "Interval", "interval_weeks": 1,
 				"establishment_period_weeks": 3, "pre_harvest_interval_days": 14, **row}]).name
@@ -345,7 +345,7 @@ class TestRules(IntegrationTestCase):
 		from frappe.utils import getdate
 		op = frappe.db.get_value("Field Operation", {"crop": self.crop, "operation_name": "TR Legacy Op"}) or _make(
 			"Field Operation", crop=self.crop, operation_name="TR Legacy Op", category="Other",
-			work_uom="Kg", default_rate=10).name
+			work_uom="Kg").name
 		proto = _make("Production Protocol", protocol_name=frappe.generate_hash(length=6), crop=self.crop,
 			version_status="Active", cultural_activities=[{"operation": op, "schedule": "Interval",
 				"interval_weeks": 1, "establishment_period_weeks": 0}]).name
@@ -353,7 +353,7 @@ class TestRules(IntegrationTestCase):
 		due = getdate(add_days(today(), -3))  # start + 7 days
 		y, w = iso_of(due)
 		plan = plans.get_or_create_plan(self.crop, self.farm.name, y, w)
-		plan.append("tasks", {"unit": unit, "cycle": cy, "operation": op, "planned_qty": 5, "uom": "Kg", "rate": 10,
+		plan.append("tasks", {"unit": unit, "cycle": cy, "operation": op, "planned_qty": 5, "uom": "Kg",
 			"due_date": due, "status": "Open", "protocol_ref": f"{cy}:OLDSTEP01:3"})
 		plan.save()
 		return op, unit, cy, plan, y, w

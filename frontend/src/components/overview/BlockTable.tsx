@@ -2,7 +2,7 @@ import { ScrollTable, STICKY_HEAD } from "@/components/ScrollTable";
 import { cropLabel } from "@/lib/field-crops";
 import { BODY_ROW, TD, TDR, TH, THEAD_ROW, THR } from "@/components/blocks/tableStyles";
 import { StatusPill } from "@/components/blocks/StatusPill";
-import { ha, kes, qty, shortDate } from "@/lib/format";
+import { ha, qty, shortDate } from "@/lib/format";
 import type { OverviewBlock } from "@/lib/api";
 import type { BlockExtra } from "@/lib/overview-api";
 import { cn } from "@/lib/utils";
@@ -11,7 +11,6 @@ import { cn } from "@/lib/utils";
 export function BlockTable({
   blocks,
   extras,
-  canSeePay,
   uom,
   cropUnits,
   unitLabel,
@@ -19,7 +18,6 @@ export function BlockTable({
 }: {
   blocks: OverviewBlock[];
   extras?: Map<string, BlockExtra>;
-  canSeePay: boolean;
   uom: string;
   /** Sections with named crops: each block's harvest is in its own crop's unit (Pieces, Kg). */
   cropUnits?: Record<string, { uom: string }>;
@@ -37,7 +35,7 @@ export function BlockTable({
             {usesCycles && <th className={TH}>Stage</th>}
             <th className={THR}>Open tasks</th>
             <th className={THR}>Crew (30d)</th>
-            {canSeePay && <th className={THR}>Labour this season</th>}
+            <th className={THR}>Person-days this season</th>
             <th className={THR}>Harvest{uom && !cropUnits ? ` (${uom})` : ""}</th>
             <th className={TH}>Last activity</th>
           </tr>
@@ -84,7 +82,7 @@ export function BlockTable({
                     <span className="text-[var(--sd-quiet)]">—</span>
                   )}
                 </td>
-                {canSeePay && <td className={cn(TDR, "text-[var(--sd-muted)]")}>{kes(b.labour_cost_season)}</td>}
+                <td className={cn(TDR, "text-[var(--sd-muted)]")}>{qty(b.person_days_season)}</td>
                 <td className={TDR}>{qty(b.harvest_qty_season)}{cropUnits && b.field_crop && cropUnits[b.field_crop] ? ` ${cropUnits[b.field_crop].uom}` : ""}</td>
                 <td className={cn(TD, "tabular-nums text-[var(--sd-muted)]")}>{shortDate(x?.last_activity)}</td>
               </tr>

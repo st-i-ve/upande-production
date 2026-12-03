@@ -79,11 +79,11 @@ class TestCycleChain(IntegrationTestCase):
 		c = self._cycle(actual_flowering_date=add_days(today(), -60))
 		nxt = frappe.db.get_value("Production Crop Cycle", c.name, "proposed_next_cycle")
 		self.assertTrue(nxt)
-		op = _make("Field Operation", crop=self.crop.name, operation_name="CC Weeding", category="Other", work_uom="Kg", default_rate=10)
+		op = _make("Field Operation", crop=self.crop.name, operation_name="CC Weeding", category="Other", work_uom="Kg")
 		y, w = getdate(today()).isocalendar()[:2]
 		plan = plans.get_or_create_plan(self.crop.name, self.farm.name, y, w)
 		plan.append("tasks", {"unit": frappe.db.get_value("Production Crop Cycle", nxt, "unit"), "operation": op.name, "planned_qty": 1,
-			"uom": "Kg", "rate": 10, "due_date": today(), "status": "Open", "cycle": nxt})
+			"uom": "Kg", "due_date": today(), "status": "Open", "cycle": nxt})
 		plan.save()
 		frappe.delete_doc("Production Crop Cycle", c.name)
 		self.assertFalse(frappe.db.exists("Production Crop Cycle", c.name))

@@ -2,7 +2,7 @@ import { useId } from "react";
 import { HEADER_PILL } from "@/components/header-controls";
 import { cn } from "@/lib/utils";
 
-/** A toolbar pill holding a label and a number box (crew available, days a week, pay a day). */
+/** A toolbar pill holding a label and a number box (crew available, days a week). */
 export function PillNumber({
   label,
   value,

@@ -61,7 +61,7 @@ def _met(qty, target, work_uom, target_uom):
 
 def annotate_work(rows):
 	"""Add target / day_qty / target_met to work rows (dicts with employee, operation, work_date and uom):
-	the day's total for that person and operation against the daily target. Never changes pay."""
+	the day's total for that person and operation against the daily target."""
 	rows = [r for r in rows if r.get("employee") and r.get("operation") and r.get("work_date")]
 	if not rows:
 		return
@@ -95,8 +95,7 @@ def _days(crop, frm, to, employee=None):
 		extra = " and employee = %s"
 		args.append(employee)
 	return frappe.db.sql(
-		f"""select employee, max(employee_name), work_date, operation, uom, sum(qty), sum(pay_value),
-		sum(if(ifnull(paid, 'Unpaid') = 'Paid', pay_value, 0)), count(*)
+		f"""select employee, max(employee_name), work_date, operation, uom, sum(qty), count(*)
 		from `tabCasual Labour Work`
 		where docstatus = 1 and crop = %s and work_date between %s and %s and unit not in %s{extra}
 		group by employee, work_date, operation, uom""",
@@ -113,22 +112,19 @@ def _score(rows):
 	dates = {}
 
 	def blank():
-		return {"dates": set(), "uoms": [], "pay": 0.0, "paid": 0.0, "entries": 0, "target_days": 0, "met_days": 0,
+		return {"dates": set(), "uoms": [], "entries": 0, "target_days": 0, "met_days": 0,
 			"ratios": [], "name": None}
 
-	for emp, name, d, op, uom, qty, pay, paid, n in rows:
+	for emp, name, d, op, uom, qty, n in rows:
 		p = people.setdefault(emp, blank())
 		p["name"] = p["name"] or name
 		p["dates"].add(str(d))
 		p["uoms"].append((uom, qty))
-		p["pay"] += flt(pay)
-		p["paid"] += flt(paid)
 		p["entries"] += n
 		target, t_uom, _o = resolve_target(defaults, overrides, emp, op)
 		met = _met(qty, target, uom, t_uom)
-		dd = dates.setdefault(str(d), {"people": set(), "pay": 0.0, "target_days": 0, "met_days": 0, "uoms": [], "entries": 0})
+		dd = dates.setdefault(str(d), {"people": set(), "target_days": 0, "met_days": 0, "uoms": [], "entries": 0})
 		dd["people"].add(emp)
-		dd["pay"] += flt(pay)
 		dd["uoms"].append((uom, qty))
 		dd["entries"] += n
 		if met is not None:
@@ -144,11 +140,7 @@ def _rate(met, total):
 	return round(met * 100.0 / total, 1) if total else None
 
 
-def _money(v, pay):
-	return round(v, 2) if pay else None
-
-
-def labourer_list(crop, from_date, to_date, pay, search="", department="", designation="", active=""):
+def labourer_list(crop, from_date, to_date, search="", department="", designation="", active=""):
 	"""Roster rows with KPIs for the crop over the range, plus totals and a day series."""
 	frm, to = analytics._range(from_date, to_date)
 	filters = {}
@@ -182,14 +174,12 @@ def labourer_list(crop, from_date, to_date, pay, search="", department="", desig
 			"entries": p["entries"] if p else 0,
 			"target_days": p["target_days"] if p else 0, "met_days": p["met_days"] if p else 0,
 			"hit_rate": _rate(p["met_days"], p["target_days"]) if p else None,
-			"pay_value": _money(p["pay"], pay) if p else (0.0 if pay else None),
-			"unpaid_value": _money(p["pay"] - p["paid"], pay) if p else (0.0 if pay else None),
 		})
 	shown = {r["employee"] for r in rows}
 	mine = [people[e] for e in people if e in shown]
 	met, tdays = sum(p["met_days"] for p in mine), sum(p["target_days"] for p in mine)
 	series = [
-		{"key": d, "labourers": len(v["people"]), "pay_value": _money(v["pay"], pay),
+		{"key": d, "labourers": len(v["people"]),
 		"hit_rate": _rate(v["met_days"], v["target_days"])}
 		for d, v in sorted(dates.items())
 	]
@@ -200,13 +190,11 @@ def labourer_list(crop, from_date, to_date, pay, search="", department="", desig
 			"working": len(mine), "days_worked": sum(len(p["dates"]) for p in mine),
 			"qty_by_uom": analytics.merge_uoms(u for p in mine for u in p["uoms"]),
 			"hit_rate": _rate(met, tdays), "target_days": tdays,
-			"pay_value": _money(sum(p["pay"] for p in mine), pay),
-			"unpaid_value": _money(sum(p["pay"] - p["paid"] for p in mine), pay),
 		},
 	}
 
 
-def labourer_detail(crop, employee, from_date, to_date, pay):
+def labourer_detail(crop, employee, from_date, to_date):
 	frm, to = analytics._range(from_date, to_date)
 	emp = frappe.db.get_value("Employee", employee, ["employee_name", "department", "designation", "image"], as_dict=True)
 	if not emp:
@@ -220,20 +208,18 @@ def labourer_detail(crop, employee, from_date, to_date, pay):
 
 	ops = {}
 	daily = []
-	for _e, _n, d, op, uom, qty, pay_v, paid_v, n in sorted(rows, key=lambda r: (str(r[2]), r[3])):
+	for _e, _n, d, op, uom, qty, n in sorted(rows, key=lambda r: (str(r[2]), r[3])):
 		target, t_uom, is_over = resolve_target(defaults, overrides, employee, op)
 		met = _met(qty, target, uom, t_uom)
 		daily.append({"date": str(d), "operation": op, "operation_name": (defaults.get(op) or {}).get("name") or op,
 			"uom": uom, "qty": flt(qty), "target": target or None if met is not None else None, "met": met})
 		o = ops.setdefault((op, uom), {
 			"operation": op, "operation_name": (defaults.get(op) or {}).get("name") or op, "uom": uom,
-			"qty": 0.0, "days": set(), "pay": 0.0, "paid": 0.0, "target": target or None,
+			"qty": 0.0, "days": set(), "target": target or None,
 			"target_uom": t_uom if target else None, "override": is_over, "target_days": 0, "met_days": 0, "entries": 0,
 		})
 		o["qty"] += flt(qty)
 		o["days"].add(str(d))
-		o["pay"] += flt(pay_v)
-		o["paid"] += flt(paid_v)
 		o["entries"] += n
 		if met is not None:
 			o["target_days"] += 1
@@ -248,23 +234,20 @@ def labourer_detail(crop, employee, from_date, to_date, pay):
 			"target_days": o["target_days"], "met_days": o["met_days"],
 			"hit_rate": _rate(o["met_days"], o["target_days"]),
 			"avg_vs_target": round(o["qty"] / days / o["target"] * 100, 1) if days and o["target"] and o["target_days"] else None,
-			"pay_value": _money(o["pay"], pay), "unpaid_value": _money(o["pay"] - o["paid"], pay), "entries": o["entries"],
+			"entries": o["entries"],
 		})
 	by_operation.sort(key=lambda r: -r["qty"])
 
 	recent = frappe.get_all(
 		"Casual Labour Work",
 		filters={"crop": crop, "employee": employee, "docstatus": 1, "work_date": ("between", [frm, to])},
-		fields=["name", "employee", "work_date", "unit", "operation", "qty", "uom", "pay_value", "paid", "paid_on", "payroll_reference"],
+		fields=["name", "employee", "work_date", "unit", "operation", "qty", "uom"],
 		order_by="work_date desc, creation desc", limit=25,
 	)
 	annotate_work(recent)
 	op_names = {k: v["name"] for k, v in operation_defaults({r["operation"] for r in recent}).items()}
 	for r in recent:
 		r["operation_name"] = op_names.get(r["operation"], r["operation"])
-		r["paid"] = r["paid"] or "Unpaid"
-		if not pay:
-			r["pay_value"] = None
 	return {
 		"employee": employee, "employee_name": emp.employee_name, "department": emp.department,
 		"designation": emp.designation, "image": emp.image,
@@ -277,9 +260,6 @@ def labourer_detail(crop, employee, from_date, to_date, pay):
 			"target_days": p["target_days"] if p else 0, "met_days": p["met_days"] if p else 0,
 			"hit_rate": _rate(p["met_days"], p["target_days"]) if p else None,
 			"avg_vs_target": round(sum(p["ratios"]) / len(p["ratios"]) * 100, 1) if p and p["ratios"] else None,
-			"pay_value": _money(p["pay"], pay) if p else None,
-			"paid_value": _money(p["paid"], pay) if p else None,
-			"unpaid_value": _money(p["pay"] - p["paid"], pay) if p else None,
 		},
 		"by_operation": by_operation, "daily": daily, "recent": recent,
 		"pending_entries": frappe.db.count("Casual Labour Work",

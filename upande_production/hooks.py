@@ -181,7 +181,7 @@ doc_events = {
 		"before_submit": "upande_production.production.logic.silage.check_stock_entry",
 	},
 	# Work Management bridge ("jigsaw" mode, see production/logic/wm_bridge.py). A plan's tasks mirror onto WM
-	# planners; WM's decisions and pay come back onto Casual Labour Work. The WM doctypes below only exist
+	# planners; WM's decisions come back onto Casual Labour Work (WM keeps the rates and the pay). The WM doctypes below only exist
 	# when WM is installed; without it these keys are never looked up.
 	"Production Work Plan": {
 		"on_update": "upande_production.production.logic.wm_bridge.on_plan_update",
@@ -193,16 +193,6 @@ doc_events = {
 		"on_cancel": "upande_production.production.logic.wm_bridge.on_wm_actuals",
 		"on_update_after_submit": "upande_production.production.logic.wm_bridge.on_wm_actuals",
 		"on_trash": "upande_production.production.logic.wm_bridge.on_wm_actuals",
-	},
-	"Work Management Payment": {
-		"on_update": "upande_production.production.logic.wm_bridge.on_wm_payment",
-	},
-	"Salary Slip": {
-		"on_submit": "upande_production.production.logic.wm_bridge.on_salary_slip",
-		"on_cancel": "upande_production.production.logic.wm_bridge.on_salary_slip",
-	},
-	"Additional Salary": {
-		"on_cancel": "upande_production.production.logic.wm_bridge.on_additional_salary_cancel",
 	},
 	# Field execution (ported from upande_agriculture). The Stock Entry forecast refresh
 	# is hooked by upande_crop_material_planning, which owns forecasts.

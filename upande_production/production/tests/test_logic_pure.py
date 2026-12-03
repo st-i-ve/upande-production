@@ -2,7 +2,6 @@ import unittest
 from datetime import date, datetime
 
 from upande_production.production.logic.deviation import task_deviation
-from upande_production.production.logic.pay import pay_value
 from upande_production.production.logic.weeks import iso_of, iso_week_bounds
 
 
@@ -24,7 +23,3 @@ class TestLogicPure(unittest.TestCase):
 		self.assertEqual(task_deviation("Open", due, None, 10, 0, 1), "")
 		# Partial wins over Late
 		self.assertEqual(task_deviation("Partly Done", due, "2026-10-30", 10, 3, 1), "Partial")
-
-	def test_pay_value(self):
-		self.assertEqual(pay_value(12.5, 40), 500.0)
-		self.assertEqual(pay_value(None, 40), 0)

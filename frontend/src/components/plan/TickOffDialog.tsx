@@ -22,7 +22,7 @@ import { TargetBadge } from "@/components/casuallabourers/TargetBadge";
 import { STATUSES, StatusPill } from "@/components/plan/badges";
 import { recordTaskWork, type PlanTask, type CasualLabourer } from "@/lib/api";
 import { isError } from "@/lib/frappe";
-import { money, q as fmtQty, rowDate as shortDate } from "@/components/plan/fmt";
+import { q as fmtQty, rowDate as shortDate } from "@/components/plan/fmt";
 import { cn, num } from "@/lib/utils";
 import { labourLabel, labourWords } from "../../lib/labour-term";
 
@@ -35,14 +35,12 @@ interface EntryRow {
 /**
  * Tick a task off: set its status, and record who did how much. Several casual
  * labourers can be added before saving; a status-only save (no rows) is fine and
- * creates no work. The pay figure is a preview of qty x rate; the server's own
- * sum is what is stored.
+ * creates no work. No pay here: Work Management prices and pays the work.
  */
 export function TickOffDialog({
   plan,
   task,
   people,
-  canSeePay,
   onClose,
   onSaved,
   onLogged,
@@ -51,7 +49,6 @@ export function TickOffDialog({
   plan: string;
   task: PlanTask;
   people: CasualLabourer[];
-  canSeePay: boolean;
   onClose: () => void;
   onSaved: (task: PlanTask) => void;
   /** A progress log was added; the page refreshes the row's "Last log". */
@@ -78,7 +75,6 @@ export function TickOffDialog({
     () => people.map((p) => ({ value: p.name, label: p.employee_name || p.name })),
     [people],
   );
-  const rate = canSeePay ? task.rate : null;
   // The day's target for this operation: the person's own override, else the operation's default.
   const targetFor = (employee: string): number | null => {
     const own = people.find((p) => p.name === employee)?.targets?.[task.operation]?.target;
@@ -89,10 +85,9 @@ export function TickOffDialog({
   const patch = (key: number, p: Partial<EntryRow>) =>
     setRows((all) => all.map((r) => (r.key === key ? { ...r, ...p } : r)));
 
-  // A row is saved when it names a person; it must carry a quantity (pay is per unit of work, so there are no hours).
+  // A row is saved when it names a person; it must carry a quantity (work is per unit, so there are no hours).
   const filled = rows.filter((r) => r.employee);
   const bad = filled.some((r) => num(r.qty) <= 0);
-  const preview = rate == null ? null : filled.reduce((s, r) => s + num(r.qty) * rate, 0);
 
   async function save(overrideReason?: string) {
     setBusy(true);
@@ -164,7 +159,6 @@ export function TickOffDialog({
                     {fmtQty(w.qty)} {uom}
                   </span>
                   <TargetBadge className="w-28 text-right text-[12.5px]" target={w.target} actual={w.day_qty} met={w.target_met} uom={w.target_uom} />
-                  {canSeePay && <span className="w-20 text-right text-[var(--sd-ink)]">{money(w.pay_value)}</span>}
                 </li>
               ))}
             </ul>
@@ -174,7 +168,6 @@ export function TickOffDialog({
         <div className="flex flex-col gap-2">
           <Label>Add {labourWords().plural}</Label>
           {rows.map((r) => {
-            const line = rate == null ? null : num(r.qty) * rate;
             return (
               <div key={r.key} className="flex items-center gap-2" data-testid="entry-row">
                 <div className="min-w-0 flex-1">
@@ -203,11 +196,6 @@ export function TickOffDialog({
                     return t ? `target ${fmtQty(t)}${uom ? ` ${uom}` : ""}` : "";
                   })()}
                 </span>
-                {line != null && (
-                  <span className="w-20 shrink-0 text-right text-[12.5px] tabular-nums text-[var(--sd-muted)]">
-                    {money(line)}
-                  </span>
-                )}
                 <button
                   type="button"
                   aria-label="Remove"
@@ -228,11 +216,6 @@ export function TickOffDialog({
             >
               <Plus className="h-3.5 w-3.5" /> Add {labourWords().singular}
             </Button>
-            {preview != null && filled.length > 0 && (
-              <span className="text-[13px] tabular-nums text-[var(--sd-muted)]">
-                Pay preview <span className="font-semibold text-[var(--sd-ink)]">{money(preview)}</span>
-              </span>
-            )}
           </div>
           {bad && <p className="text-[12px] text-[var(--sd-amber)]">Give each person the quantity they did.</p>}
         </div>

@@ -145,7 +145,7 @@ class TestCycleSetupOtherCrops(IntegrationTestCase):
 		cls.item = _make("Item", item_code="CSO Tomato", item_name="CSO Tomato", item_group="All Item Groups",
 			stock_uom="Kg", is_stock_item=1).name
 		cls.op = _make("Field Operation", crop=cls.crop.name, operation_name="CSO Weeding", category="Other",
-			work_uom="Kg", default_rate=10).name
+			work_uom="Kg").name
 		cls.protocol = _make("Production Protocol", protocol_name="CSO Proto", crop=cls.crop.name, version_status="Active",
 			key_activities=[{"operation": cls.op, "week": w, "planned_qty": 1} for w in (1, 5, 6)]).name
 		cls.staged = _make("Production Variety", variety_name="CSO Staged", crop=cls.crop.name, item=cls.item,

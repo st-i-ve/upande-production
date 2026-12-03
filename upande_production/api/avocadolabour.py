@@ -111,8 +111,7 @@ def rate_for(rates, block, model):
 	return flt(row.get("kg_per_picker_day")) or model["default_kg_per_picker_day"], row.get("basis", "")
 
 
-def labour_plan(weeks, block_kg, rates, model, crew_available=0,
-				days_per_week=None, pay_per_day=0.0):
+def labour_plan(weeks, block_kg, rates, model, crew_available=0, days_per_week=None):
 	"""Per week: kilograms, crates, picker-days, headcount, and the gap.
 
 	`block_kg` is {week: {block: kg}} — kept per block because the rate differs by
@@ -148,9 +147,6 @@ def labour_plan(weeks, block_kg, rates, model, crew_available=0,
 			# Both cost money, and the manager needs to see which it is at a glance.
 			"shortfall": round(needed - crew, 1) if crew else None,
 			"pct_of_crew": round(needed / crew * 100, 0) if crew else None,
-			"wage_cost": round(picker_days * flt(pay_per_day), 0) if pay_per_day else None,
-			"cost_per_kg": round(picker_days * flt(pay_per_day) / kg, 2)
-						   if pay_per_day and kg else None,
 			"blocks": sorted(by_block, key=lambda b: -flt(by_block[b])),
 			"pct_kg_measured": round(measured_kg / kg * 100, 0) if kg else None,
 		})
@@ -175,16 +171,13 @@ def summarise(rows):
 		"worst_shortfall": max((r["shortfall"] for r in short), default=0),
 		"first_short_week": short[0]["week"] if short else None,
 		"idle_weeks": len(idle),
-		"wage_cost": round(sum(r["wage_cost"] or 0 for r in rows), 0)
-					 if any(r["wage_cost"] for r in rows) else None,
 	}
 
 
 # ── Site-facing ──────────────────────────────────────────────────────────────
 
 
-def build_plan(forecast_rows, projection, windows, harvests, model, crew_available=0,
-			   days_per_week=None, pay_per_day=0.0):
+def build_plan(forecast_rows, projection, windows, harvests, model, crew_available=0, days_per_week=None):
 	"""The whole labour plan for a set of forecast rows. Pure over the rows given.
 
 	Shared by the legacy labour page and the React picking plan / season outlook, so
@@ -206,8 +199,7 @@ def build_plan(forecast_rows, projection, windows, harvests, model, crew_availab
 
 	rates = picker_rates(harvests, model)
 	rows = labour_plan(schedule["weeks"], block_kg, rates, model,
-					   crew_available=flt(crew_available), days_per_week=days_per_week,
-					   pay_per_day=flt(pay_per_day))
+					   crew_available=flt(crew_available), days_per_week=days_per_week)
 	return {
 		"rows": rows,
 		"summary": summarise(rows),
@@ -236,8 +228,7 @@ def read_harvests():
 
 @frappe.whitelist()
 @avocado_model.scoped
-def get_labour_plan(crew_available=0, days_per_week=None,
-					pay_per_day=0, price_per_kg=0, section=None):
+def get_labour_plan(crew_available=0, days_per_week=None, price_per_kg=0, section=None):
 	"""The picking plan, built on the forecast the outlook page already shows."""
 	from upande_production.api import avocadoapi
 
@@ -250,8 +241,7 @@ def get_labour_plan(crew_available=0, days_per_week=None,
 	# same windows or a crew gets booked for weeks the calendar does not have.
 	windows = avocadoapi.seasonal_windows(avocadoapi._history(), forecast.get("season"))
 	out = build_plan(forecast["rows"], projection, windows, read_harvests(), model,
-					 crew_available=crew_available, days_per_week=days_per_week,
-					 pay_per_day=pay_per_day)
+					 crew_available=crew_available, days_per_week=days_per_week)
 	out.pop("block_kg")
 	out.pop("schedule")
 	return out

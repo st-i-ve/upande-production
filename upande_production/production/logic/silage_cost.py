@@ -1,17 +1,16 @@
 """Silage cycle cost maths. Pure: no Frappe, no database, so it is tested without a site.
 
-A cycle's cost has four kinds, each read from records elsewhere (see logic/silage.py):
+A cycle's cost has three kinds, each read from records elsewhere (see logic/silage.py):
 
 * inputs        - seed, fertiliser, inoculant, sheeting issued from stock against the cycle (stock ledger value)
 * diesel        - diesel cost of submitted Production Asset Allocations whose reference is the cycle
-* labour        - the cycle's own activity rows (workers x day rate, or an amount typed in)
-* casual_labour - approved Casual Labour Work on the cycle's field during the cycle
+* labour        - the labour cost typed on the cycle's activity rows (production keeps no pay rates)
 
 Silage is received into the pit at total cost / ensiled kg.
 """
 
-KINDS = ("inputs", "diesel", "labour", "casual_labour")
-KIND_LABELS = {"inputs": "Inputs", "diesel": "Diesel", "labour": "Activity labour", "casual_labour": "Casual labour"}
+KINDS = ("inputs", "diesel", "labour")
+KIND_LABELS = {"inputs": "Inputs", "diesel": "Diesel", "labour": "Activity labour"}
 
 
 def _num(v) -> float:
@@ -21,17 +20,14 @@ def _num(v) -> float:
 		return 0.0
 
 
-def activity_labour(workers=None, day_rate=None, labour_cost=None) -> float:
-	"""Labour of one activity row: workers x day rate when both are given, else the amount typed in."""
-	w, r = _num(workers), _num(day_rate)
-	if w > 0 and r > 0:
-		return round(w * r, 2)
+def activity_labour(labour_cost=None) -> float:
+	"""Labour of one activity row: the amount typed in (never negative)."""
 	return round(max(_num(labour_cost), 0.0), 2)
 
 
-def cycle_cost(inputs=0, diesel=0, labour=0, casual_labour=0) -> dict:
-	"""{inputs, diesel, labour, casual_labour, total}, each rounded to 2 places."""
-	parts = {"inputs": _num(inputs), "diesel": _num(diesel), "labour": _num(labour), "casual_labour": _num(casual_labour)}
+def cycle_cost(inputs=0, diesel=0, labour=0) -> dict:
+	"""{inputs, diesel, labour, total}, each rounded to 2 places."""
+	parts = {"inputs": _num(inputs), "diesel": _num(diesel), "labour": _num(labour)}
 	out = {k: round(v, 2) for k, v in parts.items()}
 	out["total"] = round(sum(parts.values()), 2)
 	return out

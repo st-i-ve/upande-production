@@ -8,7 +8,7 @@ import { EnforcementPill } from "@/components/rules/RuleParts";
 import { StepLine } from "@/components/approvals/StepLine";
 import type { ApprovalGroup, ResubmitEdit } from "@/lib/approvals-api";
 import { TargetBadge } from "@/components/casuallabourers/TargetBadge";
-import { kes, shortDate, trimQty } from "@/lib/format";
+import { shortDate, trimQty } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { labourLabel } from "../../lib/labour-term";
 
@@ -17,7 +17,6 @@ const PILL = "inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-[12p
 /** One supervisor submission: where, what, who, how it moves the plan, and the keyed rows. */
 export function ApprovalCard({
   group: g,
-  showPay,
   selectable,
   selected,
   busy,
@@ -28,7 +27,6 @@ export function ApprovalCard({
   checkQueue = false,
 }: {
   group: ApprovalGroup;
-  showPay: boolean;
   selectable: boolean;
   selected: boolean;
   busy: boolean;
@@ -125,8 +123,6 @@ export function ApprovalCard({
               <th className="pb-1.5 pr-3 font-medium">{labourLabel().singular}</th>
               <th className="pb-1.5 pr-3 text-right font-medium">Qty{g.uom ? ` (${g.uom})` : ""}</th>
               <th className="pb-1.5 pr-3 text-right font-medium">Day vs target</th>
-              {showPay && <th className="pb-1.5 pr-3 text-right font-medium">Rate</th>}
-              {showPay && <th className="pb-1.5 text-right font-medium">Pay</th>}
             </tr>
           </thead>
           <tbody>
@@ -153,8 +149,6 @@ export function ApprovalCard({
                 <td className="py-1.5 pr-3 text-right">
                   <TargetBadge target={e.target} actual={e.day_qty} met={e.target_met} uom={e.target_uom} />
                 </td>
-                {showPay && <td className="py-1.5 pr-3 text-right text-[var(--sd-muted)]">{kes(e.rate)}</td>}
-                {showPay && <td className="py-1.5 text-right">{kes(e.pay_value)}</td>}
               </tr>
             ))}
           </tbody>
@@ -163,8 +157,6 @@ export function ApprovalCard({
               <td className="py-1.5 pr-3">Total</td>
               <td className="py-1.5 pr-3 text-right">{trimQty(g.total_qty)}</td>
               <td className="py-1.5 pr-3" />
-              {showPay && <td className="py-1.5 pr-3" />}
-              {showPay && <td className="py-1.5 text-right" data-testid="total-pay">{kes(g.total_pay)}</td>}
             </tr>
           </tfoot>
         </table>

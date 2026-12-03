@@ -118,7 +118,7 @@ class TestBlockCost(IntegrationTestCase):
 		self._issue(u.name, 30, 888, entry_type="Chemical Mixing")    # repack consumption: counted at the mix only
 		self._gl(u.name, 250)                                         # other expense, a journal
 		self._gl(u.name, 8000, "Stock Entry", "BC-SE-0001")           # stock posting of the issue: not "other"
-		res = B.breakdown(u.name, None, None, True)
+		res = B.breakdown(u.name, None, None)
 		self.assertEqual(res["unit"], u.name)
 		self.assertEqual(res["area_ha"], 4)
 		row = res["inputs"][0]
@@ -132,27 +132,26 @@ class TestBlockCost(IntegrationTestCase):
 		self.assertEqual(res["totals"]["per_ha"], 2062.5)
 		self.assertEqual(set(res["budget"]), {"erp_budget", "actual_this_fy"})
 
-	def test_breakdown_labour_and_pay_hidden(self):
+	def test_breakdown_labour_is_work(self):
 		u = self._unit("BC Labour")
 		emp = _make("Employee", first_name="BCWorker", gender="Male", date_of_birth="1990-01-01",
 			date_of_joining="2020-01-01", company=self.company)
 		op = _make("Field Operation", crop=self.crop.name, operation_name="BC Weeding", category="Other", work_uom="Kg")
 		frappe.get_doc({"doctype": "Casual Labour Work", "name": "BC-VAW-1", "work_date": today(), "employee": emp.name,
-			"unit": u.name, "operation": op.name, "qty": 3, "uom": "Kg", "pay_value": 300, "docstatus": 1}).db_insert()
-		res = B.breakdown(u.name, None, None, True)
+			"unit": u.name, "operation": op.name, "qty": 3, "uom": "Kg", "docstatus": 1}).db_insert()
+		res = B.breakdown(u.name, None, None)
 		self.assertEqual(res["labour"], [{"operation": op.name, "operation_name": "BC Weeding",
-			"qty_by_uom": [{"uom": "Kg", "qty": 3}], "workers": 1, "pay": 300}])
-		self.assertEqual(res["totals"]["labour"], 300)
-		hidden = B.breakdown(u.name, None, None, False)
-		self.assertIsNone(hidden["labour"][0]["pay"])
-		self.assertEqual((hidden["totals"]["labour"], hidden["totals"]["total"], hidden["totals"]["per_ha"]), (None, None, None))
+			"qty_by_uom": [{"uom": "Kg", "qty": 3}], "workers": 1, "person_days": 1}])
+		self.assertEqual(res["totals"]["person_days"], 1)
+		self.assertNotIn("labour", res["totals"])
+		self.assertEqual(res["totals"]["total"], 0)  # labour is work here, never money
 
 	def test_breakdown_excludes_harvesting_entries(self):
 		u = self._unit("BC Harvest")
 		self._issue(u.name, 20, 400)
 		self._issue(u.name, 500, 9000, entry_type="Harvesting")
 		self._issue(u.name, 500, 9000, entry_type="Harvesting", receipt=True)
-		res = B.breakdown(u.name, None, None, True)
+		res = B.breakdown(u.name, None, None)
 		self.assertEqual([r["amount"] for r in res["inputs"]], [400])
 
 	def test_breakdown_period_and_api(self):
@@ -163,7 +162,7 @@ class TestBlockCost(IntegrationTestCase):
 			from_date="2025-03-01", to_date="2025-03-31")
 		self.assertEqual([r["amount"] for r in res["inputs"]], [70])
 		with self.assertRaises(frappe.ValidationError):
-			B.breakdown("Nope", None, None, True)
+			B.breakdown("Nope", None, None)
 
 	def test_blockcosts_table_ignores_harvesting_receipt(self):
 		from upande_production.production.logic import analytics
@@ -174,8 +173,8 @@ class TestBlockCost(IntegrationTestCase):
 		self._gl(u.name, 250)
 		harvest = self._issue(u.name, 500, 9000, entry_type="Harvesting", receipt=True)
 		self._gl(u.name, -9000, "Stock Entry", harvest)  # the receipt credits the expense account
-		row = next(r for r in analytics.block_costs(self.crop.name, None, None, True)["rows"] if r["unit"] == u.name)
-		res = B.breakdown(u.name, None, None, True)
+		row = next(r for r in analytics.block_costs(self.crop.name, None, None)["rows"] if r["unit"] == u.name)
+		res = B.breakdown(u.name, None, None)
 		self.assertEqual(row["inputs"], res["totals"]["inputs"] + res["totals"]["other"])
 		self.assertEqual(row["inputs"], 650)
 
@@ -200,13 +199,13 @@ class TestBlockCost(IntegrationTestCase):
 			date_of_joining="2020-01-01", company=self.company)
 		op = _make("Field Operation", crop=self.crop.name, operation_name="BC Actual Op", category="Other", work_uom="Kg")
 		frappe.get_doc({"doctype": "Casual Labour Work", "name": "BC-VAW-ACT", "work_date": today(), "employee": emp.name,
-			"unit": u.name, "operation": op.name, "qty": 1, "uom": "Kg", "pay_value": 300, "docstatus": 1}).db_insert()
+			"unit": u.name, "operation": op.name, "qty": 1, "uom": "Kg", "docstatus": 1}).db_insert()
 		frappe.get_doc({"doctype": "Budget", "budget_against": "Cost Center", "company": self.company,
 			"cost_center": u.cost_center, "account": self.expense, "budget_amount": 5000, "from_fiscal_year": fy[0],
 			"to_fiscal_year": fy[0], "applicable_on_booking_actual_expenses": 1}).insert().submit()
-		self.assertEqual(B.actual_this_fy([u.name], [u.cost_center]), 400)
-		self.assertEqual(B.breakdown(u.name, None, None, True)["budget"]["actual_this_fy"], 400)
+		self.assertEqual(B.actual_this_fy([u.name], [u.cost_center]), 100)  # this year's GL; labour work is no cost
+		self.assertEqual(B.breakdown(u.name, None, None)["budget"]["actual_this_fy"], 100)
 		row = {r["unit"]: r for r in establishment.list_costs(self.crop.name)["by_unit"]}[u.name]
-		self.assertEqual((row["erp_budget"], row["actual_this_fy"]), (5000, 400))
+		self.assertEqual((row["erp_budget"], row["actual_this_fy"]), (5000, 100))
 		hidden = {r["unit"]: r for r in establishment.list_costs(self.crop.name, None, False)["by_unit"]}[u.name]
 		self.assertIsNone(hidden["actual_this_fy"])

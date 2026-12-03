@@ -96,7 +96,7 @@
    "fieldtype": "Table",
    "label": "Targets",
    "options": "Casual Labourer Target",
-   "description": "Per-operation daily target for this person; overrides the operation's default. Never changes pay."
+   "description": "Per-operation daily target for this person; overrides the operation's default."
   }
  ],
  "index_web_pages_for_search": 1,

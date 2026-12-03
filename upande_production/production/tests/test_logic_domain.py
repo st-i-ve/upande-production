@@ -40,7 +40,7 @@ class TestLogicDomain(IntegrationTestCase):
 		)
 		cls.op = _make(
 			"Field Operation", crop=cls.crop.name, operation_name="TC Weeding",
-			category="Other", work_uom="Kg", default_rate=40,
+			category="Other", work_uom="Kg",
 		)
 		cls.emps = [
 			_make(
@@ -62,7 +62,7 @@ class TestLogicDomain(IntegrationTestCase):
 		plan = plans.get_or_create_plan(self.crop.name, self.farm.name, iso_y, iso_w)
 		plan.append("tasks", {
 			"unit": unit.name, "operation": self.op.name, "planned_qty": planned,
-			"uom": "Kg", "rate": 40, "due_date": due, "status": "Open",
+			"uom": "Kg", "due_date": due, "status": "Open",
 		})
 		plan.save()
 		return plan, plan.tasks[-1]
@@ -112,11 +112,10 @@ class TestLogicDomain(IntegrationTestCase):
 		self.assertEqual(next(t for t in plan.tasks if t.name == task.name).pending_qty, 0)
 		vaws = frappe.get_all(
 			"Casual Labour Work", filters={"plan": plan.name, "plan_task": task.name, "docstatus": 1},
-			fields=["qty", "rate", "pay_value"],
+			fields=["qty", "uom"],
 		)
 		self.assertEqual(len(vaws), 2)
-		for v in vaws:
-			self.assertEqual(v.pay_value, v.qty * v.rate)
+		self.assertEqual(sorted(v.qty for v in vaws), [4, 6])
 
 	def test_cancel_recounts_done_qty(self):
 		plan, task = self._plan_with_task(today())

@@ -40,7 +40,7 @@ import type { CycleChangeRequest } from "@/lib/cycle-setup-api";
 import { useCurrentCrop } from "@/lib/crops";
 import { TogglePill } from "@/components/TogglePill";
 import { isError, type Envelope } from "@/lib/frappe";
-import { formatUoms, kes, qty } from "@/lib/format";
+import { formatUoms, qty } from "@/lib/format";
 
 /** The server refused because the work belongs to another manager's team (see api/envelope.py). */
 const needsTeamConfirm = (r: unknown): boolean => !!r && (r as { needs_confirm?: unknown }).needs_confirm === true;
@@ -75,7 +75,6 @@ const EMPTY: Record<Tab, { title: string; hint: string }> = {
 export function Approvals() {
   const crop = useCurrentCrop();
   const toast = useToast();
-  const showPay = crop.boot.can_see_pay;
   // Two-step approval: an assistant manager checks (a "check" queue); a manager approves (Pending + Checked).
   const assistant = !!crop.boot.is_assistant_manager && !!crop.boot.assistant_step;
   // A manager always works the "approve" queue so Checked cards stay visible when the step is switched off.
@@ -190,7 +189,6 @@ export function Approvals() {
     for (const g of awaiting) byUom.set(g.uom || "", (byUom.get(g.uom || "") ?? 0) + g.total_qty);
     return formatUoms([...byUom].map(([uom, n]) => ({ uom, qty: n })));
   }, [awaiting]);
-  const payAwaiting = awaiting.reduce((s, g) => s + (g.total_pay ?? 0), 0);
 
   const removeFromView = (keys: Set<string>) => {
     const strip = (l: ApprovalList | null) => (l ? { ...l, groups: l.groups.filter((g) => !keys.has(g.key)) } : l);
@@ -339,7 +337,7 @@ export function Approvals() {
         </>
       }
     >
-      <KpiGrid cols={showPay ? 4 : 3}>
+      <KpiGrid cols={3}>
         <KpiCard
           label="Awaiting approval"
           value={c?.Pending ?? 0}
@@ -354,7 +352,6 @@ export function Approvals() {
           loading={!pending}
         />
         <KpiCard label="Quantity awaiting" value={qtyAwaiting} hint="not yet counted" loading={!pending} />
-        {showPay && <KpiCard label="Pay awaiting" value={kes(payAwaiting)} hint="not yet in costs" loading={!pending} />}
       </KpiGrid>
 
       {tab === "cycles" ? (
@@ -398,7 +395,6 @@ export function Approvals() {
             <ApprovalCard
               key={g.key}
               group={g}
-              showPay={showPay}
               selectable={selectable}
               selected={selected.has(g.key)}
               busy={busy.has(g.key)}

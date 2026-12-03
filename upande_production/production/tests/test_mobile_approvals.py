@@ -45,7 +45,7 @@ class TestMobileApprovals(IntegrationTestCase):
 			farm_type=[{"farm_type": "Has Blocks"}])
 		cls.crop = _make("Production Section", crop_name="MAP Crop", crop_key="map-crop", unit_label="Block", yield_uom="Kg")
 		cls.op = _make("Field Operation", crop=cls.crop.name, operation_name="MAP Weeding",
-			category="Other", work_uom="Kg", default_rate=40)
+			category="Other", work_uom="Kg")
 		cls.u1 = _make("Production Unit", unit_name="MAP B1", crop=cls.crop.name, farm=cls.farm.name,
 			unit_type="Orchard Block", company=cls.company, area_ha=1, plant_count=0)
 		cls.mgr = _user("map.mgr@x.test", "Production Manager")
@@ -238,18 +238,13 @@ class TestMobileApprovals(IntegrationTestCase):
 		apr = self._call(self.mgr, mobile.productionListApprovals, {"crop": self.crop.name, "queue": "approve"})
 		self.assertEqual(apr["status"], "success")
 
-	def test_phone_lists_strip_pay(self):
+	def test_phone_lists_carry_no_pay(self):
 		_, _, e = self._worked()
 		self._call(self.asst, mobile.productionCheckWork, {"names": [e]})
 		args = {"crop": self.crop.name, "queue": "approve"}
 		g = self._call(self.mgr, mobile.productionListApprovals, args)["groups"][0]
-		self.assertEqual(g["entries"][0]["rate"], 40)
-		self.assertEqual(g["total_pay"], 160)
-		with patch.object(api, "can_see_pay", lambda: False):
-			g = self._call(self.mgr, mobile.productionListApprovals, args)["groups"][0]
-		self.assertIsNone(g["total_pay"])
-		self.assertIsNone(g["entries"][0]["rate"])
-		self.assertIsNone(g["entries"][0]["pay_value"])
+		self.assertNotIn("total_pay", g)
+		self.assertFalse({"rate", "pay_value"} & set(g["entries"][0]))
 
 	def test_phone_counts(self):
 		before = self._call(self.mgr, mobile.productionApprovalCounts)  # the site may hold other pending work

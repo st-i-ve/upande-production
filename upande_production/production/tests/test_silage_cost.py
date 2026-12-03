@@ -5,16 +5,14 @@ from upande_production.production.logic.silage_cost import activity_labour, by_k
 
 class TestSilageCost(unittest.TestCase):
 	def test_activity_labour(self):
-		self.assertEqual(activity_labour(6, 400, 999), 2400.0)  # workers x rate wins over a typed amount
-		self.assertEqual(activity_labour(None, None, 1500), 1500.0)
-		self.assertEqual(activity_labour(5, 0, 700), 700.0)  # no rate: the typed amount
-		self.assertEqual(activity_labour(0, 400, None), 0.0)
-		self.assertEqual(activity_labour(None, None, -50), 0.0)
-		self.assertEqual(activity_labour("3", "350.5", None), 1051.5)
+		self.assertEqual(activity_labour(1500), 1500.0)  # the typed amount; no day rate is kept
+		self.assertEqual(activity_labour(None), 0.0)
+		self.assertEqual(activity_labour(-50), 0.0)
+		self.assertEqual(activity_labour("1051.5"), 1051.5)
 
 	def test_cycle_cost(self):
-		c = cycle_cost(inputs=12000.456, diesel=45650, labour=2400, casual_labour=None)
-		self.assertEqual(c, {"inputs": 12000.46, "diesel": 45650.0, "labour": 2400.0, "casual_labour": 0.0, "total": 60050.46})
+		c = cycle_cost(inputs=12000.456, diesel=45650, labour=2400)
+		self.assertEqual(c, {"inputs": 12000.46, "diesel": 45650.0, "labour": 2400.0, "total": 60050.46})
 
 	def test_cost_per_kg(self):
 		self.assertIsNone(cost_per_kg(1000, 0))
@@ -24,7 +22,7 @@ class TestSilageCost(unittest.TestCase):
 
 	def test_by_kind(self):
 		rows = by_kind(cycle_cost(inputs=250, diesel=750))
-		self.assertEqual([r["kind"] for r in rows], ["inputs", "diesel", "labour", "casual_labour"])
+		self.assertEqual([r["kind"] for r in rows], ["inputs", "diesel", "labour"])
 		self.assertEqual(rows[0]["share_pct"], 25.0)
 		self.assertEqual(rows[1]["share_pct"], 75.0)
 		self.assertIsNone(by_kind(cycle_cost())[0]["share_pct"])

@@ -58,7 +58,7 @@ describe("Settings", () => {
 
   it("edits and saves one row for a manager", async () => {
     vi.mocked(listOperations).mockResolvedValue({
-      rows: [{ name: "OP-1", operation_name: "Pruning", category: "Spraying", work_uom: "Nos", default_rate: 25, is_harvest: 0 }],
+      rows: [{ name: "OP-1", operation_name: "Pruning", category: "Spraying", work_uom: "Nos", is_harvest: 0 }],
     });
     vi.mocked(saveOperation).mockResolvedValue({ name: "OP-1" });
     renderPage(<Settings />);
@@ -68,18 +68,18 @@ describe("Settings", () => {
     fireEvent.change(input, { target: { value: "Pruning heavy" } });
     fireEvent.click(screen.getByRole("button", { name: "Save Pruning heavy" }));
     await waitFor(() => expect(saveOperation).toHaveBeenCalled());
-    expect(vi.mocked(saveOperation).mock.calls[0][0]).toMatchObject({ name: "OP-1", operation_name: "Pruning heavy", default_rate: 25 });
+    expect(vi.mocked(saveOperation).mock.calls[0][0]).toMatchObject({ name: "OP-1", operation_name: "Pruning heavy" });
   });
 
   it("is read-only for non-managers", async () => {
     vi.mocked(listOperations).mockResolvedValue({
-      rows: [{ name: "OP-1", operation_name: "Pruning", category: "Spraying", work_uom: "Nos", default_rate: 25, is_harvest: 1 }],
+      rows: [{ name: "OP-1", operation_name: "Pruning", category: "Spraying", work_uom: "Nos", is_harvest: 1 }],
     });
     renderPage(<Settings />, { can_manage: false });
     expect(await screen.findByText("Pruning")).toBeInTheDocument();
     expect(screen.getByText(/read these settings but not change/i)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Add operation/ })).toBeNull();
-    expect(screen.getAllByText("KES 25").length).toBeGreaterThan(0);
+    expect(screen.queryByText("KES 25")).toBeNull();
   });
 
   it("has a Crop model tab that reads the crop's parameters from the server", async () => {
@@ -189,11 +189,11 @@ describe("Settings", () => {
 
   it("saves an activity colour and type", async () => {
     vi.mocked(listOperations).mockResolvedValue({
-      rows: [{ name: "OP-1", operation_name: "Pruning", category: "Pruning", work_uom: "Nos", default_rate: 25, is_harvest: 0, activity_type: "Cultural", color: "" }],
+      rows: [{ name: "OP-1", operation_name: "Pruning", category: "Pruning", work_uom: "Nos", is_harvest: 0, activity_type: "Cultural", color: "" }],
     });
     vi.mocked(saveOperation).mockResolvedValue({ name: "OP-1" });
     renderPage(<Settings />);
-    expect(await screen.findByRole("tab", { name: "Activities & rates" })).toBeInTheDocument();
+    expect(await screen.findByRole("tab", { name: "Activities" })).toBeInTheDocument();
     await screen.findByDisplayValue("Pruning");
     fireEvent.change(screen.getByLabelText("Activity colour"), { target: { value: "#ff0000" } });
     fireEvent.click(screen.getByRole("button", { name: "Save Pruning" }));

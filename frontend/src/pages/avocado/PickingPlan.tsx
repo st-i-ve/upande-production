@@ -15,7 +15,6 @@ import { Card, CardDescription, CardHeaderRow, CardHeading, CardTitle, CardTools
 import { getPickingPlan, type PickingPlan as PlanData } from "@/lib/avocado-api";
 import { useCurrentCrop, viewLabel } from "@/lib/crops";
 import { isError } from "@/lib/frappe";
-import { kes } from "@/lib/format";
 
 const toNum = (s: string): number | undefined => {
   if (s.trim() === "") return undefined;
@@ -32,15 +31,13 @@ export function PickingPlan() {
   const [farm, setFarm] = useState("");
   const [crewDraft, setCrewDraft] = useState("");
   const [days, setDays] = useState("");
-  const [pay, setPay] = useState("");
   const [crewOverride, setCrewOverride] = useState<number | undefined>();
   const [daysQ, setDaysQ] = useState<number | undefined>();
-  const [payQ, setPayQ] = useState<number | undefined>();
   const [week, setWeek] = useState("");
 
   const load = useCallback(async () => {
     setLoading(true);
-    const r = await getPickingPlan({ section: crop.name, farm: farm || undefined, crew_available: crewOverride, days_per_week: daysQ, pay_per_day: payQ });
+    const r = await getPickingPlan({ section: crop.name, farm: farm || undefined, crew_available: crewOverride, days_per_week: daysQ });
     setLoading(false);
     if (isError(r)) {
       toast(r.error, "error");
@@ -50,8 +47,7 @@ export function PickingPlan() {
     setData(d);
     setCrewDraft(String(d.crew_available));
     setDays(String(d.days_per_week));
-    if (d.pay_per_day_kes) setPay(String(d.pay_per_day_kes));
-  }, [crop.name, farm, crewOverride, daysQ, payQ, toast]);
+  }, [crop.name, farm, crewOverride, daysQ, toast]);
 
   useEffect(() => {
     void load();
@@ -69,7 +65,6 @@ export function PickingPlan() {
   };
 
   const first = firstLoad(loading, !!data);
-  const canPay = !!data?.can_see_pay;
   const crewDirty = !!data && crewDraft !== String(data.crew_available);
   const selected = week || data?.focus_week || data?.weeks[0]?.week || "";
   const detail = useMemo(() => data?.weeks.find((w) => w.week === selected) ?? data?.week_detail ?? null, [data, selected]);
@@ -103,7 +98,6 @@ export function PickingPlan() {
             )}
           </PillNumber>
           <PillNumber label="Days a week" value={days} onChange={setDays} onCommit={() => setDaysQ(toNum(days))} min={1} max={7} width="w-8" />
-          {canPay && <PillNumber label="Pay a day (KES)" value={pay} onChange={setPay} onCommit={() => setPayQ(toNum(pay))} width="w-16" placeholder="set rate" />}
           <ClearFiltersPill active={!!farm} onClear={() => setFarm("")} />
           <RefreshButton onClick={load} loading={loading} label="the plan" />
         </>
@@ -135,7 +129,7 @@ export function PickingPlan() {
           loading={first}
           label="Picker days"
           value={k?.picker_days.total != null ? fmtNum(k.picker_days.total) : "—"}
-          hint={`${k?.picker_days.days_per_week ?? days} days a week${canPay && k?.wage_bill_kes != null ? ` · wage bill ${kes(k.wage_bill_kes)}` : ""}`}
+          hint={`${k?.picker_days.days_per_week ?? days} days a week`}
         />
         <KpiCard
           loading={first}
@@ -175,7 +169,7 @@ export function PickingPlan() {
               <FilterSelect label="Week" value={detail.week} onChange={setWeek} options={weekOptions} />
             </CardTools>
           </CardHeaderRow>
-          <WeekDetail week={detail} canSeePay={canPay} />
+          <WeekDetail week={detail} />
         </Card>
       )}
 

@@ -40,8 +40,8 @@ class TestSupervisorsPage(IntegrationTestCase):
 		cls.farm = _make("Farm", farm_name="SPG Farm", company=cls.company, abbreviation="SPG",
 			farm_type=[{"farm_type": "Has Blocks"}])
 		cls.crop = _make("Production Section", crop_name="SPG Crop", crop_key="spg-crop", unit_label="Block", yield_uom="Kg")
-		cls.op = _make("Field Operation", crop=cls.crop.name, operation_name="SPG Weeding", category="Other", work_uom="Kg", default_rate=40)
-		cls.spray = _make("Field Operation", crop=cls.crop.name, operation_name="SPG Spray", category="Spraying", work_uom="Kg", default_rate=40)
+		cls.op = _make("Field Operation", crop=cls.crop.name, operation_name="SPG Weeding", category="Other", work_uom="Kg")
+		cls.spray = _make("Field Operation", crop=cls.crop.name, operation_name="SPG Spray", category="Spraying", work_uom="Kg")
 		cls.u1 = _make("Production Unit", unit_name="SPG B1", crop=cls.crop.name, farm=cls.farm.name, unit_type="Orchard Block", company=cls.company)
 		cls.u2 = _make("Production Unit", unit_name="SPG B2", crop=cls.crop.name, farm=cls.farm.name, unit_type="Orchard Block", company=cls.company)
 		cls.mgr_user = _user("spg.mgr@x.test", "Production Manager")
@@ -75,7 +75,7 @@ class TestSupervisorsPage(IntegrationTestCase):
 		plan = plans.get_or_create_plan(self.crop.name, self.farm.name, self.year, self.week)
 		for unit, op, due, status in ((self.u1, self.op, today(), "Done"), (self.u1, self.op, today(), "Open"),
 				(self.u2, self.spray, add_days(today(), -30), "Open"), (self.u2, self.op, today(), "Open")):
-			plan.append("tasks", {"unit": unit.name, "operation": op.name, "planned_qty": 5, "uom": "Kg", "rate": 40,
+			plan.append("tasks", {"unit": unit.name, "operation": op.name, "planned_qty": 5, "uom": "Kg",
 				"due_date": due, "status": status})
 		plan.save()
 		return plan

@@ -10,18 +10,17 @@ const plan = vi.mocked(getPickingPlan);
 
 const wk = (week: string, status: string, needed: number) => ({
   week, kg: 9000, crates: 500, picker_days: needed * 5, pickers_needed: needed, crew_available: 20, shortfall: needed - 20, pct_of_crew: 90,
-  wage_cost: 55000, cost_per_kg: 6.1, blocks: ["Block A"], pct_kg_measured: 60, status,
+  blocks: ["Block A"], pct_kg_measured: 60, status,
   people_short: status === "short" ? needed - 20 : 0, people_spare: status === "spare" ? 20 - needed : 0,
   by_block: [{ block: "Block A", kg: 9000, crates: 500, kg_per_picker_day: 95, rate_basis: "measured", measured: true, picker_days: needed * 5, pickers_needed: needed }],
 });
 const payload = (extra: object = {}) => ({
-  farm: null, farms: ["Mutara"], crew_available: 20, days_per_week: 5, pay_per_day_kes: 700, can_see_pay: true, kg_per_crate: 18,
+  farm: null, farms: ["Mutara"], crew_available: 20, days_per_week: 5, kg_per_crate: 18,
   summary: { weeks: 2 },
   kpis: {
     peak_week: { pickers: 26, week: "2026-11-09" },
     weeks_short: { weeks: 1, first_week: "2026-11-09", worst_shortfall_pickers: 6 },
     picker_days: { total: 230, days_per_week: 5 },
-    wage_bill_kes: 161000,
     cannot_staff: { kg: 1200, blocks: 1 },
   },
   weeks: [wk("2026-11-02", "spare", 14), wk("2026-11-09", "short", 26)],
@@ -48,7 +47,7 @@ describe("PickingPlan", () => {
     expect(screen.getByText("Estate")).toBeInTheDocument();
     expect(screen.getByText("No dry matter sample")).toBeInTheDocument();
     expect(screen.getByText("more than one person could pick")).toBeInTheDocument();
-    expect(screen.getByLabelText("Pay a day (KES)")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Pay a day (KES)")).toBeNull();
   });
 
   it("tries a crew for this view only: re-reads the plan with it and saves nothing", async () => {
@@ -69,8 +68,7 @@ describe("PickingPlan", () => {
     expect(plan).toHaveBeenCalledTimes(1);
   });
 
-  it("hides pay when the viewer cannot see it", async () => {
-    plan.mockResolvedValue(payload({ can_see_pay: false, pay_per_day_kes: null }) as never);
+  it("shows no pay: wages are kept in Work Management", async () => {
     renderPage(<PickingPlan />);
     await screen.findByTestId("week-detail");
     expect(screen.queryByLabelText("Pay a day (KES)")).toBeNull();

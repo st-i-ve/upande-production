@@ -36,7 +36,7 @@ import {
 } from "@/lib/api";
 import { protocolCheck, type ProtocolCheck } from "@/lib/varieties-api";
 import { cropUsesCycles, useCurrentCrop } from "@/lib/crops";
-import { formatUoms, kes, sumByUom } from "@/lib/format";
+import { formatUoms, sumByUom } from "@/lib/format";
 import { isError } from "@/lib/frappe";
 import { currentIsoWeek, weekStart, type IsoWeek } from "@/lib/weeks";
 import { cn, ymd } from "@/lib/utils";
@@ -194,7 +194,6 @@ export function Plan() {
 
   const stats = useMemo(() => {
     const done = tasks.filter((t) => t.status === "Done").length;
-    const labour = tasks.reduce((s, t) => s + t.work.reduce((x, w) => x + (w.pay_value ?? 0), 0), 0);
     // Quantities live in each task's own UOM (Hectare, Tree, Crate...): total them per UOM, never across.
     return {
       planned: sumByUom(tasks, (t) => ({ uom: t.uom, qty: t.planned_qty })),
@@ -206,7 +205,6 @@ export function Plan() {
       done,
       pct: tasks.length ? Math.round((done / tasks.length) * 100) : 0,
       deviations: tasks.filter((t) => t.deviation).length,
-      labour,
     };
   }, [tasks]);
 
@@ -495,7 +493,7 @@ export function Plan() {
         <>
       {(showSummary || (loading && !!farm && !plan)) && (
         <div className="mb-4">
-          <KpiGrid cols={boot.can_see_pay ? 5 : 4}>
+          <KpiGrid cols={4}>
             <KpiCard
               label="Tasks done"
               value={`${stats.pct}%`}
@@ -523,9 +521,6 @@ export function Plan() {
               tone={stats.deviations > 0 ? "warning" : "default"}
               loading={firstLoad(loading, !!plan)}
             />
-            {boot.can_see_pay && (
-              <KpiCard label="Labour" value={kes(stats.labour)} hint="approved work" loading={firstLoad(loading, !!plan)} />
-            )}
           </KpiGrid>
         </div>
       )}
@@ -540,7 +535,6 @@ export function Plan() {
           plan={plan.plan}
           task={selected}
           people={people}
-          canSeePay={boot.can_see_pay}
           onClose={() => setPicked(null)}
           onSaved={applySaved}
           onLogged={() => void load(true)}

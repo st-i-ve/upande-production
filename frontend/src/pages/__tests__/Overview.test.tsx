@@ -16,7 +16,7 @@ const tiles = {
   tasks_done: 30,
   done_pct: 75,
   deviations: 3,
-  labour_cost_mtd: 1234567,
+  person_days_mtd: 1234,
   forecast_next4: 52000,
   committed_next4: 18000,
   harvest_qty_season: 910000,
@@ -46,24 +46,26 @@ describe("Overview", () => {
           cycle: "CYC-2026-0001",
           item: "Hass",
           tasks_open: 4,
-          labour_cost_season: 98000,
+          person_days_season: 987,
           harvest_qty_season: 5000,
         },
       ],
     });
     renderPage(<Overview />);
-    expect(await screen.findByText("KES 1,234,567")).toBeTruthy();
+    expect(await screen.findByText("1,234")).toBeTruthy();
+    expect(screen.getByText("Person-days this month")).toBeTruthy();
     expect(screen.getByText(/910,000/)).toBeTruthy();
     expect(screen.getByText("Block A1")).toBeTruthy();
     expect(screen.getByText("12.3")).toBeTruthy();
-    expect(screen.getByText("KES 98,000")).toBeTruthy();
+    expect(screen.getByText("987")).toBeTruthy();
+    expect(screen.queryByText(/KES/)).toBeNull();
   });
 
   it("shows a section with crops harvest by crop and never one mixed total", async () => {
     const FV = { ...NO_CYCLES, name: "Fruits & Vegetables", crop_key: "fruits-vegetables", uses_crop_cycles: 1, unit_label: "Block", has_field_crops: 1, field_crops: [] };
     getOverview.mockResolvedValue({
       tiles,
-      blocks: [{ unit: "P1-B3", unit_type: "Pivot Block", parent: "P1", area_ha: 2, cycle: "CYC-1", item: "Cabbage - Gloria F1", field_crop: "Cabbage", variety: "Gloria F1", tasks_open: 1, labour_cost_season: 0, harvest_qty_season: 1200 }],
+      blocks: [{ unit: "P1-B3", unit_type: "Pivot Block", parent: "P1", area_ha: 2, cycle: "CYC-1", item: "Cabbage - Gloria F1", field_crop: "Cabbage", variety: "Gloria F1", tasks_open: 1, person_days_season: 0, harvest_qty_season: 1200 }],
       harvest_by_crop: [
         { field_crop: "Cabbage", uom: "Pieces", qty: 1200, value: 0 },
         { field_crop: "Potato", uom: "Kg", qty: 3400, value: 0 },
@@ -83,7 +85,7 @@ describe("Overview", () => {
     const AV = { ...NO_CYCLES, name: "Avocado", crop_key: "avocado", uses_crop_cycles: 1, has_field_crops: 0, field_crops: [{ name: "Avocado", crop_name: "Avocado", harvest_uom: "Kg" }] };
     getOverview.mockResolvedValue({
       tiles,
-      blocks: [{ unit: "B1", unit_type: "Block", parent: "P1", area_ha: 2, cycle: "CYC-1", item: "Avocado - Hass", field_crop: "Avocado", variety: "Hass", tasks_open: 1, labour_cost_season: 0, harvest_qty_season: 1200 }],
+      blocks: [{ unit: "B1", unit_type: "Block", parent: "P1", area_ha: 2, cycle: "CYC-1", item: "Avocado - Hass", field_crop: "Avocado", variety: "Hass", tasks_open: 1, person_days_season: 0, harvest_qty_season: 1200 }],
       harvest_by_crop: [{ field_crop: "Avocado", uom: "Kg", qty: 1200, value: 0 }],
       field_crops: { Avocado: { uom: "Kg", color: null } },
     });
@@ -105,15 +107,13 @@ describe("Overview", () => {
     expect(screen.queryByText(/entries waiting/i)).toBeNull();
   });
 
-  it("hides money when pay is not visible", async () => {
-    getOverview.mockResolvedValue({
-      tiles: { ...tiles, labour_cost_mtd: null },
-      blocks: [],
-    });
+  it("shows person-days, not labour cost, even without pay access", async () => {
+    getOverview.mockResolvedValue({ tiles, blocks: [] });
     renderPage(<Overview />, false);
     await waitFor(() => expect(getOverview).toHaveBeenCalled());
     await screen.findByText(/No orchard blocks/i);
     expect(screen.queryByText(/Labour this month/i)).toBeNull();
+    expect(screen.getByText("Person-days this month")).toBeTruthy();
   });
 
   it("toasts the server's error text unchanged", async () => {
@@ -126,7 +126,7 @@ describe("Overview", () => {
     getOverview.mockResolvedValue({
       tiles,
       blocks: [
-        { unit: "Bed 1", unit_type: "Bed", parent: null, area_ha: 0.1, cycle: null, item: null, tasks_open: 2, labour_cost_season: 0, harvest_qty_season: 10 },
+        { unit: "Bed 1", unit_type: "Bed", parent: null, area_ha: 0.1, cycle: null, item: null, tasks_open: 2, person_days_season: 0, harvest_qty_season: 10 },
       ],
     });
     renderPage(<Overview />, true, NO_CYCLES);

@@ -39,7 +39,7 @@ class TestApi(IntegrationTestCase):
 		)
 		cls.op = _make(
 			"Field Operation", crop=cls.crop.name, operation_name="API Weeding",
-			category="Other", work_uom="Kg", default_rate=40,
+			category="Other", work_uom="Kg",
 		)
 		cls.emp = _make(
 			"Employee", first_name="APIEmp", gender="Male", date_of_birth="1990-01-01",
@@ -103,21 +103,23 @@ class TestApi(IntegrationTestCase):
 
 		res = api.block_costs(self.crop.name, add_days(today(), -7), today())
 		rows = {r["unit"]: r for r in res["rows"]}
-		self.assertEqual(rows[pivot.name]["labour"], 100)
+		# labour is work (person-days), not money: the cost is the inputs only
+		self.assertEqual(rows[pivot.name]["person_days"], 1)
 		self.assertEqual(rows[pivot.name]["inputs"], 50)
-		self.assertEqual(rows[pivot.name]["total_cost"], 150)
+		self.assertEqual(rows[pivot.name]["total_cost"], 50)
+		self.assertNotIn("labour", rows[pivot.name])
 		self.assertEqual(rows[b1.name]["inputs"], 0)
-		self.assertEqual(rows[b1.name]["labour"], 100)
-		self.assertEqual(rows[b2.name]["labour"], 0)
+		self.assertEqual(rows[b1.name]["person_days"], 1)
+		self.assertEqual(rows[b2.name]["person_days"], 0)
 		self.assertEqual(rows[b2.name]["inputs"], 50)
 
-	def test_viewer_gets_no_pay(self):
+	def test_viewer_sees_work_without_pay(self):
 		unit = self._unit("API ViewerUnit")
 		iso_y, iso_w = iso_of(today())
 		plan = plans.get_or_create_plan(self.crop.name, self.farm.name, iso_y, iso_w)
 		plan.append("tasks", {
 			"unit": unit.name, "operation": self.op.name, "planned_qty": 10, "uom": "Kg",
-			"rate": 40, "due_date": today(), "status": "Open",
+			"due_date": today(), "status": "Open",
 		})
 		plan.save()
 		res = work.record_task_work(plan.name, plan.tasks[-1].name, "In Progress", [{"employee": self.emp.name, "qty": 4}])
@@ -131,13 +133,14 @@ class TestApi(IntegrationTestCase):
 		self.assertNotIn("error", res)
 		task = next(t for t in res["tasks"] if t["unit"] == unit.name)
 		self.assertTrue(task["work"])
-		self.assertIsNone(task["rate"])
+		self.assertNotIn("rate", task)
 		for w in task["work"]:
-			self.assertIsNone(w["pay_value"])
+			self.assertNotIn("pay_value", w)
 		summ = api.casual_labourer_summary(self.crop.name, add_days(today(), -1), today(), "employee")
-		self.assertIsNone(summ["total_pay"])
+		self.assertNotIn("total_pay", summ)
 		self.assertTrue(summ["rows"])
-		self.assertIsNone(summ["rows"][0]["pay_value"])
+		self.assertNotIn("pay_value", summ["rows"][0])
+		self.assertEqual(summ["rows"][0]["days"], 1)
 		# writes are refused through the envelope
 		self.assertIn("error", api.save_commitment({"crop": self.crop.name}))
 
@@ -145,30 +148,20 @@ class TestApi(IntegrationTestCase):
 		if not frappe.db.exists("User", email):
 			_make("User", email=email, first_name=role.split()[-1], send_welcome_email=0, roles=[{"role": role}])
 
-	def test_supervisor_saves_rate_manager_saves_default_rate(self):
+	def test_supervisor_saves_plan_tasks(self):
 		unit = self._unit("API PermUnit")
 		iso_y, iso_w = iso_of(today())
 		self._role_user("api_sup@example.com", "Production Supervisor")
-		self._role_user("api_mgr@example.com", "Production Manager")
 		frappe.set_user("api_sup@example.com")
 		res = api.save_plan_tasks(self.crop.name, self.farm.name, iso_y, iso_w, [{
 			"unit": unit.name, "operation": self.op.name, "planned_qty": 5, "uom": "Kg",
-			"rate": 55, "due_date": today(),
+			"due_date": today(),
 		}])
 		self.assertNotIn("error", res)
-		rate = frappe.db.get_value(
-			"Work Plan Task", {"parent": res["name"], "unit": unit.name}, "rate"
-		)
-		self.assertEqual(rate, 55)
-		# a supervisor cannot change an operation default rate
-		api.save_operation({"name": self.op.name, "default_rate": 99})
-		self.assertEqual(frappe.db.get_value("Field Operation", self.op.name, "default_rate"), 40)
-		frappe.set_user("api_mgr@example.com")
-		res = api.save_operation({"name": self.op.name, "default_rate": 45})
-		self.assertNotIn("error", res)
-		self.assertEqual(frappe.db.get_value("Field Operation", self.op.name, "default_rate"), 45)
+		row = frappe.db.get_value("Work Plan Task", {"parent": res["name"], "unit": unit.name},
+			["planned_qty", "uom"], as_dict=True)
+		self.assertEqual((row.planned_qty, row.uom), (5, "Kg"))
 		frappe.set_user("Administrator")
-		frappe.db.set_value("Field Operation", self.op.name, "default_rate", 40)
 
 	def test_missed_protocol_deviation(self):
 		unit = self._unit("API MissedUnit")

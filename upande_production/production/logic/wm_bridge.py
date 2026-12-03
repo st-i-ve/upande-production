@@ -1,13 +1,15 @@
 """Production drives Work Management ("jigsaw" mode).
 
 When the Work Management app (WM) is installed and Labour mode is Automatic, production stays the screen people
-use and WM's records mirror it, so WM's approvals, payroll check, payment runs and Additional Salary run on them:
+use and WM's records mirror it, so WM's approvals, rates, payroll check, payment runs and Additional Salary run
+on them. Production records the work (who, what, where, how much, which day, who approved); it keeps no rate
+and no pay: WM prices the work and pays it.
 
     plan task      -> Work Management Planner   (wm_planner on the task row)
     first tick-off -> Work Management Assigner  (wm_assigner on the task row; crew added as it turns up)
     ticked-off work-> Work Management Actuals   (wm_actuals on each Casual Labour Work; one row per person-day)
     WM decisions   -> back onto Casual Labour Work: CONFIRMED submits it (Approved), Rejected sends it back,
-                      a paid run sets paid / paid_on / payroll_reference.
+                      a reversed confirmation cancels it (unless WM has already paid that person-day).
 
 Every write into WM goes through WM's own screen actions (wm_planner / wm_assigner / wm_actuals), called
 in-process with the arguments the screens send. Those actions are where WM keeps its rules (master-plan budget
@@ -17,8 +19,7 @@ drifting copy of each rule. Their refusals come back as {"error": ...} and are r
 
 WM moves records between approval steps with frappe.db.set_value, which fires no document events, so the way
 back is a reconcile (reconcile()) that reads WM's state; it runs before the commit of any request that wrote
-to WM's screens, from WM document events (desk workflow, Salary Slip, Additional Salary, payment cancel) and
-on a schedule as a safety net.
+to WM's screens, from WM document events (desk workflow) and on a schedule as a safety net.
 
 Nothing here imports work_management at module load: the hooks are harmless when WM is not installed.
 """
@@ -27,15 +28,14 @@ import math
 
 import frappe
 from frappe import _
-from frappe.utils import cint, flt, today
+from frappe.utils import cint, flt
 
-from upande_production.production.logic import labour, rates, settings
+from upande_production.production.logic import labour, settings
 from upande_production.production.logic.weeks import iso_of, iso_week_bounds
 
 PLANNER = "Work Management Planner"
 ASSIGNER = "Work Management Assigner"
 ACTUALS = "Work Management Actuals"
-PAYMENT = "Work Management Payment"
 CLW = "Casual Labour Work"
 TAG = "Work Management: "
 
@@ -48,16 +48,13 @@ ENDPOINTS = {
 	"planner": "work_management.api.planner.wm_planner",
 	"assigner": "work_management.api.assigner.wm_assigner",
 	"actuals": "work_management.api.actuals.wm_actuals",
-	"payment": "work_management.api.payment.wm_payment",
 }
 # Requests to these WM endpoints may move records along WM's chain without document events.
 WATCHED_COMMANDS = {
-	"wm_actuals", ENDPOINTS["actuals"], "wm_payment", ENDPOINTS["payment"], "wm_assigner", ENDPOINTS["assigner"],
+	"wm_actuals", ENDPOINTS["actuals"], "wm_assigner", ENDPOINTS["assigner"],
 }
 READ_ONLY_PREFIXES = ("hist_", "act_assigned", "act_detail", "act_my", "act_pending", "act_rejected",
-	"act_closed_list", "act_close_pending", "act_close_roles", "pay_my", "pay_roles", "pay_pending", "pay_audit",
-	"pay_insights", "pay_worker_history", "pay_worker_detail", "pay_workers", "pay_confirmed", "pay_issues",
-	"pay_discrepancies", "pay_absent_conflicts", "chk_list", "chk_detail", "chk_issues", "chk_dup")
+	"act_closed_list", "act_close_pending", "act_close_roles", "chk_list", "chk_detail", "chk_issues", "chk_dup")
 
 
 class WMError(frappe.ValidationError):
@@ -69,8 +66,8 @@ def active() -> bool:
 
 
 def terminal(doctype) -> str:
-	"""The state that ends a WM chain (Approved / Assigned / CONFIRMED / Paid)."""
-	fallback = {PLANNER: "Approved", ASSIGNER: "Assigned", ACTUALS: "CONFIRMED", PAYMENT: "Paid"}[doctype]
+	"""The state that ends a WM chain (Approved / Assigned / CONFIRMED)."""
+	fallback = {PLANNER: "Approved", ASSIGNER: "Assigned", ACTUALS: "CONFIRMED"}[doctype]
 	try:
 		from work_management.approvals import CHAIN_ENDS
 
@@ -158,25 +155,22 @@ def project_for(farm) -> str:
 	return project
 
 
-def task_terms(operation, on_date=None) -> dict:
-	"""What a WM Task should carry for this operation: our rate for the date, the period's (else the
-	operation's) daily target, and the work UOM."""
-	on_date = on_date or today()
+def task_terms(operation) -> dict:
+	"""What a WM Task should carry for this operation: its daily target and work UOM. No rate: WM sets the
+	Task's rate (and its rate periods) itself."""
 	op = frappe.db.get_value("Field Operation", operation, ["work_uom", "daily_target"], as_dict=True) or {}
-	rate, _source = rates.rate_on(operation, on_date)
-	period = rates.period_on(operation, on_date)
-	target = flt(period.daily_target) if period and flt(period.daily_target) else flt(op.get("daily_target"))
-	return {"custom_rate": rate, "custom_daily_target": target, "custom_uom": op.get("work_uom")}
+	return {"custom_daily_target": flt(op.get("daily_target")), "custom_uom": op.get("work_uom")}
 
 
-def task_for(operation, farm, on_date=None) -> str:
+def task_for(operation, farm) -> str:
 	"""The WM activity (ERPNext Task) for an operation: Field Operation.wm_task, else a Task of that subject
 	under the farm's WM project, else a new one. While WM keeps no rate period of its own for the Task, its
-	rate fields follow ours (written directly, as WM's own rate sync does, so no rate period is invented)."""
+	daily target and UOM follow the operation (written directly, as WM's own sync does, so no rate period is
+	invented); its rate is WM's to set."""
 	op = frappe.db.get_value("Field Operation", operation, ["operation_name", "crop", "wm_task"], as_dict=True)
 	if not op:
 		raise WMError(TAG + _("No such operation {0}.").format(operation))
-	terms = task_terms(operation, on_date)
+	terms = task_terms(operation)
 	task = op.wm_task if op.wm_task and frappe.db.exists("Task", op.wm_task) else None
 	if not task:
 		project = project_for(farm)
@@ -257,7 +251,7 @@ def upsert_planner(plan, row) -> tuple:
 	farm = farm_for(plan.farm, row.unit)
 	block = warehouse_for(row.unit)
 	start, end = iso_week_bounds(plan.plan_year, plan.plan_week)
-	task = task_for(row.operation, farm, start)
+	task = task_for(row.operation, farm)
 	qty = flt(row.planned_qty)
 	cur = row.wm_planner and frappe.db.get_value(PLANNER, row.wm_planner,
 		["workflow_state", "quantity", "task", "block_section", "farm"], as_dict=True)
@@ -408,7 +402,7 @@ def before_unplanned_work(unit, operation, employees, work_date, qty, override_r
 	farm = farm_for(None, unit)
 	block = warehouse_for(unit)
 	start, end = iso_week_bounds(*iso_of(work_date))
-	task = task_for(operation, farm, start)
+	task = task_for(operation, farm)
 	found = frappe.get_all(PLANNER, filters={"farm": farm, "task": task, "block_section": block,
 		"from_date": start, "to_date": end, "workflow_state": ("!=", "Rejected")},
 		pluck="name", order_by="creation desc", limit=1)
@@ -498,23 +492,15 @@ def _refresh_tasks(rows):
 		refresh_task_done(plan, task)
 
 
-def _wm_rows(actuals) -> dict:
-	return {(r.employee, str(r.work_date)): r for r in frappe.get_all("Work Actuals Employee",
-		filters={"parent": actuals, "parenttype": ACTUALS},
-		fields=["employee", "work_date", "actual_quantity", "amount", "count_in_payroll", "paid", "payment_ref"])}
+def _wm_paid(actuals) -> set:
+	"""(employee, work_date) person-days on one WM actuals that WM has paid. Read only to decide whether a reversal
+	in WM may still cancel the work here; production keeps no pay of its own."""
+	return {(r.employee, str(r.work_date)) for r in frappe.get_all("Work Actuals Employee",
+		filters={"parent": actuals, "parenttype": ACTUALS, "paid": 1}, fields=["employee", "work_date"])}
 
 
-def _approve(doc, wm, wrow):
-	"""Submit (approve) a draft work row WM confirmed, at what WM will pay for it."""
-	if wrow:
-		day_qty = flt(frappe.db.sql("""select sum(qty) from `tabCasual Labour Work` where wm_actuals=%s and
-			employee=%s and work_date=%s and docstatus<2""", (wm.name, doc.employee, doc.work_date))[0][0]) or flt(doc.qty)
-		share = flt(wrow.amount) * flt(doc.qty) / day_qty if day_qty else 0
-		rate = round(share / flt(doc.qty), 6) if flt(doc.qty) else 0
-		if abs(rate - flt(doc.rate)) > 1e-6:
-			doc.rate = rate
-			doc.rate_source = _("Work Management {0}").format(wm.name) if cint(wrow.count_in_payroll) else \
-				_("Work Management {0}: not paid as task work").format(wm.name)
+def _approve(doc, wm):
+	"""Submit (approve) a draft work row WM confirmed."""
 	doc.flags.ignore_permissions = True
 	doc.flags.wm_sync = True
 	doc.submit()
@@ -527,9 +513,8 @@ def _approve(doc, wm, wrow):
 def sync_actuals(name) -> dict:
 	"""Bring every work row on one WM actuals in line with it. Idempotent."""
 	rows = frappe.get_all(CLW, filters={"wm_actuals": name, "docstatus": ("<", 2)},
-		fields=["name", "docstatus", "approval_status", "employee", "work_date", "plan", "plan_task", "paid",
-			"payroll_reference"])
-	done = {"approved": [], "sent_back": [], "cancelled": [], "paid": [], "unpaid": [], "unlinked": []}
+		fields=["name", "docstatus", "approval_status", "employee", "work_date", "plan", "plan_task"])
+	done = {"approved": [], "sent_back": [], "cancelled": [], "unlinked": []}
 	if not rows:
 		return done
 	wm = frappe.db.get_value(ACTUALS, name, ["name", "workflow_state", "docstatus", "fm_approved_by",
@@ -542,11 +527,11 @@ def sync_actuals(name) -> dict:
 			done["unlinked"].append(r.name)
 		_refresh_tasks(drafts)
 		return done
-	wrows = _wm_rows(name)
 	if wm.docstatus == 2:  # a confirmation reversed in WM
+		paid = _wm_paid(name)
 		for r in rows:
 			doc = frappe.get_doc(CLW, r.name)
-			if r.docstatus == 1 and r.paid != "Paid":
+			if r.docstatus == 1 and (r.employee, str(r.work_date)) not in paid:
 				doc.flags.ignore_permissions = True
 				doc.cancel()
 				doc.add_comment("Info", _("Cancelled: Work Management reversed {0}.").format(name))
@@ -560,7 +545,7 @@ def sync_actuals(name) -> dict:
 		for r in drafts:
 			if r.approval_status == "Sent Back":
 				continue
-			_approve(frappe.get_doc(CLW, r.name), wm, wrows.get((r.employee, str(r.work_date))))
+			_approve(frappe.get_doc(CLW, r.name), wm)
 			done["approved"].append(r.name)
 	elif wm.workflow_state == "Rejected":
 		pending = [r for r in drafts if r.approval_status in ("Pending", "Checked")]
@@ -570,45 +555,23 @@ def sync_actuals(name) -> dict:
 				"reviewed_by": frappe.session.user, "reviewed_at": frappe.utils.now_datetime()}, update_modified=False)
 			done["sent_back"].append(r.name)
 		_refresh_tasks(pending)
-	_sync_paid(name, wrows, done)
 	return done
 
 
-def _sync_paid(name, wrows, done):
-	for r in frappe.get_all(CLW, filters={"wm_actuals": name, "docstatus": 1},
-			fields=["name", "employee", "work_date", "paid", "payroll_reference"]):
-		w = wrows.get((r.employee, str(r.work_date)))
-		if w and cint(w.paid) and w.payment_ref:
-			if r.paid != "Paid" or r.payroll_reference != w.payment_ref:
-				pay = frappe.db.get_value(PAYMENT, w.payment_ref, ["accounts_approval_date", "payroll_date"],
-					as_dict=True) or {}
-				frappe.db.set_value(CLW, r.name, {"paid": "Paid", "payroll_reference": w.payment_ref,
-					"paid_on": pay.get("accounts_approval_date") or pay.get("payroll_date") or today()},
-					update_modified=False)
-				done["paid"].append(r.name)
-		elif r.paid == "Paid" and r.payroll_reference and frappe.db.exists(PAYMENT, r.payroll_reference):
-			# paid by a WM run that payroll has since withdrawn (slip or Additional Salary cancelled)
-			frappe.db.set_value(CLW, r.name, {"paid": "Unpaid", "paid_on": None, "payroll_reference": None},
-				update_modified=False)
-			done["unpaid"].append(r.name)
-
-
 def open_actuals() -> list:
-	"""WM actuals that still have production rows waiting on them (a decision, or pay)."""
-	return [r[0] for r in frappe.db.sql("""select distinct wm_actuals from `tabCasual Labour Work`
-		where ifnull(wm_actuals, '') != '' and docstatus < 2 and not (docstatus = 1 and paid = 'Paid')""")]
+	"""WM actuals that still have production rows waiting on them: a decision, or (approved work WM has not paid
+	yet) a confirmation WM may still reverse."""
+	return [r[0] for r in frappe.db.sql("""select distinct w.wm_actuals from `tabCasual Labour Work` w
+		where ifnull(w.wm_actuals, '') != '' and w.docstatus < 2 and (w.docstatus = 0 or not exists (
+			select 1 from `tabWork Actuals Employee` e where e.parent = w.wm_actuals and e.employee = w.employee
+			and e.work_date = w.work_date and e.paid = 1))""")]
 
 
-def reconcile(names=None, payments=None) -> dict:
-	"""Sync the named WM actuals (default: every one production still waits on) and those whose rows a WM
-	payment touched."""
+def reconcile(names=None) -> dict:
+	"""Sync the named WM actuals (default: every one production still waits on)."""
 	if not labour.wm_installed() or not frappe.db.exists("DocType", ACTUALS):
 		return {}
 	todo = set(names) if names is not None else set(open_actuals())
-	for pay in payments or ():
-		todo |= set(frappe.get_all(CLW, filters={"payroll_reference": pay, "wm_actuals": ("is", "set")},
-			pluck="wm_actuals"))
-		todo |= set(frappe.get_all("Work Actuals Employee", filters={"payment_ref": pay}, pluck="parent"))
 	out = {}
 	for name in sorted(todo):
 		try:
@@ -624,16 +587,15 @@ def reconcile(names=None, payments=None) -> dict:
 def _queue() -> dict:
 	q = frappe.flags.get("wm_bridge_queue")
 	if q is None:
-		q = frappe.flags.wm_bridge_queue = {"all": False, "names": set(), "payments": set()}
+		q = frappe.flags.wm_bridge_queue = {"all": False, "names": set()}
 	return q
 
 
-def defer(names=(), payments=(), everything=False):
+def defer(names=(), everything=False):
 	"""Reconcile just before this transaction commits, once, after every handler (WM's included) has run."""
 	q = _queue()
 	q["all"] = q["all"] or everything
 	q["names"].update(n for n in names if n)
-	q["payments"].update(p for p in payments if p)
 	if flush not in frappe.db.before_commit._functions:
 		frappe.db.before_commit.add(flush)
 
@@ -645,11 +607,11 @@ def flush():
 		return
 	try:
 		if q["all"]:
-			reconcile(None, q["payments"])
+			reconcile(None)
 			if q["names"]:
 				reconcile(q["names"])
 		else:
-			reconcile(q["names"], q["payments"])
+			reconcile(q["names"])
 	except Exception:
 		frappe.log_error(title="upande_production: Work Management sync")
 
@@ -662,34 +624,6 @@ def on_wm_actuals(doc, method=None):
 				"review_note": _("Work Management actuals {0} was deleted.").format(doc.name)}, update_modified=False)
 		return
 	defer([doc.name])
-
-
-def on_wm_payment(doc, method=None):
-	defer(payments=[doc.name])
-
-
-def _slip_payments(doc) -> list:
-	names = list({r.additional_salary for r in (doc.get("earnings") or []) + (doc.get("deductions") or [])
-		if r.get("additional_salary")})
-	if not names:
-		return []
-	return frappe.get_all("Additional Salary", filters={"name": ("in", names), "ref_doctype": PAYMENT},
-		pluck="ref_docname")
-
-
-def on_salary_slip(doc, method=None):
-	"""Salary Slip submit/cancel: WM marks its runs Paid (or back) in its own handler, which runs after this
-	one, so the sync waits for the commit."""
-	if not labour.wm_installed():
-		return
-	payments = _slip_payments(doc)
-	if payments:
-		defer(payments=payments)
-
-
-def on_additional_salary_cancel(doc, method=None):
-	if labour.wm_installed() and doc.get("ref_doctype") == PAYMENT and doc.get("ref_docname"):
-		defer(payments=[doc.ref_docname])
 
 
 def watch_request():

@@ -52,7 +52,7 @@ class TestSilage(IntegrationTestCase):
 		receipt.insert()
 		receipt.submit()
 		frappe.db.set_single_value("Upande Production Settings", {"silage_input_warehouse": cls.store,
-			"silage_pit_warehouse": cls.pit, "silage_labour_day_rate": 400})
+			"silage_pit_warehouse": cls.pit})
 
 	def setUp(self):
 		# `run` rolls back on a refusal; keep the rest of the test's uncommitted rows (rolled back at class end).
@@ -72,23 +72,24 @@ class TestSilage(IntegrationTestCase):
 		self.assertEqual(c.status, "Planned")
 		self.assertTrue(c.title.startswith("Maize silage - SL Field 1"))
 
-	def test_activity_labour_uses_settings_day_rate(self):
+	def test_activity_labour_is_the_typed_cost(self):
+		"""No day rate: a head count is work, the labour cost is what was typed (pay rates are Work Management's)."""
 		c = self.new_cycle(activities=[
 			{"date": add_days(today(), -20), "activity": "Planting", "workers": 6},
-			{"date": add_days(today(), -10), "activity": "Weeding", "workers": 2, "day_rate": 350},
+			{"date": add_days(today(), -10), "activity": "Weeding", "workers": 2, "labour_cost": 700},
 			{"date": add_days(today(), -5), "activity": "Other", "labour_cost": 1200},
 		])
-		self.assertEqual([r.labour_cost for r in c.activities], [2400, 700, 1200])
-		self.assertEqual(c.activities[0].day_rate, 400)
-		self.assertEqual(c.labour_cost, 4300)
-		self.assertEqual(c.total_cost, 4300)
+		self.assertEqual([r.labour_cost for r in c.activities], [0, 700, 1200])
+		self.assertEqual(c.labour_cost, 1900)
+		self.assertEqual(c.total_cost, 1900)
 
 	def test_activity_before_start_is_refused(self):
 		with self.assertRaises(frappe.ValidationError):
 			self.new_cycle(activities=[{"date": add_days(today(), -60), "activity": "Land prep", "workers": 1}])
 
 	def test_inputs_issue_and_close_receives_silage_at_cost_per_kg(self):
-		c = self.new_cycle(activities=[{"date": add_days(today(), -20), "activity": "Planting", "workers": 5}])
+		c = self.new_cycle(activities=[{"date": add_days(today(), -20), "activity": "Planting", "workers": 5,
+			"labour_cost": 2000}])
 		se = S.issue_inputs(c.name, [{"item_code": self.seed.name, "qty": 40}])
 		self.assertEqual((se.docstatus, se.purpose, se.production_silage_cycle), (1, "Material Issue", c.name))
 		rows = S.input_rows(c.name)
@@ -139,20 +140,6 @@ class TestSilage(IntegrationTestCase):
 		with self.assertRaises(frappe.ValidationError):
 			se.submit()
 
-	def test_casual_labour_on_the_field_counts(self):
-		c = self.new_cycle()
-		name = frappe.generate_hash(length=10)
-		frappe.db.sql("""insert into `tabCasual Labour Work` (name, docstatus, unit, work_date, pay_value, creation, modified)
-			values (%s, 1, %s, %s, 900, now(), now())""", (name, self.unit.name, add_days(today(), -3)))
-		# The tests share one field; left behind, this pay lands in every later cycle's total.
-		self.addCleanup(frappe.db.delete, "Casual Labour Work", {"name": name})
-		c.reload()
-		c.save()
-		self.assertEqual(c.casual_labour_cost, 900)
-		c.include_casual_labour = 0
-		c.save()
-		self.assertEqual(c.casual_labour_cost, 0)
-
 	def test_allocation_diesel_counts_when_present(self):
 		if not S.has_allocations():
 			self.skipTest("Production Asset Allocation is not installed on this site")
@@ -166,13 +153,14 @@ class TestSilage(IntegrationTestCase):
 		self.assertIn("error", api.close_silage_cycle(name=c.name, ensiled_kg=100))  # the open allocation blocks closing
 
 	def test_api_shapes(self):
-		c = self.new_cycle(activities=[{"date": add_days(today(), -20), "activity": "Planting", "workers": 1}])
+		c = self.new_cycle(activities=[{"date": add_days(today(), -20), "activity": "Planting", "workers": 1,
+			"labour_cost": 400}])
 		res = api.silage_cycles()
 		self.assertTrue(res["ok"])
 		mine = [r for r in res["cycles"] if r["name"] == c.name][0]
 		self.assertEqual(mine["cost"]["labour"], 400)
 		self.assertIsNone(mine["cost_per_kg"])  # nothing ensiled yet
-		self.assertEqual([k["kind"] for k in mine["by_kind"]], ["inputs", "diesel", "labour", "casual_labour"])
+		self.assertEqual([k["kind"] for k in mine["by_kind"]], ["inputs", "diesel", "labour"])
 		self.assertIn("error", api.silage_cycles(status="Nope"))
 		summary = api.silage_cost_summary(from_date=add_days(today(), -7), to_date=today())
 		self.assertTrue(summary["ok"])

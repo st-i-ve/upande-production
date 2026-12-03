@@ -50,7 +50,6 @@ const task = (over: Partial<PlanTask>): PlanTask => ({
   planned_qty: 10,
   done_qty: 0,
   uom: "trees",
-  rate: 50,
   due_date: "2026-10-27",
   supervisor: null,
   supervisor_name: null,
@@ -165,13 +164,13 @@ describe("Plan", () => {
     expect(document.querySelector("[data-pending]")).toBeTruthy();
   });
 
-  it("totals quantities per unit of measure, never across, and formats labour as KES", async () => {
+  it("totals quantities per unit of measure, never across, and shows no pay", async () => {
     mocked.getPlan.mockResolvedValue({
       plan: "PLAN-1",
       week_start: "2026-10-26",
       week_end: "2026-11-01",
       tasks: [
-        task({ name: "T1", planned_qty: 20, done_qty: 6, uom: "Hectare", work: [{ name: "W1", plan_task: "T1", employee: "E", employee_name: "E", qty: 6, pay_value: 4380.6, work_date: "2026-10-27", approval_status: "Approved" } as never] }),
+        task({ name: "T1", planned_qty: 20, done_qty: 6, uom: "Hectare", work: [{ name: "W1", plan_task: "T1", employee: "E", employee_name: "E", qty: 6, work_date: "2026-10-27", approval_status: "Approved" } as never] }),
         task({ name: "T2", unit: "Block B", operation_name: "Weeding", planned_qty: 400, done_qty: 100, pending_qty: 25.16, uom: "Tree" }),
       ],
     });
@@ -180,8 +179,7 @@ describe("Plan", () => {
     expect(screen.getByText("100 Tree · 6 Hectare")).toBeTruthy();
     expect(screen.getByText(/of 400 Tree · 20 Hectare planned · 25.16 Tree awaiting approval/)).toBeTruthy();
     expect(screen.queryByText("106")).toBeNull();
-    expect(screen.getByText("KES 4,381")).toBeTruthy();
-    expect(screen.queryByText("4,380.60")).toBeNull();
+    expect(screen.queryByText(/KES/)).toBeNull();
   });
 
   it("tick-off Save calls recordTaskWork with entries and updates the row", async () => {
@@ -196,7 +194,7 @@ describe("Plan", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Casual labourer" }));
     fireEvent.click(await screen.findByRole("option", { name: "Jane Wanjiru" }));
     fireEvent.change(within(dialog).getByLabelText(/Quantity/), { target: { value: "10" } });
-    expect(within(dialog).getAllByText("500.00").length).toBe(2); // 10 x 50 preview
+    expect(within(dialog).queryByText(/Pay preview/)).toBeNull(); // no pay in production
     fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
     await waitFor(() =>
       expect(mocked.recordTaskWork).toHaveBeenCalledWith(

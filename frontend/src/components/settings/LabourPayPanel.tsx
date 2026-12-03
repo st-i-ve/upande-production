@@ -13,41 +13,33 @@ import { getLabourSettings, labourModeStatus, saveLabourSettings, type LabourMod
 export function modeLine(s: Pick<LabourModeStatus, "wm_installed" | "wm_active">): string {
   if (s.wm_active) return "Work Management is installed — labour runs through it";
   if (s.wm_installed) return "Work Management is installed but switched off (Built-in only)";
-  return "Work Management is not installed — production handles pay on its own";
+  return "Work Management is not installed — production records labour on its own";
 }
 
 type Draft = Record<string, string>;
 
 const toDraft = (s: LabourSettings): Draft => ({
   labour_mode: s.labour_mode ?? "",
-  pay_period: s.pay_period ?? "",
-  pay_week_starts_on: s.pay_week_starts_on ?? "",
-  pay_day: s.pay_day ?? "",
-  daily_wage: s.daily_wage == null ? "" : String(s.daily_wage),
   duplicate_rule: s.duplicate_rule ?? "",
   multiple_jobs_per_day: s.multiple_jobs_per_day ?? "",
   attendance_required: String(Number(s.attendance_required) ? 1 : 0),
   attendance_source: s.attendance_source ?? "",
   max_backdate_days: String(s.max_backdate_days ?? 0),
-  pay_reference_prefix: s.pay_reference_prefix ?? "",
 });
 
 const SELECTS: { key: string; label: string; help: string }[] = [
-  { key: "labour_mode", label: "Labour mode", help: "Automatic uses Work Management for approvals and pay whenever it is installed. Built-in only keeps everything in production." },
-  { key: "pay_period", label: "Pay period", help: "How often casual labour is paid. New pay runs default to this length." },
-  { key: "pay_week_starts_on", label: "Pay week starts on", help: "The first day of the pay week, so a weekly or fortnightly run covers whole weeks." },
-  { key: "pay_day", label: "Pay day", help: "The day people are paid." },
+  { key: "labour_mode", label: "Labour mode", help: "Automatic uses Work Management for approvals, rates and pay whenever it is installed. Built-in only keeps approvals and attendance in production; pay is never kept in production." },
   { key: "duplicate_rule", label: "Duplicate work", help: "What happens when the same person, day, operation and block is keyed twice. Block refuses it, Warn lets it through with a message, Off ignores it." },
   { key: "multiple_jobs_per_day", label: "Several jobs in one day", help: "Whether one person may be recorded on different jobs in the same day. Warn allows it but tells the supervisor." },
   { key: "attendance_source", label: "Attendance source", help: "Where attendance comes from when it is required: marked in production, read from HRMS Attendance, or either." },
 ];
 
 /**
- * The Labour & Pay settings: pay period, wages, the guards on keyed work and where attendance comes
- * from. Managers edit; everyone with the pay role reads. Values come from the server together with
- * the allowed choices for each dropdown.
+ * The Labour settings: the Work Management link, the guards on keyed work and where attendance comes
+ * from. Managers edit; others read. Values come from the server together with the allowed choices for
+ * each dropdown. Pay and rates are not here: Work Management keeps them.
  */
-export function LabourPayPanel({ canEdit, canSeePay }: { canEdit: boolean; canSeePay: boolean }) {
+export function LabourPayPanel({ canEdit }: { canEdit: boolean }) {
   const toast = useToast();
   const [status, setStatus] = useState<LabourModeStatus | null>(null);
   const [options, setOptions] = useState<Record<string, string[]>>({});
@@ -94,13 +86,11 @@ export function LabourPayPanel({ canEdit, canSeePay }: { canEdit: boolean; canSe
       attendance_required: Number(draft.attendance_required),
       max_backdate_days: Number(draft.max_backdate_days) || 0,
     };
-    if (!canSeePay || draft.daily_wage === "") delete values.daily_wage;
-    else values.daily_wage = Number(draft.daily_wage);
     const r = await saveLabourSettings(values);
     setSaving(false);
     if (isError(r)) return void toast(r.error, "error");
     apply(r);
-    toast("Labour & Pay settings saved.");
+    toast("Labour settings saved.");
   }
 
   const field = (key: string, label: string, help: string, control: React.ReactNode) => (
@@ -127,24 +117,11 @@ export function LabourPayPanel({ canEdit, canSeePay }: { canEdit: boolean; canSe
             <Picker id={`lp-${f.key}`} label={f.label} value={draft[f.key] ?? ""} onChange={(v) => set(f.key, v)} options={options[f.key] ?? []} disabled={!canEdit} />,
           ),
         )}
-        {canSeePay &&
-          field(
-            "daily_wage",
-            "Daily wage",
-            "A full day's pay. An operation with a daily target and no rate of its own is paid at the daily wage divided by the target.",
-            <Input id="lp-daily_wage" type="number" min="0" inputMode="decimal" value={draft.daily_wage} disabled={!canEdit} onChange={(e) => set("daily_wage", e.target.value)} />,
-          )}
         {field(
           "max_backdate_days",
           "Backdating limit (days)",
           "How many days back work may be keyed. 0 means no limit. Future dates are always refused.",
           <Input id="lp-max_backdate_days" type="number" min="0" step="1" value={draft.max_backdate_days} disabled={!canEdit} onChange={(e) => set("max_backdate_days", e.target.value)} />,
-        )}
-        {field(
-          "pay_reference_prefix",
-          "Payment reference prefix",
-          "Put in front of the payment reference when a pay run is marked paid, for example MPESA-.",
-          <Input id="lp-pay_reference_prefix" value={draft.pay_reference_prefix} disabled={!canEdit} onChange={(e) => set("pay_reference_prefix", e.target.value)} />,
         )}
         {field(
           "attendance_required",

@@ -50,7 +50,7 @@
    "fieldtype": "Link",
    "label": "Crop Cycle",
    "options": "Production Crop Cycle",
-   "description": "Optional. When set, casual labour is the work booked to this crop cycle; otherwise the work on the field during the silage cycle."
+   "description": "Optional. When set, the cycle belongs to this crop cycle."
   },
   {
    "fieldname": "column_break_1",
@@ -125,13 +125,6 @@
    "description": "Kilos put into the pit. Needed to close the cycle."
   },
   {
-   "fieldname": "include_casual_labour",
-   "fieldtype": "Check",
-   "label": "Include Casual Labour",
-   "default": "1",
-   "description": "Count approved Casual Labour Work on the field (or crop cycle) in the silage cost."
-  },
-  {
    "fieldname": "activities_section",
    "fieldtype": "Section Break",
    "label": "Activities"
@@ -184,13 +177,6 @@
    "fieldname": "labour_cost",
    "fieldtype": "Currency",
    "label": "Activity Labour",
-   "read_only": 1,
-   "no_copy": 1
-  },
-  {
-   "fieldname": "casual_labour_cost",
-   "fieldtype": "Currency",
-   "label": "Casual Labour",
    "read_only": 1,
    "no_copy": 1
   },
@@ -299,7 +285,6 @@
   "silage_item",
   "column_break_2",
   "ensiled_kg",
-  "include_casual_labour",
   "activities_section",
   "activities",
   "cost_section",
@@ -309,7 +294,6 @@
   "machine_hours",
   "column_break_3",
   "labour_cost",
-  "casual_labour_cost",
   "total_cost",
   "cost_per_kg",
   "posted_section",

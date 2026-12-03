@@ -45,7 +45,6 @@ import { APPROVALS_CHANGED } from "@/pages/Approvals";
 import { useCurrentCrop, viewLabel } from "@/lib/crops";
 import { isError } from "@/lib/frappe";
 import { routeHash } from "@/lib/router";
-import { kes } from "@/lib/format";
 import { matchesQuery } from "@/lib/utils";
 import { sectionLayout } from "@/lib/properties";
 
@@ -63,7 +62,6 @@ export function Settings() {
   const crop = useCurrentCrop();
   const toast = useToast();
   const canManage = crop.boot.can_manage;
-  const canSeePay = crop.boot.can_see_pay;
   const beds = sectionLayout(crop) === "beds";
   const [chosenTab, setTab] = useState(beds ? "properties" : "operations");
   const tab = beds && !BEDS_TABS.includes(chosenTab) ? "properties" : chosenTab;
@@ -194,7 +192,6 @@ export function Settings() {
 
   const stats = useMemo(() => {
     const list = ops ?? [];
-    const rates = list.map((o) => Number(o.default_rate)).filter((n) => Number.isFinite(n) && n > 0);
     const steps = (protocols ?? []).reduce(
       (t, p) => {
         const v = p.versions.find((x) => x.name === p.active) ?? p.versions[0];
@@ -205,7 +202,6 @@ export function Settings() {
     return {
       ops: list.length,
       harvest: list.filter((o) => !!Number(o.is_harvest ?? 0)).length,
-      avgRate: rates.length ? rates.reduce((a, b) => a + b, 0) / rates.length : null,
       steps,
     };
   }, [ops, protocols]);
@@ -262,13 +258,13 @@ export function Settings() {
             </TabsList>
           ) : (
           <TabsList>
-            <TabsTrigger value="operations">Activities &amp; rates</TabsTrigger>
+            <TabsTrigger value="operations">Activities</TabsTrigger>
             <TabsTrigger value="protocols">Protocols</TabsTrigger>
             <TabsTrigger value="varieties">Varieties</TabsTrigger>
             {(withCrops || canManage) && <TabsTrigger value="crops">Crops</TabsTrigger>}
             <TabsTrigger value="properties">Crop properties</TabsTrigger>
             <TabsTrigger value="rules">Activity rules</TabsTrigger>
-            <TabsTrigger value="labour">Labour &amp; pay</TabsTrigger>
+            <TabsTrigger value="labour">Labour</TabsTrigger>
             <TabsTrigger value="model">Crop model</TabsTrigger>
             <TabsTrigger value="links">Block links</TabsTrigger>
             <TabsTrigger value="bands">Bands</TabsTrigger>
@@ -316,11 +312,10 @@ export function Settings() {
         )}
 
         {!beds && (
-        <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
+        <div className="grid grid-cols-2 gap-4 xl:grid-cols-3">
           <KpiCard loading={first} label="Operations" value={stats.ops} hint="defined for this crop" />
           <KpiCard loading={first} label="Harvest operations" value={stats.harvest} hint="count toward harvest quantity" />
           <KpiCard loading={first} label="Protocols" value={protocols?.length ?? 0} hint={`${stats.steps} activities in all`} />
-          {canSeePay && <KpiCard loading={first} label="Average rate" value={kes(stats.avgRate)} hint="default rate per work unit" />}
         </div>
         )}
 
@@ -328,9 +323,9 @@ export function Settings() {
           <Card>
             <CardHeaderRow>
               <CardHeading>
-                <CardTitle>Activities &amp; rates</CardTitle>
+                <CardTitle>Activities</CardTitle>
                 <CardDescription>
-                  {canManage ? "Edit a row, then save it. Rates are in KES per work unit." : "Rates are in KES per work unit."}
+                  {canManage ? "Edit a row, then save it. Work Management sets the rates." : "Work Management sets the rates."}
                 </CardDescription>
               </CardHeading>
             </CardHeaderRow>
@@ -338,7 +333,7 @@ export function Settings() {
               {!ops ? (
                 <RowsSkeleton rows={6} />
               ) : (
-                <OperationsTable crop={crop.name} rows={ops} canEdit={canManage} canSeePay={canSeePay} onSaved={load} query={q} category={category} />
+                <OperationsTable crop={crop.name} rows={ops} canEdit={canManage} onSaved={load} query={q} category={category} />
               )}
             </CardContent>
           </Card>
@@ -482,12 +477,12 @@ export function Settings() {
           <Card>
             <CardHeaderRow>
               <CardHeading>
-                <CardTitle>Labour &amp; pay</CardTitle>
-                <CardDescription>How casual labour is paid and checked: pay period, wages, duplicate and backdating guards, and attendance.</CardDescription>
+                <CardTitle>Labour</CardTitle>
+                <CardDescription>How casual labour is checked: the Work Management link, duplicate and backdating guards, and attendance. Rates and pay live in Work Management.</CardDescription>
               </CardHeading>
             </CardHeaderRow>
             <CardContent>
-              <LabourPayPanel canEdit={canManage} canSeePay={canSeePay} />
+              <LabourPayPanel canEdit={canManage} />
             </CardContent>
           </Card>
         </TabsContent>

@@ -47,7 +47,7 @@ class TestTaskProgress(IntegrationTestCase):
 			farm_type=[{"farm_type": "Has Blocks"}])
 		cls.crop = _make("Production Section", crop_name="TPL Crop", crop_key="tpl-crop", unit_label="Block", yield_uom="Kg", uses_crop_cycles=1)
 		cls.op = _make("Field Operation", crop=cls.crop.name, operation_name="TPL Weeding",
-			category="Other", work_uom="Kg", default_rate=40)
+			category="Other", work_uom="Kg")
 		cls.item = _make("Item", item_code="TPL Tomato", item_name="TPL Tomato", item_group="All Item Groups",
 			stock_uom="Kg", is_stock_item=1).name
 		cls.protocol = _make("Production Protocol", protocol_name="TPL Proto", crop=cls.crop.name,

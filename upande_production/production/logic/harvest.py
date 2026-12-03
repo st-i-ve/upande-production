@@ -24,7 +24,6 @@ from upande_production.production.logic.settings import get_company
 OPEN_STATUSES = ("Filling", "Full")
 STOCK_ENTRY_TYPE = "Harvesting"
 BATCH_LOG_PREFIX = "harvest-batch:"  # client_ref of the Avocado Harvest Log a batch writes
-DEFAULT_PICK_RATE = 30  # per crate, when a crop has no crate harvest operation yet
 
 
 # ---------------------------------------------------------------- masters
@@ -252,7 +251,7 @@ def harvest_operation(crop: str) -> str:
 	if not frappe.db.exists("UOM", "Crate"):
 		frappe.get_doc({"doctype": "UOM", "uom_name": "Crate"}).insert(ignore_permissions=True)
 	doc = frappe.get_doc({"doctype": "Field Operation", "crop": crop, "operation_name": "Harvesting",
-		"category": "Harvesting", "work_uom": "Crate", "default_rate": DEFAULT_PICK_RATE, "is_harvest": 1})
+		"category": "Harvesting", "work_uom": "Crate", "is_harvest": 1})
 	doc.insert(ignore_permissions=True)
 	return doc.name
 
@@ -261,7 +260,7 @@ def harvest_operation(crop: str) -> str:
 
 def assign_pickers(rows, team: str):
 	"""Crates scanned without a picker are shared evenly (round robin) over the team's members; a team
-	with no members pays the leader."""
+	with no members credits the leader."""
 	members = [m for m in frappe.get_all("Harvest Team Member", filters={"parent": team, "parenttype": "Harvest Team"},
 		pluck="employee", order_by="idx asc") if m]
 	if not members:

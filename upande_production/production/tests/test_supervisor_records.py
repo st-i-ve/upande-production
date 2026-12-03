@@ -140,7 +140,7 @@ class TestSupervisorRecords(IntegrationTestCase):
 	def test_roster_rows_carry_the_supervisor_employee_id(self):
 		_make("Production Supervisor", employee=self.a.name)
 		_make("Casual Labourer", employee=self.d.name, active=1, supervisor=self.a.name)
-		res = labourers.labourer_list(self.crop.name, None, None, False, active=1)
+		res = labourers.labourer_list(self.crop.name, None, None, active=1)
 		row = next(r for r in res["rows"] if r["employee"] == self.d.name)
 		self.assertEqual(row["supervisor"], self.a.name)
 
@@ -165,7 +165,7 @@ class TestSupervisorRecords(IntegrationTestCase):
 
 	def test_mulching_category_accepted(self):
 		op = _make("Field Operation", crop=self.crop.name, operation_name="SR Mulch", category="Mulching",
-			work_uom="Kg", default_rate=10)
+			work_uom="Kg")
 		self.assertEqual(op.category, "Mulching")
 
 	def test_permissions(self):

@@ -213,7 +213,7 @@ class TestFieldCrops(IntegrationTestCase):
 		self.assertEqual(fb[(CAB, "Pieces")]["actual"], 1200)
 		self.assertEqual(fb[(POT, "Kg")]["actual"], 3400)
 		self.assertEqual(analytics.forecast_by_crop(self.single.name, add_days(today(), -7), today()), [])
-		ov = analytics.overview(self.section.name, True)
+		ov = analytics.overview(self.section.name)
 		self.assertEqual({(r["field_crop"], r["uom"]) for r in ov["harvest_by_crop"]}, {(CAB, "Pieces"), (POT, "Kg")})
 
 	def test_plan_tasks_carry_the_crop_label(self):

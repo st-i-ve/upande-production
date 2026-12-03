@@ -27,7 +27,7 @@ class TestCapitalOnBlock(IntegrationTestCase):
 			farm_type=[{"farm_type": "Has Blocks"}])
 		cls.crop = _make("Production Section", crop_name="COB Crop", crop_key="cob-crop", unit_label="Block", yield_uom="Kg")
 		mk = lambda n, t: _make("Field Operation", crop=cls.crop.name, operation_name=n, category="Other",
-			work_uom="Kg", default_rate=1, activity_type=t).name
+			work_uom="Kg", activity_type=t).name
 		cls.clear, cls.rip, cls.key = mk("COB Clear", "Capital"), mk("COB Rip", "Capital"), mk("COB Prune", "Key activity")
 		cls.item = _make("Item", item_code="COB Item", item_name="COB Item", item_group="All Item Groups",
 			stock_uom="Kg", is_stock_item=1).name
@@ -170,7 +170,7 @@ class TestCapitalOnBlock(IntegrationTestCase):
 		if not avo:
 			self.skipTest("no avocado crop on this site")
 		avo_op = _make("Field Operation", crop=avo, operation_name="COB Avo Cap", category="Other",
-			work_uom="Kg", default_rate=1, activity_type="Capital").name
+			work_uom="Kg", activity_type="Capital").name
 		avo_unit = _make("Production Unit", unit_name="COB Avo Block", crop=avo, farm=self.farm.name,
 			unit_type="Orchard Block", company=self.company, area_ha=2)
 		other = self._unit("COB NotAvo")

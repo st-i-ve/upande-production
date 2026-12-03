@@ -21,14 +21,6 @@ function n(v: unknown): number | null {
   return Number.isFinite(x) ? x : null;
 }
 
-/** Same rule as the server: workers x day rate when both are above zero, else the typed amount. */
-export function activityLabour(workers: unknown, dayRate: unknown, typed: unknown): number {
-  const w = n(workers) ?? 0;
-  const r = n(dayRate) ?? 0;
-  if (w > 0 && r > 0) return Math.round(w * r * 100) / 100;
-  return Math.max(n(typed) ?? 0, 0);
-}
-
 /** total / kg, or null when nothing is ensiled. */
 export function costPerKg(total: number | null | undefined, kg: unknown): number | null {
   const k = n(kg);

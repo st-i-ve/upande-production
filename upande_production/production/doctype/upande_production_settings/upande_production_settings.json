@@ -24,22 +24,15 @@
   "silage_section",
   "silage_input_warehouse",
   "silage_pit_warehouse",
-  "silage_column",
-  "silage_labour_day_rate",
   "labour_section",
   "labour_term",
   "labour_mode",
-  "pay_period",
-  "pay_week_starts_on",
-  "pay_day",
-  "daily_wage",
   "labour_column",
   "duplicate_rule",
   "multiple_jobs_per_day",
   "attendance_required",
   "attendance_source",
   "max_backdate_days",
-  "pay_reference_prefix",
   "crop_types_section",
   "crop_type_sections",
   "role_sections_section",
@@ -166,20 +159,9 @@
    "description": "Default pit a closed silage cycle receives its silage into."
   },
   {
-   "fieldname": "silage_column",
-   "fieldtype": "Column Break"
-  },
-  {
-   "fieldname": "silage_labour_day_rate",
-   "fieldtype": "Currency",
-   "label": "Silage Labour Day Rate",
-   "default": "400",
-   "description": "Pay per worker per day on a silage activity, used when the activity row gives no rate of its own."
-  },
-  {
    "fieldname": "labour_section",
    "fieldtype": "Section Break",
-   "label": "Labour & Pay"
+   "label": "Labour"
   },
   {
    "fieldname": "labour_term",
@@ -195,37 +177,7 @@
    "label": "Labour Mode",
    "options": "Automatic\nBuilt-in only",
    "default": "Automatic",
-   "description": "Automatic: when the Work Management app is installed, labour runs through it. Built-in only: production's own pay run, attendance and rate periods are always used."
-  },
-  {
-   "fieldname": "pay_period",
-   "fieldtype": "Select",
-   "label": "Pay Period",
-   "options": "Weekly\nFortnightly\nMonthly",
-   "default": "Weekly",
-   "description": "How long a pay run covers; sets the default dates of a new pay run."
-  },
-  {
-   "fieldname": "pay_week_starts_on",
-   "fieldtype": "Select",
-   "label": "Pay Week Starts On",
-   "options": "Monday\nTuesday\nWednesday\nThursday\nFriday\nSaturday\nSunday",
-   "default": "Monday",
-   "description": "First day of a weekly or fortnightly pay period."
-  },
-  {
-   "fieldname": "pay_day",
-   "fieldtype": "Select",
-   "label": "Pay Day",
-   "options": "Monday\nTuesday\nWednesday\nThursday\nFriday\nSaturday\nSunday",
-   "default": "Friday",
-   "description": "The weekday people are paid."
-  },
-  {
-   "fieldname": "daily_wage",
-   "fieldtype": "Currency",
-   "label": "Daily Wage",
-   "description": "One day's wage. A rate period with a daily target but no rate pays Daily Wage / Daily Target per unit."
+   "description": "Automatic: when the Work Management app is installed, labour runs through it. Built-in only: production's own attendance and approvals are always used. Pay and rates live in Work Management."
   },
   {
    "fieldname": "labour_column",
@@ -268,13 +220,6 @@
    "label": "Max Backdate Days",
    "default": "0",
    "description": "Work older than this many days is refused. 0 = no limit. Work dated in the future is always refused."
-  },
-  {
-   "fieldname": "pay_reference_prefix",
-   "fieldtype": "Data",
-   "label": "Pay Reference Prefix",
-   "default": "PAY",
-   "description": "Pay runs are numbered PREFIX-YEAR-00001."
   },
   {
    "fieldname": "crop_types_section",

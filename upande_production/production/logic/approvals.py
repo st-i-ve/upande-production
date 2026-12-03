@@ -13,7 +13,7 @@ from frappe.utils import add_days, cint, now_datetime, today
 from upande_production.production.logic import cycle_requests as _cycle_requests, labourers, teams, wm_bridge, work
 from upande_production.production.logic.units import retired_sql
 from upande_production.production.logic.settings import (
-	assistant_step_on, can_see_pay, get_stale_days, is_assistant_manager, is_manager, is_supervisor,
+	assistant_step_on, get_stale_days, is_assistant_manager, is_manager, is_supervisor,
 )
 
 STATUSES = ("Pending", "Checked", "Approved", "Sent Back")
@@ -194,7 +194,6 @@ def list_approvals(
 	if status not in STATUSES:
 		frappe.throw(_("Invalid status {0}").format(status), frappe.ValidationError)
 	frappe.has_permission("Casual Labour Work", "read", throw=True)
-	pay = can_see_pay()
 	stale_days = get_stale_days()
 
 	cond, args = ["docstatus < 2", "unit not in %(retired)s"], {"retired": retired_sql()}
@@ -214,7 +213,7 @@ def list_approvals(
 		args["hist"] = add_days(today(), -DEFAULT_HISTORY_DAYS)
 	rows = frappe.db.sql(
 		f"""select name, work_date, employee, employee_name, plan, plan_task, unit, crop, operation, qty, uom,
-		rate, pay_value, approval_status, rule_status, rule_notes, override_reason, review_note, reviewed_by, reviewed_at, submitted_by, creation,
+		approval_status, rule_status, rule_notes, override_reason, review_note, reviewed_by, reviewed_at, submitted_by, creation,
 		wm_actuals, checked_by, checked_at
 		from `tabCasual Labour Work` where {' and '.join(cond)} order by creation asc""",
 		args, as_dict=True,
@@ -323,7 +322,6 @@ def list_approvals(
 			"age_days": age,
 			"stale": bool(is_stale),
 			"total_qty": sum(r.qty or 0 for r in rs),
-			"total_pay": sum(r.pay_value or 0 for r in rs) if pay else None,
 			"rule_status": _rule_status(rs),
 			"rule_notes": "\n".join(dict.fromkeys(r.rule_notes for r in rs if r.rule_notes)) or None,
 			"override_reason": next((r.override_reason for r in rs if r.override_reason), None),
@@ -334,8 +332,7 @@ def list_approvals(
 			"wm_actuals": next((r.wm_actuals for r in rs if r.wm_actuals), None),
 			"entries": [{
 				"name": r.name, "employee": r.employee, "employee_name": r.employee_name, "qty": r.qty,
-				"uom": r.uom, "operation": r.operation, "rate": r.rate if pay else None,
-				"pay_value": r.pay_value if pay else None, "work_date": r.work_date,
+				"uom": r.uom, "operation": r.operation, "work_date": r.work_date,
 				"approval_status": r.approval_status, "review_note": r.review_note,
 				"rule_status": r.rule_status or "OK", "rule_notes": r.rule_notes,
 				"override_reason": r.override_reason, "wm_actuals": r.wm_actuals,

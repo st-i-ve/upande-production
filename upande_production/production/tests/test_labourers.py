@@ -34,7 +34,7 @@ class TestCasualLabourers(IntegrationTestCase):
 		cls.unit = _make("Production Unit", unit_name="LB B1", crop=cls.crop.name, farm=cls.farm.name,
 			unit_type="Orchard Block", company=cls.company, area_ha=1)
 		cls.op = _make("Field Operation", crop=cls.crop.name, operation_name="LB Prune", category="Pruning",
-			work_uom="Tree", default_rate=5, daily_target=60)
+			work_uom="Tree", daily_target=60)
 		cls.emps = [_make("Employee", first_name=f"LBE{i}", gender="Male", date_of_birth="1990-01-01",
 			date_of_joining="2020-01-01", company=cls.company) for i in range(2)]
 
@@ -49,9 +49,7 @@ class TestCasualLabourers(IntegrationTestCase):
 		self.assertFalse(frappe.get_meta("Casual Labour Work").has_field("hours"))
 		(n,) = self._work(self.emps[0], 10, today(), {"hours": 7})
 		doc = frappe.get_doc("Casual Labour Work", n)
-		self.assertEqual(doc.pay_value, 50)  # qty x rate per unit, nothing multiplied by hours
-		self.assertEqual(doc.paid, "Unpaid")
-		self.assertIsNone(doc.paid_on)
+		self.assertEqual(doc.qty, 10)  # quantity of work, nothing in hours (and no pay: Work Management's)
 
 	def test_add_labourers_is_idempotent(self):
 		r = api.add_labourers([self.emps[0].name, self.emps[1].name])
@@ -77,33 +75,33 @@ class TestCasualLabourers(IntegrationTestCase):
 				{"operation": self.op.name, "daily_target": 1}, {"operation": self.op.name, "daily_target": 2}],
 				fields=("targets",))
 
-	def test_kpis_hit_rate_and_paid(self):
+	def test_kpis_and_hit_rate(self):
 		e = _make("Employee", first_name="LBK", gender="Male", date_of_birth="1990-01-01",
 			date_of_joining="2020-01-01", company=self.company)
 		api.add_labourers([e.name])
 		d0 = today()
 		self._work(e, 70, add_days(d0, -2))  # met (>= 60)
 		self._work(e, 30, add_days(d0, -1))  # not met
-		(n3,) = self._work(e, 60, d0)  # met exactly
-		frappe.db.set_value("Casual Labour Work", n3, {"paid": "Paid", "paid_on": d0, "payroll_reference": "PAY-1"})
+		self._work(e, 60, d0)  # met exactly
 		res = api.labourer_detail(self.crop.name, e.name, add_days(d0, -5), d0)
 		k = res["kpis"]
 		self.assertEqual((k["days_worked"], k["target_days"], k["met_days"]), (3, 3, 2))
 		self.assertEqual(k["hit_rate"], 66.7)
-		self.assertEqual(k["pay_value"], 800.0)  # 160 trees x 5: targets never change pay
-		self.assertEqual((k["paid_value"], k["unpaid_value"]), (300.0, 500.0))
+		for key in ("pay_value", "paid_value", "unpaid_value"):
+			self.assertNotIn(key, k)
 		op = res["by_operation"][0]
 		self.assertEqual((op["qty"], op["days"], op["target"], op["avg_per_day"]), (160.0, 3, 60.0, 53.33))
 		self.assertEqual(op["avg_vs_target"], 88.9)
 		self.assertEqual([r["met"] for r in res["daily"]], [True, False, True])
-		self.assertEqual({r["payroll_reference"] for r in res["recent"]}, {None, "PAY-1"})
+		self.assertFalse({"pay_value", "paid", "paid_on", "payroll_reference"} & set(res["recent"][0]))
 		by_day = {str(r["work_date"]): r for r in res["recent"]}
 		self.assertEqual((by_day[str(d0)]["target"], by_day[str(d0)]["target_met"]), (60, True))
 		self.assertEqual((by_day[str(add_days(d0, -1))]["day_qty"], by_day[str(add_days(d0, -1))]["target_met"]), (30, False))
 		lst = api.list_labourers(self.crop.name, add_days(d0, -5), d0)
 		row = next(r for r in lst["rows"] if r["employee"] == e.name)
-		self.assertEqual((row["days_worked"], row["hit_rate"], row["unpaid_value"]), (3, 66.7, 500.0))
-		self.assertGreaterEqual(lst["totals"]["unpaid_value"], 500.0)
+		self.assertEqual((row["days_worked"], row["hit_rate"]), (3, 66.7))
+		self.assertNotIn("unpaid_value", row)
+		self.assertGreaterEqual(lst["totals"]["days_worked"], 3)
 
 	def test_work_records_show_target_and_met(self):
 		e = self.emps[1]
