@@ -192,6 +192,7 @@ class TestLabourRules(IntegrationTestCase):
 
 	def test_connected_labour_entry_steps_aside(self):
 		"""Connected: unplanned work, work rows and attendance are refused with the pointer (WM faked as present)."""
+		before = frappe.db.count("Casual Labour Work", {"employee": self.emps[0].name, "work_date": today()})
 		_set(labour_mode="Work Management")
 		self.addCleanup(_set, labour_mode="Built-in")
 		with patch.object(labour, "wm_installed", return_value=True), \
@@ -206,7 +207,8 @@ class TestLabourRules(IntegrationTestCase):
 				attendance.mark([self.emps[0].name], today())
 			out = api.mark_attendance([self.emps[0].name], today())
 			self.assertTrue(out.get("labour_in_work_management"))
-		self.assertFalse(frappe.db.exists("Casual Labour Work", {"employee": self.emps[0].name, "work_date": today()}))
+		# nothing new was recorded (other tests may have left work for this person today)
+		self.assertEqual(frappe.db.count("Casual Labour Work", {"employee": self.emps[0].name, "work_date": today()}), before)
 
 	def test_work_carries_no_pay(self):
 		"""Production records the work; rates and pay are Work Management's."""
