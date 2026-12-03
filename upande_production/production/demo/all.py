@@ -6,7 +6,7 @@ bench --site mutara.local execute upande_production.production.demo.all.run
 import frappe
 
 from upande_production.production.demo import (
-	avocado_seed, blocks_seed, establishment_seed, fv_seed, harvest_seed, rules_seed, seed, stores_seed, varieties_seed,
+	avocado_seed, blocks_seed, fv_seed, harvest_seed, protocol_seed, rules_seed, seed, stores_seed, varieties_seed,
 )
 
 
@@ -24,9 +24,9 @@ def run():
 	# activity rules last: they need the varieties (and their stages) of the crop seeds
 	rules_seed.run()
 	print(f"[demo] {rules_seed.__name__} done")
-	# establishment costs, opening balances, protocol buffers, dry matter tests, cycle flags
-	establishment_seed.run()
-	print(f"[demo] {establishment_seed.__name__} done")
+	# protocol buffers, dry matter tests, cycle flags
+	protocol_seed.run()
+	print(f"[demo] {protocol_seed.__name__} done")
 	# block warehouses, fertiliser / chemical issues per avocado block, an ERP budget
 	blocks_seed.run()
 	print(f"[demo] {blocks_seed.__name__} done")

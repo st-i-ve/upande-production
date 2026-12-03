@@ -39,8 +39,6 @@ PERMS = [
 	(("Dry Matter Fruit Tag",), FULL, None),
 	(("Buyer Commitment",), FULL, None),
 	(("Crop Forecast", "Production Forecast"), FULL, None),
-	(("Block Establishment Cost",), SUBMIT, None),
-	(("Block Opening Balance",), FULL, None),
 	(("Production Protocol",), FULL, None),
 	(("Production Activity Rule",), FULL, None),
 	(("Pivot Irrigation Run",), FULL, None),

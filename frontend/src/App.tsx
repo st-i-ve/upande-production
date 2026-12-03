@@ -73,10 +73,6 @@ const CasualLabourers = page(() =>
 const Supervisors = page(() => import("@/pages/Supervisors").then((m) => ({ default: m.Supervisors })));
 const Attendance = page(() => import("@/pages/Attendance").then((m) => ({ default: m.Attendance })));
 const Costs = page(() => import("@/pages/Costs").then((m) => ({ default: m.Costs })));
-const Establishment = page(() =>
-  import("@/pages/Establishment").then((m) => ({ default: m.Establishment })),
-);
-const BreakEven = page(() => import("@/pages/BreakEven").then((m) => ({ default: m.BreakEven })));
 const Forecast = page(() => import("@/pages/Forecast").then((m) => ({ default: m.Forecast })));
 const Settings = page(() => import("@/pages/Settings").then((m) => ({ default: m.Settings })));
 const Approvals = page(() => import("@/pages/Approvals").then((m) => ({ default: m.Approvals })));
@@ -147,8 +143,6 @@ const PAGES: Record<View, React.ComponentType> = {
   supervisors: Supervisors,
   attendance: Attendance,
   costs: Costs,
-  establishment: Establishment,
-  "break-even": BreakEven,
   forecast: Forecast,
   settings: Settings,
   approvals: Approvals,

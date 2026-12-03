@@ -6,7 +6,7 @@ import frappe
 from frappe.tests import IntegrationTestCase
 from frappe.utils import add_days, getdate, today
 
-from upande_production.api import breakeven, coverage, establishment, overview
+from upande_production.api import coverage, overview
 from upande_production.api import production as api
 from upande_production.production.logic import analytics, plans, units
 from upande_production.production.logic.weeks import iso_of
@@ -40,8 +40,6 @@ class TestRetiredUnits(IntegrationTestCase):
 		cls.crop = _make("Production Section", crop_name="RT Crop", crop_key="rt-crop", unit_label="Block", yield_uom="Kg")
 		cls.op = _make("Field Operation", crop=cls.crop.name, operation_name="RT Weeding", category="Other",
 			work_uom="Kg")
-		cls.cap = _make("Field Operation", crop=cls.crop.name, operation_name="RT Clearing", category="Other",
-			work_uom="Kg", activity_type="Capital")
 		cls.proto = _make("Production Protocol", protocol_name="RT Proto", version_status="Active", crop=cls.crop.name,
 			key_activities=[{"operation": cls.op.name, "week": 1}])
 		gj = json.dumps({"type": "Feature", "properties": {}, "geometry": {"type": "Polygon",
@@ -103,10 +101,9 @@ class TestRetiredUnits(IntegrationTestCase):
 		self.assertEqual(res["totals"]["blocks"], 1)
 		self.assertEqual(res["totals"]["planned"], {"Kg": 4.0})
 
-	def test_block_costs_breakeven_forecast(self):
+	def test_block_costs_forecast(self):
 		a, b = add_days(today(), -7), today()
 		self.assertEqual([r["unit"] for r in api.block_costs(self.crop.name, a, b)["rows"]], [self.live])
-		self.assertEqual([r["unit"] for r in breakeven.crop_breakeven(self.crop.name)["blocks"]], [self.live])
 		fc = api.forecast_summary(self.crop.name, _monday(today()), add_days(today(), 14))
 		self.assertEqual({u["unit"] for u in fc["units"]}, {self.live})
 		self.assertEqual(fc["totals"]["actual"], 10)
@@ -117,23 +114,6 @@ class TestRetiredUnits(IntegrationTestCase):
 		plans.generate_week(plan.name)
 		plan.reload()
 		self.assertTrue(all(t.unit == self.live for t in plan.tasks if t.protocol_ref))
-
-	def test_setup_costs_leave_out_retired(self):
-		cost = frappe.get_doc({"doctype": "Block Establishment Cost", "crop": self.crop.name, "farm": self.farm.name,
-			"posting_date": today(), "operation": self.cap.name, "amount": 100, "split_method": "By area",
-			"blocks": [{"unit": self.live}, {"unit": self.gone}]})
-		cost.insert()
-		cost.submit()
-		only_gone = frappe.get_doc({"doctype": "Block Establishment Cost", "crop": self.crop.name, "farm": self.farm.name,
-			"posting_date": today(), "operation": self.cap.name, "amount": 50, "split_method": "By area",
-			"blocks": [{"unit": self.gone}]})
-		only_gone.insert()
-		only_gone.submit()
-		res = establishment.list_costs(self.crop.name)
-		self.assertNotIn(only_gone.name, [r["name"] for r in res["rows"]])
-		mine = next(r for r in res["rows"] if r["name"] == cost.name)
-		self.assertEqual([b["unit"] for b in mine["blocks"]], [self.live])
-		self.assertEqual({r["unit"] for r in res["by_unit"]}, {self.live})
 
 	def _call(self, fn, payload):
 		from types import SimpleNamespace

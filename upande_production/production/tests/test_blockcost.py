@@ -105,9 +105,6 @@ class TestBlockCost(IntegrationTestCase):
 		self.assertEqual(B.erp_budget(u.cost_center, fy), 1500)
 		self.assertEqual(B.erp_budget(other.cost_center), 70)
 		self.assertEqual(B.erp_budget(None), 0)
-		from upande_production.production.logic import establishment
-		by_unit = {r["unit"]: r for r in establishment.list_costs(self.crop.name)["by_unit"]}
-		self.assertEqual(by_unit[u.name]["erp_budget"], 1500)
 		self.assertEqual(B.erp_budget("No such cc"), 0)
 
 	def test_breakdown_inputs_from_issues(self):
@@ -186,9 +183,7 @@ class TestBlockCost(IntegrationTestCase):
 		_units, ccs, _area = B._scope(g.name)
 		self.assertEqual(len(ccs), len(set(ccs)))
 
-	def test_actual_this_fy_includes_labour_and_setup_both_sides(self):
-		from upande_production.production.logic import establishment
-
+	def test_actual_this_fy_is_running_gl_only(self):
 		fy = B.fiscal_year_range()
 		if not fy:
 			self.skipTest("no current fiscal year")
@@ -204,8 +199,4 @@ class TestBlockCost(IntegrationTestCase):
 			"cost_center": u.cost_center, "account": self.expense, "budget_amount": 5000, "from_fiscal_year": fy[0],
 			"to_fiscal_year": fy[0], "applicable_on_booking_actual_expenses": 1}).insert().submit()
 		self.assertEqual(B.actual_this_fy([u.name], [u.cost_center]), 100)  # this year's GL; labour work is no cost
-		self.assertEqual(B.breakdown(u.name, None, None)["budget"]["actual_this_fy"], 100)
-		row = {r["unit"]: r for r in establishment.list_costs(self.crop.name)["by_unit"]}[u.name]
-		self.assertEqual((row["erp_budget"], row["actual_this_fy"]), (5000, 100))
-		hidden = {r["unit"]: r for r in establishment.list_costs(self.crop.name, None, False)["by_unit"]}[u.name]
-		self.assertIsNone(hidden["actual_this_fy"])
+		self.assertEqual(B.breakdown(u.name, None, None)["budget"], {"erp_budget": 5000, "actual_this_fy": 100})

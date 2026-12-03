@@ -21,10 +21,6 @@ export const VIEWS = [
   // Casual labour attendance for a day.
   "attendance",
   "costs",
-  // Capital / setup costs and opening balances per block.
-  "establishment",
-  // Cumulative cost vs harvest value per block and per farm.
-  "break-even",
   "forecast",
   "settings",
   // Approvals: the manager signs off supervisor-keyed work before it counts.

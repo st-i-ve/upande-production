@@ -407,10 +407,8 @@ class TestCycleChain(IntegrationTestCase):
 	def test_first_cycle_on_established_block_not_in_past(self):
 		v = self._seasonal("CC Seasonal Est")
 		u = self._unit("CC Block Est")
-		_make("Block Opening Balance", unit=u.name, as_of_date=today(), planted_on="2015-03-01",
-			crop=self.crop.name, setup_cost=0, running_costs_to_date=0, value_recovered_to_date=0)
 		c = _make("Production Crop Cycle", unit=u.name, crop=self.crop.name, variety=v, start_date="2026-10-29",
-			status="Planned")
+			status="Planned", planting_date="2015-03-01")
 		self.assertEqual((c.flowering_season, c.expected_flowering_date), ("Off", getdate("2027-02-01")))
 
 	def test_interval_next_flowering(self):
@@ -427,24 +425,18 @@ class TestCycleChain(IntegrationTestCase):
 		self.assertEqual(n.expected_harvest_start, add_days(n.expected_flowering_date, 70))
 
 	def test_juvenile_cycle_no_projection_yield(self):
-		from upande_production.production.logic import analytics, breakeven
+		from upande_production.production.logic import analytics
 
 		v = self._seasonal("CC Seasonal 3", maturity=130)
 		u = self._unit("CC Block Juv")
-		c = _make("Production Crop Cycle", unit=u.name, crop=self.crop.name, variety=v, start_date=add_days(today(), -30),
-			status="Active", expected_harvest_start=add_days(today(), 100)).reload()
 		# planted a year ago, mature only in ~2.5 years: the first harvest is before maturity
-		_make("Block Opening Balance", unit=u.name, as_of_date=today(), planted_on=add_days(today(), -365),
-			crop=self.crop.name, setup_cost=0, running_costs_to_date=0, value_recovered_to_date=0)
+		c = _make("Production Crop Cycle", unit=u.name, crop=self.crop.name, variety=v, start_date=add_days(today(), -30),
+			status="Active", expected_harvest_start=add_days(today(), 100), planting_date=add_days(today(), -365)).reload()
 		c = frappe.get_doc("Production Crop Cycle", c.name)
 		self.assertTrue(cycle_chain.is_juvenile(c))
 		c.save()
 		self.assertEqual(c.reload().juvenile, 1)
 		self.assertEqual(analytics.current_cycles(self.crop.name)[u.name].juvenile, 1)
-		fc = _make("Crop Forecast", unit=u.name, crop=self.crop.name, cycle=c.name,
-			weeks=[{"week_start": add_days(today(), 7), "expected_qty": 100}]) if frappe.db.exists("DocType", "Crop Forecast") else None
-		if fc:
-			self.assertIsNone(breakeven._forecast_value([u.name], self.crop.name))
 		old = frappe.get_doc("Production Crop Cycle", c.name)
 		old.expected_harvest_start = add_days(today(), 365 * 3)
 		self.assertFalse(cycle_chain.is_juvenile(old))
@@ -487,10 +479,8 @@ class TestCycleChain(IntegrationTestCase):
 	def test_juvenile_cycle_has_no_harvest_due_flag(self):
 		v = self._seasonal("CC Seasonal Juv Flag", maturity=260)
 		u = self._unit("CC Block JuvFlag")
-		_make("Block Opening Balance", unit=u.name, as_of_date=today(), planted_on=add_days(today(), -365),
-			crop=self.crop.name, setup_cost=0, running_costs_to_date=0, value_recovered_to_date=0)
 		c = _make("Production Crop Cycle", unit=u.name, crop=self.crop.name, variety=v, start_date=add_days(today(), -300),
-			status="Active", expected_harvest_start=add_days(today(), -120))
+			status="Active", expected_harvest_start=add_days(today(), -120), planting_date=add_days(today(), -365))
 		self.assertTrue(cycle_chain.is_juvenile(c))
 		self.assertFalse(any("harvest due" in f for f in cycle_chain.flags(c)), cycle_chain.flags(c))
 

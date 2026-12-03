@@ -16,7 +16,7 @@ FC = "Production Field Crop"
 # contract section 9, the view rules, so the parity check below needs no frontend
 BOTH = ["approvals", "machines", "allocations", "scan"]
 FIELDS_ALWAYS = ["overview", "plan", "map", "supervisors", "casual-labourers", "attendance", "blocks", "costs",
-	"establishment", "break-even", "forecast", "settings"]
+	"forecast", "settings"]
 FIELDS_NEEDS = {
 	"cycles": (["uses_crop_cycles"], None), "silage": (["grown_for_silage"], None),
 	"irrigation": (["has_irrigation"], None), "grading": (["harvest_grading"], None),

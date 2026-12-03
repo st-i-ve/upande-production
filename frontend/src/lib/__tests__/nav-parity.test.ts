@@ -30,7 +30,7 @@ const LEGACY_GROUPS: { label: string; views: View[] }[] = [
   { label: "Overview", views: ["overview", "approvals"] },
   { label: "Field work", views: ["plan", "map", "supervisors", "casual-labourers", "attendance", "silage"] },
   { label: "Field logs", views: ["irrigation", "grading"] },
-  { label: "Blocks", views: ["blocks", "cycles", "costs", "establishment", "break-even"] },
+  { label: "Blocks", views: ["blocks", "cycles", "costs"] },
   {
     label: "Forecast",
     views: ["forecast", "outlook", "block-forecast", "harvest-calendar", "picking-plan", "dry-matter", "dry-matter-monitoring", "dry-matter-tests"],
@@ -126,10 +126,10 @@ const bedSection = (crop_key: string): Crop => ({
 
 const EXPECTED: Record<string, View[]> = {
   tree: ["overview", "approvals", "plan", "map", "supervisors", "casual-labourers", "attendance", "blocks", "cycles", "costs",
-    "establishment", "break-even", "forecast", "outlook", "block-forecast", "harvest-calendar", "picking-plan", "dry-matter",
+    "forecast", "outlook", "block-forecast", "harvest-calendar", "picking-plan", "dry-matter",
     "dry-matter-monitoring", "machines", "allocations", "scan", "settings"],
   pivot: ["overview", "approvals", "plan", "map", "supervisors", "casual-labourers", "attendance", "irrigation", "grading",
-    "blocks", "cycles", "costs", "establishment", "break-even", "forecast", "dry-matter-tests", "machines", "allocations",
+    "blocks", "cycles", "costs", "forecast", "dry-matter-tests", "machines", "allocations",
     "scan", "settings"],
   beds: ["flower-overview", "protocols", "approvals", "cut-stages", "greenhouses", "flower-cycles", "bed-work-orders",
     "block-changes", "farm-map", "planting-calendars", "plan-form", "harvesting", "machines", "allocations", "scan"],

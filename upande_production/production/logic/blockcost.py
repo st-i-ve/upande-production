@@ -66,18 +66,47 @@ def erp_budget(cost_center: str | None, fiscal_year: str | None = None) -> float
 	return flt(row[0][0]) if row and row[0][0] else 0.0
 
 
+def _capital_accounts():
+	"""The capital accounts in Upande Production Settings, with every account under a group one."""
+	accounts = [r.account for r in frappe.get_all("Production Capital Account", filters={"parent": "Upande Production Settings"},
+		fields=["account"]) if r.account]
+	out = set(accounts)
+	for a in accounts:
+		lr = frappe.db.get_value("Account", a, ["lft", "rgt", "is_group"], as_dict=True)
+		if lr and lr.is_group:
+			out.update(frappe.get_all("Account", filters={"lft": (">", lr.lft), "rgt": ("<", lr.rgt)}, pluck="name"))
+	return out
+
+
+def _gl_events(cost_center, capital):
+	"""[(posting_date, amount)] of running expense on a cost centre: no capital accounts, no Harvesting receipt."""
+	if not cost_center:
+		return []
+	extra, args = "", {"cc": cost_center}
+	if capital:
+		extra = "and gle.account not in %(cap)s"
+		args["cap"] = tuple(capital)
+	rows = frappe.db.sql(
+		f"""select gle.posting_date, sum(gle.debit - gle.credit)
+		from `tabGL Entry` gle join `tabAccount` a on a.name = gle.account
+		left join `tabStock Entry` se on gle.voucher_type = 'Stock Entry' and se.name = gle.voucher_no
+		where gle.is_cancelled = 0 and a.root_type = 'Expense' and gle.cost_center = %(cc)s
+		and (se.name is null or se.stock_entry_type != 'Harvesting') {extra}
+		group by gle.posting_date""", args)
+	return [(r[0], float(r[1] or 0)) for r in rows]
+
+
 def actual_this_fy(units, ccs, fy=None) -> float:
-	"""What a block (or group) has cost in the current fiscal year, to compare with its ERP budget: setup
-	costs posted in the year + running GL expense (no Harvesting receipt, no capital accounts). Raw number:
-	callers that gate money hide it with `_pay`."""
-	from upande_production.production.logic import breakeven, establishment  # they import this module
+	"""What a block (or group) has cost in the current fiscal year, to compare with its ERP budget: running
+	GL expense (no Harvesting receipt, no capital accounts). Raw number: callers that gate money hide it
+	with `_pay`."""
 	fy = fy or fiscal_year_range()
 	if not fy:
 		return 0.0
-	total = sum(flt(r[3]) for r in establishment.cost_rows(list(units), fy[2], fy[1])) if units else 0.0
-	capital = breakeven._capital_accounts()
+	total = 0.0
+	capital = _capital_accounts()
 	for cc in ccs:
-		total += sum(v for d, v in breakeven._gl_events(cc, capital) if fy[1] <= getdate(d) <= fy[2])
+		total += sum(v for d, v in _gl_events(cc, capital) if fy[1] <= getdate(d) <= fy[2])
 	return total
 
 
@@ -143,10 +172,9 @@ def _inputs(ccs, frm, to, area):
 
 
 def _other(ccs, frm, to):
-	from upande_production.production.logic import breakeven  # breakeven imports establishment, which imports this
 	if not ccs:
 		return []
-	capital = breakeven._capital_accounts()
+	capital = _capital_accounts()
 	extra, args = "", {"c": tuple(ccs), "f": frm, "t": to}
 	if capital:
 		extra = "and gle.account not in %(cap)s"

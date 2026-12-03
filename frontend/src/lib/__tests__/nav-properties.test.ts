@@ -65,7 +65,7 @@ describe("view rules (one rule per view)", () => {
 
   it("always shows the fields views on a fields section, and never on a beds section", () => {
     const always: View[] = ["overview", "plan", "map", "supervisors", "casual-labourers", "attendance", "blocks", "costs",
-      "establishment", "break-even", "forecast"];
+      "forecast"];
     for (const v of always) {
       expect(viewAllowed(v, section({ properties: {} })), v).toBe(true);
       expect(viewAllowed(v, section({ layout: "beds", properties: {} })), v).toBe(false);

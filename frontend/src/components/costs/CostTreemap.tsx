@@ -22,7 +22,7 @@ function tint(hex: string, t: number): string {
  * Treemap of where the money goes, like SCP's chemical stock map: one box per
  * group sized by cost, blocks inside it. Colour is margin: crop accent where a
  * block earned more than it cost, red where it did not; deeper = further from
- * break-even. Without pay access, size falls back to harvest quantity and the
+ * covering its cost. Without pay access, size falls back to harvest quantity and the
  * colour is neutral.
  */
 export function CostTreemap({ rows, canSeePay, accent }: { rows: BlockCostRow[]; canSeePay: boolean; accent: string }) {

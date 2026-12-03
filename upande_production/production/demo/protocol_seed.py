@@ -1,19 +1,17 @@
-"""Idempotent demo data for establishment costs, opening balances, protocol buffers and dry matter tests.
+"""Idempotent demo data for protocol buffers, dry matter tests and cycle flags.
 
-bench --site mutara.local execute upande_production.production.demo.establishment_seed.run
+bench --site mutara.local execute upande_production.production.demo.protocol_seed.run
 
 Runs after the varieties and rules seeds (it needs their protocols, cycles and the activity lists).
-Establishment costs are keyed on their `reference`; opening balances on the block; the protocol rows on
-(activity, week) / activity; dry matter tests on the demo potato blocks, whose tests are replaced because
-their dates are relative to today. Every invented figure is in DEMO.
+The protocol rows are keyed on (activity, week) / activity; dry matter tests on the demo potato blocks,
+whose tests are replaced because their dates are relative to today. Every invented figure is in DEMO.
 """
 
 import random
 
 import frappe
-from frappe.utils import add_days, cint, flt, getdate, nowdate
+from frappe.utils import add_days, cint, getdate, nowdate
 
-from upande_production.production.demo import real_blocks
 from upande_production.production.logic import cycle_chain, stages
 from upande_production.production.logic.units import unit_filter
 
@@ -21,34 +19,6 @@ PHI_BY_PRODUCT = "phi_days"
 
 DEMO = {
 	"seed": 20261028,
-	# KES per ha, by crop; applied to each set of blocks below.
-	"per_ha": {
-		"Avocado": [("Bush clearing", 25000), ("Single ripping", 18000), ("Cross ripping", 15000),
-			("Marking of ridges", 4000), ("Fertiliser application (basal)", 30000), ("Planting material", 120000),
-			("Windbreak planting", 8000)],
-		"Fruits & Vegetables": [("Bush clearing", 25000), ("Single ripping", 18000), ("Cross ripping", 15000),
-			("Disc harrowing", 9000), ("Marking of ridges", 4000), ("Ridge-line ripping", 12000), ("Ridging", 10000),
-			("Fertiliser application (basal)", 30000), ("Planting material", 90000), ("Windbreak planting", 8000)],
-	},
-	# sets of blocks costed together (one cost per activity, split by area): (crop, label, date, units)
-	"sets": [
-		("Avocado", "phase-1-2018", "2018-03-15", "PH1_OLD"),
-		("Avocado", "phase-1-2023", "2023-03-20", "PH1_NEW"),
-		("Avocado", "phase-2-2020", "2020-03-10", "PH2_OLD"),
-		("Avocado", "phase-2-2024", "2024-03-18", "PH2_NEW"),
-		("Fruits & Vegetables", "pivot-1", "2026-02-20", ["Pivot 1"]),
-		("Fruits & Vegetables", "pivot-2", "2026-02-27", ["Pivot 2"]),
-	],
-	# explicit costs: (crop, label, operation, date, amount, units, split method)
-	"fixed": [
-		("Fruits & Vegetables", "irrigation", "Irrigation system installation", "2026-01-20", 2400000,
-			["Pivot 1", "Pivot 2"], "By area"),
-	],
-	# mature blocks: setup cost = their establishment costs, plus history to the as-of date
-	# (the opening balances are derived from the bearing avocado blocks: see seed_opening_balances)
-	"old_planting_to": 2021,  # avocado planted up to this year is the old cohort of its phase
-	"opening": {"as_of_date": "2026-01-01", "running_cost_per_ha": (190000, 230000), "value_per_ha": (260000, 320000),
-		"planted_offset_days": (10, 40), "note": "Opened from the paper records before the system went live."},
 	# Active protocols by item (variety items map to their product): buffers and extra activities.
 	# phi days: avocado 21; potatoes, cabbage, onion 14; passion fruit 7. establishment weeks for spraying 2.
 	"phi_days": {"Hass Avocado": 21, "Fuerte Avocado": 21, "Potatoes": 14, "Cabbage": 14, "Onion": 14, "Passion Fruit": 7, "Maize": 14},
@@ -84,16 +54,6 @@ DEMO = {
 			("Irrigating", "Interval", 1, 0, None), ("Mulching", "As needed", None, 0, None),
 			("Pest management", "As needed", None, 0, None)],
 	},
-	# capital rows of a protocol: crop -> [(operation, budget per ha)]; planting material by product
-	"capital": {
-		"Avocado": [("Bush clearing", 25000), ("Single ripping", 18000), ("Cross ripping", 15000),
-			("Marking of ridges", 4000), ("Fertiliser application (basal)", 30000), ("Windbreak planting", 8000)],
-		"Fruits & Vegetables": [("Bush clearing", 25000), ("Single ripping", 18000), ("Cross ripping", 15000),
-			("Disc harrowing", 9000), ("Marking of ridges", 4000), ("Ridge-line ripping", 12000), ("Ridging", 10000),
-			("Fertiliser application (basal)", 30000), ("Windbreak planting", 8000)],
-	},
-	"planting_material": {"Hass Avocado": 120000, "Fuerte Avocado": 120000, "Potatoes": 90000, "Cabbage": 60000,
-		"Onion": 80000, "Passion Fruit": 110000, "Maize": 30000},
 	# dry matter by product: (start % low, start % high, gain per week low, gain per week high). The variety's
 	# own settings (test?, part, target, sampling stage) decide which blocks are tested at all.
 	"dm_visits": 3,
@@ -111,110 +71,10 @@ def _op(crop, name):
 	return frappe.db.get_value("Field Operation", {"crop": crop, "operation_name": name}, "name")
 
 
-# ------------------------------------------------------------------ establishment costs
-
-def _make_cost(ref, crop, op, date, amount, units, method):
-	if frappe.db.exists("Block Establishment Cost", {"reference": ref, "docstatus": ("!=", 2)}):
-		return False
-	operation = _op(crop, op)
-	if not operation:
-		return False
-	doc = frappe.get_doc({"doctype": "Block Establishment Cost", "crop": crop, "posting_date": date,
-		"operation": operation, "amount": amount, "reference": ref, "split_method": method,
-		"paid_to": "Demo contractor", "blocks": [{"unit": u, "share_pct": 100 / len(units)} for u in units]})
-	doc.farm = frappe.db.get_value("Production Unit", units[0], "farm")
-	doc.insert(ignore_permissions=True)
-	doc.submit()
-	return True
-
-
-def _set_units(units):
-	"""A set's units: a list of unit names, or one of the avocado cohort keys (phase + planting-year group)."""
-	if isinstance(units, str):
-		phase, which = units.split("_")
-		phase_name = f"Phase {phase[2]}"
-		old = DEMO["old_planting_to"]
-		return [b["name"] for b in real_blocks.avocado_blocks()
-			if b["phase"] == phase_name and (b["planting_year"] <= old) == (which == "OLD")]
-	return units
-
-
-def seed_costs():
-	made = 0
-	for crop, label, date, units in DEMO["sets"]:
-		units = _set_units(units)
-		if not units or not all(frappe.db.exists("Production Unit", u) for u in units):
-			continue
-		area = sum(flt(frappe.db.get_value("Production Unit", u, "area_ha")) for u in units)
-		for op, per_ha in DEMO["per_ha"][crop]:
-			made += _make_cost(f"demo-estab-{label}-{op}", crop, op, date, round(per_ha * area, 2), units, "By area")
-	for crop, label, op, date, amount, units, method in DEMO["fixed"]:
-		if all(frappe.db.exists("Production Unit", u) for u in units):
-			made += _make_cost(f"demo-estab-{label}-{op}", crop, op, date, amount, units, method)
-	return made
-
-
-def seed_opening_balances():
-	"""Mature (bearing, picking) avocado blocks open with paper-record history; figures are per ha of the
-	block's survey area, a stable pick per block."""
-	from upande_production.production.logic import establishment
-
-	cfg = DEMO["opening"]
-	made = 0
-	for b in real_blocks.active_avocado():
-		unit = b["name"]
-		if not frappe.db.exists("Production Unit", unit):
-			continue
-		r = random.Random(f"{DEMO['seed']}:open:{unit}")
-		setup = sum(establishment.cost_by_unit([unit]).values())
-		planted = add_days(getdate(f"{b['planting_year']}-04-01"), r.randint(*cfg["planted_offset_days"]))
-		data = {"as_of_date": cfg["as_of_date"], "planted_on": planted,
-			"running_costs_to_date": round(b["area"] * r.uniform(*cfg["running_cost_per_ha"]), -3),
-			"value_recovered_to_date": round(b["area"] * r.uniform(*cfg["value_per_ha"]), -3), "note": cfg["note"],
-			"setup_cost": round(setup, 2), "crop": frappe.db.get_value("Production Unit", unit, "crop")}
-		if frappe.db.exists("Block Opening Balance", unit):
-			doc = frappe.get_doc("Block Opening Balance", unit)
-			if str(doc.as_of_date) == cfg["as_of_date"] and doc.running_costs_to_date:
-				continue  # already opened: the seed leaves a block's balance alone
-			doc.update(data)
-			doc.save(ignore_permissions=True)
-		else:
-			frappe.get_doc({"doctype": "Block Opening Balance", "unit": unit, **data}).insert(ignore_permissions=True)
-			made += 1
-	return made
-
-
 # ------------------------------------------------------------------ protocols
 
 def _product(item):
 	return stages.product_item(item)
-
-
-def seed_block_budgets():
-	"""Capital budgets on the blocks (Per ha), from DEMO["capital"] and planting material by the block's
-	running cycle product. Blocks that already budget an operation keep their row."""
-	made = 0
-	for unit in frappe.get_all("Production Unit", filters={"is_group": 0, "status": ("!=", "Retired")},
-			fields=["name", "crop"]):
-		caps = list(DEMO["capital"].get(unit.crop, []))
-		item = frappe.db.get_value("Production Crop Cycle", {"unit": unit.name, "status": ("in", ["Active", "Harvesting", "Planned"])}, "item")
-		product = _product(item) if item else None
-		if product in DEMO["planting_material"] and unit.crop in ("Avocado", "Fruits & Vegetables"):
-			caps.append(("Planting material", DEMO["planting_material"][product]))
-		have = set(frappe.get_all("Production Unit Capital Budget", filters={"parent": unit.name}, pluck="operation"))
-		new = []
-		for opname, budget in caps:
-			op = _op(unit.crop, opname)
-			if op and op not in have and budget:
-				have.add(op)
-				new.append({"operation": op, "basis": "Per ha", "amount": budget})
-		if new:
-			doc = frappe.get_doc("Production Unit", unit.name)
-			for r in new:
-				doc.append("capital_budget", r)
-			doc.save(ignore_permissions=True)
-			made += len(new)
-	return made
 
 
 def extend_protocols():
@@ -416,9 +276,6 @@ def run(commit=True):
 	frappe.flags.skip_activity_rules = True
 	try:
 		out = {"protocols_extended": extend_protocols()}
-		out["block_budgets_created"] = seed_block_budgets()
-		out["establishment_costs_created"] = seed_costs()
-		out["opening_balances_created"] = seed_opening_balances()
 		out["dry_matter_tests_created"] = seed_dry_matter_tests()
 		out["cycles_aligned"] = align_cycles()
 		out["cycles_flagged"] = seed_flags()
@@ -427,5 +284,5 @@ def run(commit=True):
 		frappe.flags.skip_activity_rules = False
 	if commit:
 		frappe.db.commit()
-	print(f"establishment seed: {out}")
+	print(f"protocol seed: {out}")
 	return out

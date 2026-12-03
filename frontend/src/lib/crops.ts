@@ -80,10 +80,6 @@ export function viewLabel(view: View, crop?: Pick<Crop, "unit_label"> | null): s
       return "Attendance";
     case "costs":
       return "Block Costs";
-    case "establishment":
-      return "Setup Costs";
-    case "break-even":
-      return "Break-even";
     case "forecast":
       return "Forecast";
     case "settings":
