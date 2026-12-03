@@ -36,7 +36,7 @@ def _check(cond, what):
 def smoke():
 	frappe.set_user("Administrator")
 	_check(labour.wm_installed() and labour.inbound_available(), "Work Management with inbound is installed")
-	prev = frappe.db.get_value("Singles", {"doctype": "Upande Production Settings", "field": "labour_mode"}, "value")
+	prev = frappe.db.get_single_value("Upande Production Settings", "labour_mode")
 	unit = frappe.get_doc("Production Unit", UNIT)
 	_check(bool(unit.warehouse and unit.farm), f"{UNIT} has a warehouse and a farm")
 	op = frappe.get_all("Field Operation", filters={"crop": unit.crop}, fields=["name", "operation_name", "wm_task"],
