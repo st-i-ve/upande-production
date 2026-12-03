@@ -386,6 +386,9 @@ def get_plan(crop, farm, year, week):
 			"rule_status", "rule_notes", "override_reason", "times_per_week",
 			"original_due_date", "postpone_count", "postpone_reason", "postponed_by", "postponed_on",
 			"assigned_by", "awaiting_approval", "forwarded_by", "forwarded_on",
+			# connected to Work Management: what it answered and did, as last read back (read-only)
+			"wm_planner", "wm_delivery_status", "wm_delivery_message", "wm_state", "wm_fulfilled_qty",
+			"wm_confirmed_qty", "wm_person_days", "wm_synced_on",
 		],
 		order_by="idx asc",
 	)

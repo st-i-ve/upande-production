@@ -37,6 +37,13 @@
   "rule_notes",
   "override_reason",
   "wm_planner",
+  "wm_delivery_status",
+  "wm_delivery_message",
+  "wm_state",
+  "wm_fulfilled_qty",
+  "wm_confirmed_qty",
+  "wm_person_days",
+  "wm_synced_on",
   "wm_assigner"
  ],
  "fields": [
@@ -240,7 +247,59 @@
    "label": "Work Management Planner",
    "read_only": 1,
    "no_copy": 1,
-   "description": "Name of the Work Management Planner this task mirrors."
+   "description": "The Work Management Planner this task was sent to Work Management as."
+  },
+  {
+   "fieldname": "wm_delivery_status",
+   "fieldtype": "Data",
+   "label": "Work Management Delivery",
+   "read_only": 1,
+   "no_copy": 1,
+   "description": "What Work Management answered when this task was sent: created, updated, unchanged, refused or error."
+  },
+  {
+   "fieldname": "wm_delivery_message",
+   "fieldtype": "Small Text",
+   "label": "Work Management Message",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "wm_state",
+   "fieldtype": "Data",
+   "label": "Work Management State",
+   "read_only": 1,
+   "no_copy": 1,
+   "description": "The planner's state in Work Management, as last read back."
+  },
+  {
+   "fieldname": "wm_fulfilled_qty",
+   "fieldtype": "Float",
+   "label": "Work Management Fulfilled Qty",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "wm_confirmed_qty",
+   "fieldtype": "Float",
+   "label": "Work Management Confirmed Qty",
+   "read_only": 1,
+   "no_copy": 1
+  },
+  {
+   "fieldname": "wm_person_days",
+   "fieldtype": "Int",
+   "label": "Work Management Person-days",
+   "read_only": 1,
+   "no_copy": 1,
+   "description": "Confirmed person-days on this task in Work Management, as last read back."
+  },
+  {
+   "fieldname": "wm_synced_on",
+   "fieldtype": "Datetime",
+   "label": "Work Management Read On",
+   "read_only": 1,
+   "no_copy": 1
   },
   {
    "fieldname": "wm_assigner",
@@ -248,12 +307,13 @@
    "label": "Work Management Assigner",
    "read_only": 1,
    "no_copy": 1,
-   "description": "Name of the Work Management Assigner for this task's crew."
+   "description": "Legacy: the Work Management Assigner the earlier bridge made. No longer written.",
+   "hidden": 1
   }
  ],
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-11-18 07:31:38.140207",
+ "modified": "2026-12-03 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Production",
  "name": "Work Plan Task",

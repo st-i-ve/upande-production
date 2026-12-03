@@ -32,7 +32,13 @@ def _labour(names, since):
 		from `tab{LABOUR}` where unit in %(u)s and docstatus = 1 and work_date >= %(d)s group by unit""",
 		{"u": tuple(names), "d": since},
 	)
-	return {r[0]: {"entries": cint(r[1]), "workers": cint(r[2]), "person_days": cint(r[3])} for r in rows}
+	out = {r[0]: {"entries": cint(r[1]), "workers": cint(r[2]), "person_days": cint(r[3])} for r in rows}
+	# labour recorded in Work Management: the person-days it confirmed on the units' plan tasks
+	from upande_production.production.logic import wm_bridge
+
+	for unit, days in wm_bridge.person_days_by(names, since, today(), lambda r: r.unit).items():
+		out.setdefault(unit, {"entries": 0, "workers": 0, "person_days": 0})["person_days"] += days
+	return out
 
 
 def _stage(cycle):

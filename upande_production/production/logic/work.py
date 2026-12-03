@@ -2,7 +2,7 @@ import frappe
 from frappe import _
 from frappe.utils import now_datetime, today
 
-from upande_production.production.logic import rules, task_approval, wm_bridge
+from upande_production.production.logic import labour, rules, task_approval, wm_bridge
 
 STATUSES = ("Open", "In Progress", "Done", "Partly Done", "Skipped")
 
@@ -42,15 +42,15 @@ def pending_qty(plan, plan_task) -> float:
 
 def refresh_task_done(plan, plan_task):
 	"""Re-sum a task's approved (submitted) Casual Labour Work into done_qty and its pending drafts into
-	pending_qty, then save the plan (recomputes deviation)."""
+	pending_qty (plus what Work Management confirmed / recorded for it, as last read back), then save the plan
+	(recomputes deviation)."""
 	if not plan or not plan_task or not frappe.db.exists("Production Work Plan", plan):
 		return
 	doc = frappe.get_doc("Production Work Plan", plan)
 	row = next((t for t in doc.tasks if t.name == plan_task), None)
 	if not row:
 		return
-	row.done_qty = submitted_qty(plan, plan_task)
-	row.pending_qty = pending_qty(plan, plan_task)
+	row.done_qty, row.pending_qty = wm_bridge.with_wm_qty(submitted_qty(plan, plan_task), pending_qty(plan, plan_task), row)
 	doc.flags.ignore_permissions = True
 	doc.save()
 
@@ -75,7 +75,11 @@ def record_task_work(plan, task, status, entries, note="", work_date=None, overr
 	if not row:
 		frappe.throw(_("Task not found on plan {0}").format(plan), frappe.ValidationError)
 	task_approval.refuse_if_awaiting(row, status)
-	if status in ("Done", "Partly Done") and not entries and not frappe.db.exists(
+	in_wm = labour.connected()
+	if entries and in_wm:
+		# the crew and its quantities are recorded in Work Management (and its app); the task's status stays here
+		labour.refuse_if_connected(_("Who did the work"))
+	if not in_wm and status in ("Done", "Partly Done") and not entries and not frappe.db.exists(
 		"Casual Labour Work", {"plan": plan, "plan_task": row.name, "docstatus": ("<", 2)}
 	):
 		# Done with nobody recorded has no quantity and nobody who did it (the mobile app asks the same).
@@ -106,21 +110,11 @@ def record_task_work(plan, task, status, entries, note="", work_date=None, overr
 		stamp = rules.enforce(breaches, override_reason or row.get("override_reason"))
 		row.rule_status, row.rule_notes, row.override_reason = (
 			stamp["rule_status"], stamp["rule_notes"], stamp["override_reason"])
-	wm = wm_bridge.active()
-	asg = None
-	if wm and entries:
-		# Work Management decides this work: its planner must be approved and the crew on its assignment
-		asg = wm_bridge.before_task_work(doc, row, [e.get("employee") for e in entries], override_reason)
 	names = [
 		_insert_vaw(e, work_date, row.unit, row.operation, row.uom, row.cycle, plan, row.name, stamp)
 		for e in entries
 	]
-	wm_out = {}
-	if wm and (names or (status in ("Done", "Partly Done") and row.wm_assigner)):
-		wm_out = wm_bridge.push_actuals(asg or row.wm_assigner, names, submit=status in ("Done", "Partly Done"),
-			override_reason=override_reason or row.get("override_reason"))
-	row.done_qty = submitted_qty(plan, row.name)
-	row.pending_qty = pending_qty(plan, row.name)
+	row.done_qty, row.pending_qty = wm_bridge.with_wm_qty(submitted_qty(plan, row.name), pending_qty(plan, row.name), row)
 	now = now_datetime()
 	if status in ("In Progress", "Done", "Partly Done") and not row.started_at:
 		row.started_at = now
@@ -130,21 +124,15 @@ def record_task_work(plan, task, status, entries, note="", work_date=None, overr
 		row.note = note
 	doc.save()
 	row = next(t for t in doc.tasks if t.name == task)
-	return {"task": row.as_dict(), "work": names, "wm": wm_out or None}
+	return {"task": row.as_dict(), "work": names, "labour_in_work_management": in_wm}
 
 
 def record_unplanned_work(unit, operation, entries, work_date, note="", override_reason=None) -> list[str]:
+	labour.refuse_if_connected(_("Unplanned work"))
 	work_date = work_date or today()
 	stamp = rules.enforce(rules.check(unit=unit, operation=operation, on_date=work_date), override_reason)
 	work_uom = frappe.db.get_value("Field Operation", operation, "work_uom")
-	asg = None
-	if wm_bridge.active() and entries:
-		asg = wm_bridge.before_unplanned_work(unit, operation, [e.get("employee") for e in entries], work_date,
-			sum(float(e.get("qty") or 0) for e in entries), override_reason)
-	names = [
+	return [
 		_insert_vaw(e, work_date, unit, operation, work_uom, stamp=stamp)
 		for e in entries
 	]
-	if asg and names:
-		wm_bridge.push_actuals(asg, names, override_reason=override_reason)
-	return names

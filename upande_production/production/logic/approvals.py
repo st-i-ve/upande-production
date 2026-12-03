@@ -10,7 +10,7 @@ import frappe
 from frappe import _
 from frappe.utils import add_days, cint, now_datetime, today
 
-from upande_production.production.logic import cycle_requests as _cycle_requests, labourers, teams, wm_bridge, work
+from upande_production.production.logic import cycle_requests as _cycle_requests, labour, labourers, teams, wm_bridge, work
 from upande_production.production.logic.units import retired_sql
 from upande_production.production.logic.settings import (
 	assistant_step_on, get_stale_days, is_assistant_manager, is_manager, is_supervisor,
@@ -38,7 +38,10 @@ def _need_manager():
 
 
 def _docs(names, status):
-	"""The named drafts, each in one of the allowed status (a name or a tuple of them)."""
+	"""The named drafts, each in one of the allowed status (a name or a tuple of them). Every check, approval,
+	send-back and resubmit comes through here, so this is where they step aside when labour is in Work
+	Management."""
+	labour.refuse_if_connected(_("Labour approval"))
 	allowed = (status,) if isinstance(status, str) else tuple(status)
 	docs = []
 	for n in names:
@@ -167,12 +170,8 @@ def resubmit(names, entries=None, override_reason=None) -> dict:
 		d.checked_by = None
 		d.checked_at = None
 		d.save()
-	wm = []
-	if wm_bridge.active():
-		reason = override_reason or next((d.override_reason for d in docs if d.override_reason), None)
-		wm = wm_bridge.repush([d.name for d in docs if d.wm_actuals], override_reason=reason)
 	_refresh(docs)
-	return {"resubmitted": [d.name for d in docs], "wm": wm or None}
+	return {"resubmitted": [d.name for d in docs]}
 
 
 # -- listing -----------------------------------------------------------------
@@ -343,14 +342,18 @@ def list_approvals(
 	counts["stale"] = stale_count
 	if queue:
 		counts["queue"] = len(out)  # cards in this queue (Checked included for "approve"), for the tab badge
-	return {"groups": out, "counts": counts, "stale_days": stale_days}
+	# connected: what is listed is read-only (approving, checking and sending back step aside)
+	return {"groups": out, "counts": counts, "stale_days": stale_days,
+		"labour_in_work_management": labour.connected()}
 
 
 def approval_counts(all_teams=0) -> dict:
 	"""Pending submissions (cards) per crop, for the desk and sidebar badges."""
 	frappe.has_permission("Casual Labour Work", "read", throw=True)
 	stale_days = get_stale_days()
-	rows = frappe.db.sql(
+	in_wm = labour.connected()
+	# connected: labour is approved in Work Management, so no labour badge here
+	rows = [] if in_wm else frappe.db.sql(
 		"""select crop, plan_task, unit, operation, work_date, submitted_by, approval_status, min(creation) as created,
 		max(ifnull(wm_actuals, '')) as wm
 		from `tabCasual Labour Work` where docstatus = 0 and approval_status in ('Pending', 'Checked')
@@ -412,4 +415,5 @@ def approval_counts(all_teams=0) -> dict:
 		"protocols_pending": sum(c["protocols_pending"] for c in crops),
 		"stale": sum(c["stale"] for c in crops),
 		"stale_days": stale_days,
+		"labour_in_work_management": in_wm,
 	}

@@ -19,8 +19,8 @@ def has_work(task_name: str) -> bool:
 
 
 _NOT_COPIED = ("name", "parent", "parentfield", "parenttype", "idx", "creation", "modified", "owner",
-	"modified_by", "docstatus", "wm_planner", "wm_assigner", "started_at", "completed_at", "done_qty",
-	"pending_qty")
+	"modified_by", "docstatus", "wm_planner", "wm_assigner", "wm_delivery_status", "wm_delivery_message", "wm_state", "wm_fulfilled_qty",
+	"wm_confirmed_qty", "wm_person_days", "wm_synced_on", "started_at", "completed_at", "done_qty", "pending_qty")
 
 
 def _drop_ref(doc, ref) -> None:

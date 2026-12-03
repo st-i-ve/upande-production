@@ -67,6 +67,20 @@ def after_migrate():
 	shared_fields.ensure_all()
 	setup_unit_types()
 	setup_crop_properties()
+	setup_labour_connection()
+
+
+def setup_labour_connection():
+	"""A pre-opt-in labour mode becomes Built-in or Work Management (production/logic/labour.py). Idempotent;
+	logged, never raised."""
+	frappe.db.savepoint("upande_labour_connection")
+	try:
+		from upande_production.production.logic import labour
+
+		labour.settle_legacy()
+	except Exception:
+		frappe.db.rollback(save_point="upande_labour_connection")
+		frappe.log_error(title="upande_production: labour connection setup")
 
 
 def setup_unit_types():

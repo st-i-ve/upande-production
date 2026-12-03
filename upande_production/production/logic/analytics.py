@@ -10,7 +10,7 @@ from datetime import timedelta
 import frappe
 from frappe.utils import add_days, getdate, today
 
-from upande_production.production.logic import field_crops, rules, schedule, unit_words, wm_pay
+from upande_production.production.logic import field_crops, rules, schedule, unit_words, wm_bridge, wm_pay
 from upande_production.production.logic.cycles import crop_uses_cycles
 from upande_production.production.logic.units import retired_sql, unit_filter
 from upande_production.production.logic.weeks import iso_of
@@ -108,8 +108,9 @@ def current_cycles(crop):
 
 
 def _labour_by_unit(names, frm, to):
-	"""unit -> approved person-days (distinct worker and day) in the range. Work, not money: production keeps
-	no pay (Work Management does)."""
+	"""unit -> approved person-days (distinct worker and day) in the range, plus the person-days Work Management
+	confirmed on the units' plan tasks (labour recorded there). Work, not money: production keeps no pay (Work
+	Management does)."""
 	if not names:
 		return {}
 	rows = frappe.db.sql(
@@ -117,7 +118,10 @@ def _labour_by_unit(names, frm, to):
 		where docstatus=1 and unit in %(u)s and work_date between %(f)s and %(t)s group by unit""",
 		{"u": tuple(names), "f": frm, "t": to},
 	)
-	return {r[0]: int(r[1] or 0) for r in rows}
+	out = {r[0]: int(r[1] or 0) for r in rows}
+	for unit, days in wm_bridge.person_days_by(names, frm, to, lambda r: r.unit).items():
+		out[unit] = out.get(unit, 0) + days
+	return out
 
 
 def _harvest_by_unit(names, frm, to):

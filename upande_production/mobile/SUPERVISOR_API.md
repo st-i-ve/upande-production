@@ -17,6 +17,18 @@ Backend for the mobile supervisor screens. All endpoints are in `upande_producti
   `done_qty` once a manager approves. A manager can send them back (**Sent Back**, with a note); the
   supervisor edits and resubmits.
 
+- **Labour mode**: labour is **Built-in** (default, and always when the Work Management app is absent) or
+  recorded in **Work Management** (a manager connected it). Every answer that is an object carries
+  `labour_in_work_management` (bool) and `labour_message` (`"Labour is recorded in Work Management (and its
+  app)."` when true, else `null`); `productionLabourMode` returns just that (plus `mode`). When true the phone
+  hides its crew / casual labour entry and shows `labour_message`: crew entries on `productionUpdateTask`,
+  `productionRecordUnplannedWork`, `productionResubmitWork`, `productionCheckWork`, `productionApproveWork` and
+  `productionSendBackWork` are refused with `{"error": msg, "message": msg, "labour_in_work_management": true,
+  "labour_message": ...}`. Task status / note updates without `entries`, progress logs, harvest, task forwarding
+  and everything else stay. Task rows then also carry, read-only, what Work Management did with the task:
+  `wm_planner`, `wm_delivery_status` (created / updated / unchanged / refused / error), `wm_delivery_message`,
+  `wm_state`, `wm_fulfilled_qty`, `wm_confirmed_qty`, `wm_person_days` (read back on page load).
+
 Task `status` is one of `Open`, `In Progress`, `Done`, `Partly Done`, `Skipped`. `deviation` is `null`,
 `Late`, `Partial` or `Skipped` (set once the task is ticked off). Sections without crop cycles have no
 protocol steps; plans, tasks and tick-off work the same.
@@ -25,6 +37,7 @@ protocol steps; plans, tasks and tick-off work the same.
 
 | Screen | Calls |
 |---|---|
+| Labour mode (after login) | `productionLabourMode` |
 | Crop picker | `productionListCrops` |
 | Planning: week list | `productionListWeekPlans` |
 | Planning: week detail (all blocks, or one) | `productionGetPlanDetail` |

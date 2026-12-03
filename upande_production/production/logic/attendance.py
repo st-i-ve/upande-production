@@ -4,6 +4,7 @@ import frappe
 from frappe import _
 from frappe.utils import getdate
 
+from upande_production.production.logic import labour
 from upande_production.production.logic.labour import setting
 
 WORKED = ("Present", "Half Day")
@@ -11,6 +12,7 @@ STATUSES = ("Present", "Half Day", "Absent", "On Leave", "Off")
 
 
 def validate_row(doc):
+	labour.refuse_if_connected(_("Attendance"))  # WM assigns crews against its own attendance
 	if frappe.db.exists("Casual Labour Attendance",
 		{"employee": doc.employee, "date": doc.date, "name": ("!=", doc.name or "")}):
 		frappe.throw(_("{0} already has attendance for {1}.").format(doc.employee, doc.date), frappe.ValidationError)

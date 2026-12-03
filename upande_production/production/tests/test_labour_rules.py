@@ -1,3 +1,5 @@
+from unittest.mock import patch
+
 import frappe
 from frappe.tests import IntegrationTestCase
 from frappe.utils import add_days, today
@@ -70,8 +72,8 @@ class TestLabourRules(IntegrationTestCase):
 		super().tearDownClass()
 
 	def setUp(self):
-		# built-in labour: with Work Management installed, Automatic would hand this work to WM
-		_set(**{k: v for k, v in DEFAULTS.items() if k != "labour_mode"}, labour_mode="Built-in only")
+		# built-in labour (a connected site would send this work to Work Management)
+		_set(**DEFAULTS)
 		self._clean()
 
 	def tearDown(self):
@@ -165,10 +167,46 @@ class TestLabourRules(IntegrationTestCase):
 		self.assertEqual(len(names), 1)
 
 	def test_modes(self):
-		self.assertFalse(labour.wm_active() and not labour.wm_installed())
-		_set(labour_mode="Built-in only")
-		self.assertFalse(labour.wm_active())
-		self.assertEqual(api.labour_mode_status()["mode"], "Built-in only")
+		self.assertFalse(labour.connected() and not labour.inbound_available())
+		_set(labour_mode="Built-in")
+		self.assertFalse(labour.connected())
+		st = api.labour_mode_status()
+		self.assertEqual(st["mode"], "Built-in")
+		self.assertFalse(st["labour_in_work_management"])
+		# asking for Work Management where it cannot receive tasks stays Built-in
+		_set(labour_mode="Work Management")
+		with patch.object(labour, "inbound_available", return_value=False):
+			self.assertFalse(labour.connected())
+			self.assertEqual(api.labour_mode_status()["mode"], "Built-in")
+		_set(labour_mode="Built-in")
+
+	def test_connect_refused_without_inbound(self):
+		with patch.object(labour, "inbound_available", return_value=False):
+			self.assertIn("error", api.connect_work_management())
+		self.assertEqual(frappe.db.get_single_value("Upande Production Settings", "labour_mode"), "Built-in")
+
+	def test_saving_settings_never_changes_the_mode(self):
+		api.save_labour_settings({"labour_mode": "Work Management", "duplicate_rule": "Warn"})
+		self.assertEqual(frappe.db.get_single_value("Upande Production Settings", "labour_mode"), "Built-in")
+		self.assertEqual(labour.setting("duplicate_rule"), "Warn")
+
+	def test_connected_labour_entry_steps_aside(self):
+		"""Connected: unplanned work, work rows and attendance are refused with the pointer (WM faked as present)."""
+		_set(labour_mode="Work Management")
+		self.addCleanup(_set, labour_mode="Built-in")
+		with patch.object(labour, "wm_installed", return_value=True), \
+				patch.object(labour, "inbound_available", return_value=True):
+			self.assertTrue(labour.connected())
+			with self.assertRaises(labour.LabourInWorkManagement):
+				work.record_unplanned_work(self.unit.name, self.op.name, [{"employee": self.emps[0].name, "qty": 2}],
+					today())
+			with self.assertRaises(labour.LabourInWorkManagement):
+				self._work()
+			with self.assertRaises(labour.LabourInWorkManagement):
+				attendance.mark([self.emps[0].name], today())
+			out = api.mark_attendance([self.emps[0].name], today())
+			self.assertTrue(out.get("labour_in_work_management"))
+		self.assertFalse(frappe.db.exists("Casual Labour Work", {"employee": self.emps[0].name, "work_date": today()}))
 
 	def test_work_carries_no_pay(self):
 		"""Production records the work; rates and pay are Work Management's."""

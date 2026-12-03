@@ -17,7 +17,7 @@ from frappe.utils.nestedset import get_descendants_of
 from frappe import _
 from frappe.utils import flt, getdate, now_datetime, today
 
-from upande_production.production.logic import field_crops
+from upande_production.production.logic import field_crops, labour
 from upande_production.production.logic.analytics import current_cycles
 from upande_production.production.logic.settings import get_company
 
@@ -371,7 +371,8 @@ def post_batch(doc):
 		if r.harvestor:
 			per_picker[r.harvestor] = per_picker.get(r.harvestor, 0) + 1
 	op = harvest_operation(doc.crop)
-	for emp, n in per_picker.items():
+	# connected: pickers' work (and pay) is recorded in Work Management, not as production work drafts
+	for emp, n in ({} if labour.connected() else per_picker).items():
 		frappe.get_doc({
 			"doctype": "Casual Labour Work", "work_date": doc.harvest_date, "employee": emp, "unit": doc.unit,
 			"cycle": doc.cycle, "operation": op, "qty": n, "uom": "Crate", "approval_status": "Pending",

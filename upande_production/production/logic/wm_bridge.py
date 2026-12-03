@@ -1,89 +1,410 @@
-"""Production drives Work Management ("jigsaw" mode).
+"""Production sends its plan tasks to Work Management and reads back what Work Management did with them.
 
-When the Work Management app (WM) is installed and Labour mode is Automatic, production stays the screen people
-use and WM's records mirror it, so WM's approvals, rates, payroll check, payment runs and Additional Salary run
-on them. Production records the work (who, what, where, how much, which day, who approved); it keeps no rate
-and no pay: WM prices the work and pays it.
+Only when labour is connected to Work Management (WM; labour.connected(): a manager chose "Connect", WM is
+installed and has work_management.inbound). Production does two things and no more:
 
-    plan task      -> Work Management Planner   (wm_planner on the task row)
-    first tick-off -> Work Management Assigner  (wm_assigner on the task row; crew added as it turns up)
-    ticked-off work-> Work Management Actuals   (wm_actuals on each Casual Labour Work; one row per person-day)
-    WM decisions   -> back onto Casual Labour Work: CONFIRMED submits it (Approved), Rejected sends it back,
-                      a reversed confirmation cancels it (unless WM has already paid that person-day).
-    WM paid it     -> nothing is written back: wm_pay.py reads WM's paid person-day amounts live (through
-                      wm_actuals, employee, work_date) as the labour cost on block costs, overview and cost trend.
+    send   a plan's tasks, on the plan's save (and on a manager's forward), through WM's
+           inbound.receive_tasks, tagged as Production: source_app "Production", source_doctype "Work Plan",
+           source_name the plan, source_row the task row. WM makes each one a Draft planner through its own
+           submit action, so its rules apply as for a plan typed in WM. From Draft on, everything is WM's:
+           its users submit, approve, assign the crew, record and approve the actuals and pay, on its screens
+           and its app. Sending a row again is safe (WM answers unchanged / updated / refused).
+    read   inbound.task_status: the planner's state, fulfilled quantity, confirmed quantity and person-days, and
+           what WM paid. Read on page load and on a light schedule; the state and quantities are kept on the task
+           row (production's own fields), money is never stored.
 
-Every write into WM goes through WM's own screen actions (wm_planner / wm_assigner / wm_actuals), called
-in-process with the arguments the screens send. Those actions are where WM keeps its rules (master-plan budget
-cap, rate periods, crew clashes, one worker one day one task, attendance gates, amount = quantity x rate with
-the wage snap, target cap and completion gate, who may submit), so going around them would mean a second,
-drifting copy of each rule. Their refusals come back as {"error": ...} and are raised here as WMError.
-
-WM moves records between approval steps with frappe.db.set_value, which fires no document events, so the way
-back is a reconcile (reconcile()) that reads WM's state; it runs before the commit of any request that wrote
-to WM's screens, from WM document events (desk workflow) and on a schedule as a safety net.
+A task removed from a plan takes its planner with it only while that planner is still a Draft no crew was
+assigned to; otherwise the plan says so and WM's users close it there. Nothing here moves a WM record along
+its steps, writes WM's activities or touches its actuals.
 
 Nothing here imports work_management at module load: the hooks are harmless when WM is not installed.
 """
 
-import math
-
 import frappe
 from frappe import _
-from frappe.utils import cint, flt
+from frappe.utils import cint, flt, now_datetime
 
 from upande_production.production.logic import labour, settings
-from upande_production.production.logic.weeks import iso_of, iso_week_bounds
+from upande_production.production.logic.weeks import iso_week_bounds
 
 PLANNER = "Work Management Planner"
 ASSIGNER = "Work Management Assigner"
 ACTUALS = "Work Management Actuals"
 CLW = "Casual Labour Work"
 TAG = "Work Management: "
-
-# states a planner can still be edited through WM's submit action
-PLANNER_EDITABLE = ("Draft", "Rejected", "Pending Approval")
-ASSIGNER_PENDING = ("Pending Farm Manager", "Pending HR Head", "Pending GM")
-ASSIGNER_LIVE = ("Draft", "Rejected", *ASSIGNER_PENDING, "Assigned")
-
-ENDPOINTS = {
-	"planner": "work_management.api.planner.wm_planner",
-	"assigner": "work_management.api.assigner.wm_assigner",
-	"actuals": "work_management.api.actuals.wm_actuals",
-}
-# Requests to these WM endpoints may move records along WM's chain without document events.
-WATCHED_COMMANDS = {
-	"wm_actuals", ENDPOINTS["actuals"], "wm_assigner", ENDPOINTS["assigner"],
-}
-READ_ONLY_PREFIXES = ("hist_", "act_assigned", "act_detail", "act_my", "act_pending", "act_rejected",
-	"act_closed_list", "act_close_pending", "act_close_roles", "chk_list", "chk_detail", "chk_issues", "chk_dup")
+SOURCE_APP = "Production"
+SOURCE_DOCTYPE = "Work Plan"
+# the only planner state production may still delete (when a task leaves its plan)
+DROPPABLE = ("Draft",)
+DELIVERED = ("created", "updated", "unchanged")
+# answers that need no resend while the row does not change (a refusal stands until the task changes)
+SETTLED = (*DELIVERED, "refused")
+# statuses WM may answer with on receive_tasks
+STATUSES = ("created", "updated", "unchanged", "refused", "error")
 
 
 class WMError(frappe.ValidationError):
-	"""Work Management refused, or is not set up for, what production asked."""
+	"""Production cannot say what Work Management needs for a task (a setup gap)."""
 
 
 def active() -> bool:
-	return labour.wm_active()
+	return labour.connected()
 
 
-def terminal(doctype) -> str:
-	"""The state that ends a WM chain (Approved / Assigned / CONFIRMED)."""
-	fallback = {PLANNER: "Approved", ASSIGNER: "Assigned", ACTUALS: "CONFIRMED"}[doctype]
+def _inbound(fn):
+	return frappe.get_attr(f"{labour.INBOUND}.{fn}")
+
+
+# -- mapping ------------------------------------------------------------------------------------------------
+
+
+def warehouse_for(unit) -> str:
+	wh = frappe.db.get_value("Production Unit", unit, "warehouse")
+	if not wh:
+		raise WMError(_("Production Unit {0} has no warehouse. Work Management plans against a block "
+			"(warehouse): set the unit's warehouse first.").format(unit))
+	return wh
+
+
+def farm_for(plan_farm=None, unit=None) -> str:
+	farm = plan_farm or (unit and frappe.db.get_value("Production Unit", unit, "farm"))
+	if not farm:
+		raise WMError(_("No farm for {0}: set the plan's or the unit's farm.").format(unit or _("this work")))
+	return farm
+
+
+def farm_projects() -> dict:
+	"""{farm: project} from the farms table on Work Management Settings."""
+	if not frappe.db.exists("DocType", "WM Farm"):
+		return {}
+	return {r.farm: r.project for r in frappe.get_all("WM Farm",
+		filters={"parenttype": "Work Management Settings"}, fields=["farm", "project"]) if r.farm and r.project}
+
+
+def task_for(operation, farm) -> str:
+	"""The WM activity (ERPNext Task) for an operation: Field Operation.wm_task, else the Task of the operation's
+	name under the farm's WM project (remembered on the operation). Read only: WM's activities are made and
+	priced in WM."""
+	op = frappe.db.get_value("Field Operation", operation, ["operation_name", "crop", "wm_task"], as_dict=True)
+	if not op:
+		raise WMError(_("No such operation {0}.").format(operation))
+	if op.wm_task and frappe.db.exists("Task", op.wm_task):
+		return op.wm_task
+	project = farm_projects().get(farm)
+	task = None
+	if project:
+		for subject in (op.operation_name, f"{op.operation_name} ({op.crop})"):
+			task = frappe.db.get_value("Task", {"project": project, "subject": subject})
+			if task and not frappe.db.exists("Field Operation", {"wm_task": task, "name": ("!=", operation)}):
+				break
+			task = None
+	if not task:
+		raise WMError(_("Operation {0} has no Work Management activity. Create it in Work Management (under farm "
+			"{1}'s project) or set the operation's Work Management activity.").format(op.operation_name, farm))
+	frappe.db.set_value("Field Operation", operation, "wm_task", task, update_modified=False)
+	return task
+
+
+def requested_by(plan, row) -> str | None:
+	"""Who asked for the work: the task's supervisor's user, else whoever made the plan."""
+	user = row.get("supervisor") and frappe.db.get_value("Employee", row.supervisor, "user_id")
+	return user or plan.get("owner") or None
+
+
+# -- pure ---------------------------------------------------------------------------------------------------
+
+
+def task_payload(plan_name, row_name, farm, block, task, qty, start, end, by=None) -> dict:
+	"""One task as receive_tasks takes it. Pure."""
+	out = {"source_doctype": SOURCE_DOCTYPE, "source_name": plan_name, "source_row": row_name, "farm": farm,
+		"block": block, "task": task, "quantity": flt(qty), "from_date": str(start), "to_date": str(end)}
+	if by:
+		out["requested_by"] = by
+	return out
+
+
+def row_update(result) -> dict:
+	"""What one receive_tasks result writes on its task row. Pure. A planner WM named is kept; an error or a
+	refusal keeps the planner the row already had (the caller leaves wm_planner out when none is named)."""
+	status = str((result or {}).get("status") or "error")
+	if status not in STATUSES:
+		status = "error"
+	out = {"wm_delivery_status": status, "wm_delivery_message": (result or {}).get("message") or None}
+	if result and result.get("planner"):
+		out["wm_planner"] = result["planner"]
+	if result and result.get("workflow_state"):
+		out["wm_state"] = result["workflow_state"]
+	return out
+
+
+def is_legacy(row) -> bool:
+	"""A planner the earlier bridge raised (no delivery on record): WM does not know it came from production, so
+	sending the row would raise a second planner. Left alone; it is changed in WM."""
+	return bool(row.get("wm_planner")) and not row.get("wm_delivery_status")
+
+
+def needs_delivery(prev, row, forced=False) -> bool:
+	"""Whether a plan save sends this row. Pure: rows with no quantity, unit or operation never go; legacy
+	planners never go; otherwise new or changed rows go, and so do rows that never got through (or were forced).
+	A refused row goes again only once it changes."""
+	if flt(row.get("planned_qty")) <= 0 or not row.get("unit") or not row.get("operation"):
+		return False
+	if is_legacy(row):
+		return False
+	if forced or row.get("wm_delivery_status") not in SETTLED:
+		return True
+	if not prev:
+		return True
+	return (any(prev.get(k) != row.get(k) for k in ("unit", "operation"))
+		or flt(prev.get("planned_qty")) != flt(row.get("planned_qty")))
+
+
+def status_update(t) -> dict:
+	"""What one task_status entry writes on its task row (state and quantities; no money). Pure."""
+	confirmed = t.get("confirmed") or {}
+	state = t.get("workflow_state")
+	if t.get("close_state"):
+		state = f"{state} ({t['close_state']})" if state else t["close_state"]
+	return {"wm_planner": t.get("planner"), "wm_state": state, "wm_fulfilled_qty": flt(t.get("fulfilled_qty")),
+		"wm_confirmed_qty": flt(confirmed.get("quantity")), "wm_person_days": cint(confirmed.get("person_days"))}
+
+
+def with_wm_qty(done, pending, row) -> tuple:
+	"""Done and pending quantity of a task: production's own approved and pending work plus what WM confirmed and
+	what it has recorded but not confirmed yet. Pure."""
+	confirmed, fulfilled = flt(row.get("wm_confirmed_qty")), flt(row.get("wm_fulfilled_qty"))
+	return flt(done) + confirmed, flt(pending) + max(fulfilled - confirmed, 0)
+
+
+# -- send ---------------------------------------------------------------------------------------------------
+
+
+def _set_row(row, **values):
+	"""Write on a Work Plan Task row without saving its plan (we are inside its on_update)."""
+	for k, v in values.items():
+		row.set(k, v)
+	frappe.db.set_value("Work Plan Task", row.name, values, update_modified=False)
+
+
+def _clean_notes(notes):
+	"""Drop the earlier bridge's notes from rule_notes (delivery has its own fields now)."""
+	kept = [ln for ln in (notes or "").split("\n") if ln and not ln.startswith(TAG)]
+	return "\n".join(kept) or None
+
+
+def payload_for(plan, row) -> dict:
+	farm = farm_for(plan.farm, row.unit)
+	start, end = iso_week_bounds(plan.plan_year, plan.plan_week)
+	return task_payload(plan.name, row.name, farm, warehouse_for(row.unit), task_for(row.operation, farm),
+		row.planned_qty, start, end, requested_by(plan, row))
+
+
+def deliver(plan, rows) -> list:
+	"""Send rows of a plan to WM in one receive_tasks call and record each answer on its row. A setup gap or a
+	refusal becomes the row's message, never a failed plan save. Returns the results."""
+	payloads, results = [], {}
+	for row in rows:
+		try:
+			payloads.append(payload_for(plan, row))
+		except WMError as e:
+			frappe.clear_last_message()
+			results[row.name] = {"status": "error", "message": str(e)}
+	if payloads:
+		sp = "wm_" + frappe.generate_hash(length=8)
+		frappe.db.savepoint(sp)
+		try:
+			out = _inbound("receive_tasks")(SOURCE_APP, payloads) or {}
+			for r in out.get("results") or []:
+				results[r.get("source_row")] = r
+		except Exception as e:
+			frappe.db.rollback(save_point=sp)
+			frappe.clear_last_message()
+			if not isinstance(e, (frappe.ValidationError, frappe.PermissionError)):
+				frappe.log_error(title="upande_production: sending tasks to Work Management")
+			for p in payloads:
+				results[p["source_row"]] = {"status": "error", "message": str(e) or e.__class__.__name__}
+	for row in rows:
+		res = results.get(row.name) or {"status": "error", "message": _("Work Management did not answer for this task.")}
+		values = row_update(res)
+		notes = _clean_notes(row.rule_notes)
+		if notes != (row.rule_notes or None):
+			values["rule_notes"] = notes
+		_set_row(row, **values)
+	return [results.get(r.name) for r in rows]
+
+
+def drop_planner(plan, name):
+	"""A task left the plan: delete its planner while it is still a Draft with no crew assigned; otherwise say so
+	on the plan (WM's users close or cancel it there)."""
+	state = frappe.db.get_value(PLANNER, name, "workflow_state")
+	if not state:
+		return
+	if state in DROPPABLE and not frappe.db.exists(ASSIGNER, {"planner_request": name}):
+		frappe.delete_doc(PLANNER, name, ignore_permissions=True, force=True)
+		return
+	plan.add_comment("Info", _("A task was removed from this plan, but Work Management planner {0} is {1}. Close "
+		"or cancel it in Work Management.").format(name, state))
+
+
+def on_plan_update(doc, method=None):
+	"""doc_events: Production Work Plan.on_update. New and changed tasks are sent (and ones that never got
+	through); tasks removed from the plan drop their planner while it is a Draft."""
+	if not active() or doc.flags.get("wm_skip"):
+		return
+	before = doc.get_doc_before_save()
+	old = {r.name: r for r in (before.tasks if before else [])}
+	forced = doc.flags.get("wm_force_sync") or ()
+	step = settings.assistant_step_on()
+	todo = [r for r in doc.tasks
+		if not (step and r.get("awaiting_approval"))  # the manager's forward sends it
+		and needs_delivery(old.get(r.name), r, r.name in forced)]
+	if todo:
+		deliver(doc, todo)
+	current = {r.name for r in doc.tasks}
+	for name, prev in old.items():
+		if name not in current and prev.wm_planner:
+			drop_planner(doc, prev.wm_planner)
+
+
+def on_plan_trash(doc, method=None):
+	if not active():
+		return
+	for row in doc.tasks:
+		if row.wm_planner:
+			drop_planner(doc, row.wm_planner)
+
+
+def send_plan(plan_name) -> dict:
+	"""Send every task of a plan that was never sent or whose sending failed. A manager's retry."""
+	if not active():
+		frappe.throw(_("Labour is not connected to Work Management."), frappe.ValidationError)
+	doc = frappe.get_doc("Production Work Plan", plan_name)
+	step = settings.assistant_step_on()
+	# a row compared with itself is unchanged: only rows not sent yet, or whose sending failed, go
+	todo = [r for r in doc.tasks if not (step and r.get("awaiting_approval")) and needs_delivery(r, r)]
+	results = deliver(doc, todo) if todo else []
+	return {"sent": len(todo), "results": results}
+
+
+# -- read back ----------------------------------------------------------------------------------------------
+
+
+def read_status(plan_names) -> dict:
+	"""{task row name: task_status entry} for the plans' delivered tasks. Read only."""
+	plan_names = [p for p in dict.fromkeys(plan_names or []) if p]
+	if not plan_names or not active():
+		return {}
+	out = _inbound("task_status")(SOURCE_APP, [{"source_doctype": SOURCE_DOCTYPE, "source_name": p}
+		for p in plan_names]) or {}
+	return {t.get("source_row"): t for t in out.get("tasks") or [] if t.get("source_row")}
+
+
+def refresh_plans(plan_names) -> dict:
+	"""Read WM's state for the plans' delivered tasks and keep it on their rows (state, quantities, person-days),
+	with each task's done / pending quantity and deviation. Writes production's rows only. Returns the entries."""
+	from upande_production.production.logic.deviation import task_deviation
+	from upande_production.production.logic.work import pending_qty, submitted_qty
+
+	found = read_status(plan_names)
+	if not found:
+		return {}
+	tol = settings.get_tolerance_days()
+	now = now_datetime()
+	rows = frappe.get_all("Work Plan Task", filters={"name": ("in", list(found)), "parenttype": "Production Work Plan"},
+		fields=["name", "parent", "status", "due_date", "completed_at", "planned_qty", "postpone_count", "wm_state",
+			"wm_fulfilled_qty", "wm_confirmed_qty", "wm_person_days", "done_qty", "pending_qty"])
+	for r in rows:
+		values = status_update(found[r.name])
+		done, pending = with_wm_qty(submitted_qty(r.parent, r.name), pending_qty(r.parent, r.name), values)
+		values.update(done_qty=done, pending_qty=pending)
+		values["deviation"] = task_deviation(r.status, r.due_date, r.completed_at, r.planned_qty, done, tol) or (
+			"Late" if r.postpone_count else "")
+		changed = {k: v for k, v in values.items() if r.get(k) != v}
+		if changed:
+			changed["wm_synced_on"] = now
+			frappe.db.set_value("Work Plan Task", r.name, changed, update_modified=False)
+	return found
+
+
+def plan_status(plan_names, show_pay=None) -> dict:
+	"""For the plan and labour pages: {task row: {planner, state, quantity, fulfilled_qty, confirmed:{quantity,
+	person_days, amount?}, paid:{person_days, amount?}}}. Refreshes the rows on the way; money only for viewers
+	who may see pay. Never raises: an unreadable WM gives {}."""
+	if show_pay is None:
+		show_pay = settings.can_see_pay()
 	try:
-		from work_management.approvals import CHAIN_ENDS
-
-		return CHAIN_ENDS[doctype]["terminal"][0]
+		found = refresh_plans(plan_names)
 	except Exception:
-		return fallback
+		frappe.log_error(title="upande_production: reading Work Management task status")
+		return {}
+	out = {}
+	for row, t in found.items():
+		confirmed, paid = dict(t.get("confirmed") or {}), dict(t.get("paid") or {})
+		if not show_pay:
+			confirmed.pop("amount", None)
+			paid.pop("amount", None)
+		out[row] = {"planner": t.get("planner"), "state": status_update(t)["wm_state"],
+			"quantity": flt(t.get("quantity")), "fulfilled_qty": flt(t.get("fulfilled_qty")),
+			"confirmed": confirmed, "paid": paid, "team_leader": t.get("team_leader")}
+	return out
 
 
-# -- calling WM's own actions ------------------------------------------------------------------------------
+def scheduled_refresh():
+	"""Light schedule: read back the plans of this week and the last two that have delivered tasks."""
+	if not active():
+		return
+	since = frappe.utils.add_days(frappe.utils.today(), -21)
+	plans = frappe.get_all("Production Work Plan", filters={"week_end": (">=", since)}, pluck="name")
+	plans = [p for p in plans if frappe.db.exists("Work Plan Task", {"parent": p, "wm_delivery_status": ("in", DELIVERED)})]
+	try:
+		refresh_plans(plans)
+		frappe.db.commit()
+	except Exception:
+		frappe.db.rollback()
+		frappe.log_error(title="upande_production: Work Management read-back")
+
+
+def person_day_rows(units, frm, to) -> list:
+	"""[{unit, operation, day, person_days}]: person-days WM confirmed on plan tasks of these units due in the
+	range, as last read back (production's own rows; WM is not called). Labour recorded in WM has no Casual
+	Labour Work, so this is how it counts beside production's own approved work."""
+	if not units:
+		return []
+	return frappe.db.sql("""select t.unit, t.operation, ifnull(t.due_date, p.week_start) day, t.wm_person_days person_days
+		from `tabWork Plan Task` t join `tabProduction Work Plan` p on p.name = t.parent
+		where t.parenttype = 'Production Work Plan' and t.unit in %(u)s and ifnull(t.wm_person_days, 0) > 0
+		and ifnull(t.due_date, p.week_start) between %(f)s and %(t)s""", {"u": tuple(units), "f": frm, "t": to},
+		as_dict=True)
+
+
+def person_days_by(units, frm, to, key) -> dict:
+	"""person_day_rows summed by key(row)."""
+	out = {}
+	for r in person_day_rows(units, frm, to):
+		k = key(r)
+		out[k] = out.get(k, 0) + cint(r.person_days)
+	return out
+
+
+# -- for UpandeCNP only -----------------------------------------------------------------------------------------
+# The crop nutrition plug-in still raises its own planners through WM's planner screen action with these helpers.
+# Production itself no longer calls them; they go once UpandeCNP sends through work_management.inbound too.
+
+PLANNER_EDITABLE = ("Draft", "Rejected", "Pending Approval")
+ENDPOINTS = {"planner": "work_management.api.planner.wm_planner"}
+
+
+def project_for(farm) -> str:
+	project = farm_projects().get(farm)
+	if not project:
+		raise WMError(TAG + _("Farm {0} has no project in Work Management Settings (Farms table). Add one so its "
+			"activities can be found.").format(farm))
+	return project
 
 
 def call(screen, action, **params) -> frappe._dict:
-	"""Run one WM screen action in-process, as the screen would send it. WM's actions read frappe.form_dict
-	and one of them leaves frappe.flags.ignore_permissions on; both are put back afterwards."""
+	"""Run one WM screen action in-process (UpandeCNP's planner submit). form_dict and ignore_permissions are put
+	back afterwards."""
 	fn = frappe.get_attr(ENDPOINTS[screen])
 	saved_form, saved_ip = frappe.local.form_dict, frappe.flags.ignore_permissions
 	frappe.local.form_dict = frappe._dict(
@@ -96,18 +417,6 @@ def call(screen, action, **params) -> frappe._dict:
 	return frappe._dict(out)
 
 
-def _refused(out, what) -> None:
-	"""Raise WM's own words when an action refused."""
-	if out.get("error"):
-		raise WMError(TAG + str(out.error))
-	if out.get("needs_att_override"):
-		who = "; ".join(
-			"{0}: {1}".format(c.get("name") or c.get("employee"), ", ".join(c.get("reasons") or []))
-			for c in (out.get("att_conflicts") or [])[:8])
-		raise WMError(TAG + _("{0} needs an attendance override for {1}. Give a reason to record it anyway.").format(
-			what, who))
-
-
 def stage_role(key):
 	try:
 		from work_management.api.config import get_config
@@ -118,556 +427,51 @@ def stage_role(key):
 
 
 def may(key) -> bool:
-	"""Whether this user may take a WM submit step (its configured role, or System Manager)."""
 	roles = frappe.get_roles()
 	return "System Manager" in roles or stage_role(key) in roles
 
 
-# -- mapping ------------------------------------------------------------------------------------------------
-
-
-def warehouse_for(unit) -> str:
-	wh = frappe.db.get_value("Production Unit", unit, "warehouse")
-	if not wh:
-		raise WMError(TAG + _("Production Unit {0} has no warehouse. Work Management plans against a block "
-			"(warehouse): set the unit's warehouse first.").format(unit))
-	return wh
-
-
-def farm_for(plan_farm=None, unit=None) -> str:
-	farm = plan_farm or (unit and frappe.db.get_value("Production Unit", unit, "farm"))
-	if not farm:
-		raise WMError(TAG + _("No farm for {0}: set the plan's or the unit's farm.").format(unit or _("this work")))
-	return farm
-
-
-def farm_projects() -> dict:
-	"""{farm: project} from the farms table on Work Management Settings."""
-	if not frappe.db.exists("DocType", "WM Farm"):
-		return {}
-	return {r.farm: r.project for r in frappe.get_all("WM Farm",
-		filters={"parenttype": "Work Management Settings"}, fields=["farm", "project"]) if r.farm and r.project}
-
-
-def project_for(farm) -> str:
-	project = farm_projects().get(farm)
-	if not project:
-		raise WMError(TAG + _("Farm {0} has no project in Work Management Settings (Farms table). Add one so its "
-			"activities can be created.").format(farm))
-	return project
-
-
-def task_terms(operation) -> dict:
-	"""What a WM Task should carry for this operation: its daily target and work UOM. No rate: WM sets the
-	Task's rate (and its rate periods) itself."""
-	op = frappe.db.get_value("Field Operation", operation, ["work_uom", "daily_target"], as_dict=True) or {}
-	return {"custom_daily_target": flt(op.get("daily_target")), "custom_uom": op.get("work_uom")}
-
-
-def task_for(operation, farm) -> str:
-	"""The WM activity (ERPNext Task) for an operation: Field Operation.wm_task, else a Task of that subject
-	under the farm's WM project, else a new one. While WM keeps no rate period of its own for the Task, its
-	daily target and UOM follow the operation (written directly, as WM's own sync does, so no rate period is
-	invented); its rate is WM's to set."""
-	op = frappe.db.get_value("Field Operation", operation, ["operation_name", "crop", "wm_task"], as_dict=True)
-	if not op:
-		raise WMError(TAG + _("No such operation {0}.").format(operation))
-	terms = task_terms(operation)
-	task = op.wm_task if op.wm_task and frappe.db.exists("Task", op.wm_task) else None
-	if not task:
-		project = project_for(farm)
-		subject = op.operation_name
-		task = frappe.db.get_value("Task", {"project": project, "subject": subject})
-		if task and frappe.db.exists("Field Operation", {"wm_task": task, "name": ("!=", operation)}):
-			# one activity per operation: another crop's operation of the same name already has this one
-			subject = f"{op.operation_name} ({op.crop})"
-			task = frappe.db.get_value("Task", {"project": project, "subject": subject})
-		if not task:
-			doc = frappe.get_doc({"doctype": "Task", "subject": subject, "project": project, **terms})
-			doc.flags.ignore_permissions = True
-			prev = frappe.flags.get("wm_rate_sync")
-			frappe.flags.wm_rate_sync = True  # WM's own flag: no rate period starting today for a new Task
-			try:
-				doc.insert()
-			finally:
-				frappe.flags.wm_rate_sync = prev
-			task = doc.name
-		frappe.db.set_value("Field Operation", operation, "wm_task", task, update_modified=False)
-	wm_rates = frappe.db.exists("DocType", "Work Task Rate") and frappe.db.exists("Work Task Rate", {"task": task})
-	if not wm_rates:
-		cur = frappe.db.get_value("Task", task, list(terms), as_dict=True)
-		if any(_differs(cur.get(k), v) for k, v in terms.items()):
-			frappe.db.set_value("Task", task, terms, update_modified=False)
-	return task
-
-
-def _differs(a, b) -> bool:
-	if isinstance(b, (int, float)):
-		return abs(flt(a) - flt(b)) > 1e-6
-	return (a or None) != (b or None)
-
-
-# -- plan task -> planner -----------------------------------------------------------------------------------
-
-
-def _set_row(row, **values):
-	"""Write on a Work Plan Task row without saving its plan (we are inside its on_update)."""
-	for k, v in values.items():
-		row.set(k, v)
-	frappe.db.set_value("Work Plan Task", row.name, values, update_modified=False)
-
-
-def _with_note(notes, note):
-	kept = [ln for ln in (notes or "").split("\n") if ln and not ln.startswith(TAG)]
-	if note:
-		kept.append(note if note.startswith(TAG) else TAG + note)
-	return "\n".join(kept) or None
-
-
-def submit_planner(farm, block, task, qty, start, end, name=None) -> tuple:
-	"""WM's planner submit (new, or an edit of a planner it still allows editing). Returns (name, note)."""
-	submit_now = may("planner_submit")
-	out = call("planner", "submit", farm=farm, block=block, task=task, quantity=qty,
-		from_date=str(start), to_date=str(end), plan=name, submit_now=1 if submit_now else None)
-	_refused(out, _("The planner"))
-	_people_for_due_day(out.name, qty)
-	note = None if submit_now else _("planner {0} is a draft: somebody holding {1} must submit it for "
-		"approval in Work Management.").format(out.name, stage_role("planner_submit"))
-	return out.name, note
-
-
-def _people_for_due_day(planner, qty):
-	"""WM sizes a plan's crew as if its quantity were spread over every day of the week; a production task is
-	planned for its due day, so its crew is quantity / daily target. Only ever raised, never lowered, and only
-	while the planner is still a request (WM's assignment screen caps the crew at this figure)."""
-	p = frappe.db.get_value(PLANNER, planner, ["daily_target", "people_per_day", "workflow_state"], as_dict=True)
-	if not p or p.workflow_state not in PLANNER_EDITABLE or flt(p.daily_target) <= 0:
-		return
-	need = math.ceil(flt(qty) / flt(p.daily_target) - 1e-9)
-	if need > cint(p.people_per_day):
-		frappe.db.set_value(PLANNER, planner, "people_per_day", need, update_modified=False)
-
-
-def upsert_planner(plan, row) -> tuple:
-	"""Create or update the planner mirroring a plan task. Returns (planner, note)."""
-	farm = farm_for(plan.farm, row.unit)
-	block = warehouse_for(row.unit)
-	start, end = iso_week_bounds(plan.plan_year, plan.plan_week)
-	task = task_for(row.operation, farm)
-	qty = flt(row.planned_qty)
-	cur = row.wm_planner and frappe.db.get_value(PLANNER, row.wm_planner,
-		["workflow_state", "quantity", "task", "block_section", "farm"], as_dict=True)
-	if cur:
-		same = flt(cur.quantity) == qty and cur.task == task and cur.block_section == block and cur.farm == farm
-		if cur.workflow_state not in PLANNER_EDITABLE:
-			if same:
-				return row.wm_planner, None
-			return row.wm_planner, _("planner {0} is {1} for {2}; this task now asks for {3}. Revise it in "
-				"Work Management.").format(row.wm_planner, cur.workflow_state, flt(cur.quantity), qty)
-		if same and cur.workflow_state != "Rejected":
-			return row.wm_planner, None
-	return submit_planner(farm, block, task, qty, start, end, row.wm_planner if cur else None)
-
-
-def sync_plan_row(plan, row) -> str | None:
-	"""Mirror one plan task. WM's refusals become a note on the row, never a failed plan save."""
-	if flt(row.planned_qty) <= 0 or not row.unit or not row.operation:
-		return None
-	sp = "wm_" + frappe.generate_hash(length=8)
-	frappe.db.savepoint(sp)
-	try:
-		name, note = upsert_planner(plan, row)
-	except Exception as e:
-		frappe.db.rollback(save_point=sp)
-		frappe.clear_last_message()
-		if not isinstance(e, frappe.ValidationError):
-			frappe.log_error(title="upande_production: Work Management planner")
-		name, note = row.wm_planner, str(e) or e.__class__.__name__
-	_set_row(row, wm_planner=name, rule_notes=_with_note(row.rule_notes, note))
-	return note
-
-
-def drop_planner(plan, name):
-	"""A task left the plan: delete its planner while WM still treats it as a request; otherwise say so."""
-	state = frappe.db.get_value(PLANNER, name, "workflow_state")
-	if not state:
-		return
-	if state in PLANNER_EDITABLE and not frappe.db.exists(ASSIGNER, {"planner_request": name}):
-		frappe.delete_doc(PLANNER, name, ignore_permissions=True, force=True)
-		return
-	plan.add_comment("Info", _("A task was removed from this plan, but Work Management planner {0} is {1}. Close "
-		"or cancel it in Work Management.").format(name, state))
-
-
-def on_plan_update(doc, method=None):
-	"""doc_events: Production Work Plan.on_update. Each task with a planned quantity gets or updates its
-	planner; tasks removed from the plan drop theirs. Rows whose quantity, unit and operation did not change
-	and already have a planner are left alone, so a tick-off's plan save costs nothing here."""
-	if not active() or doc.flags.get("wm_skip"):
-		return
-	before = doc.get_doc_before_save()
-	old = {r.name: r for r in (before.tasks if before else [])}
-	step = settings.assistant_step_on()
-	for row in doc.tasks:
-		if step and row.get("awaiting_approval"):
-			continue  # waiting for the manager to forward it; the forward save syncs it
-		prev = old.get(row.name)
-		unchanged = prev and all(prev.get(k) == row.get(k) for k in ("unit", "operation")) \
-			and flt(prev.planned_qty) == flt(row.planned_qty)
-		# unchanged rows are left alone: mirrored ones, and ones WM already refused (the note says why; a
-		# tick-off or an edit of the row tries again)
-		forced = row.name in (doc.flags.get("wm_force_sync") or ())
-		if unchanged and not forced and (row.wm_planner or TAG in (row.rule_notes or "")):
-			continue
-		sync_plan_row(doc, row)
-	current = {r.name for r in doc.tasks}
-	for name, prev in old.items():
-		if name not in current and prev.wm_planner:
-			drop_planner(doc, prev.wm_planner)
-
-
-def on_plan_trash(doc, method=None):
-	if not labour.wm_installed():
-		return
-	for row in doc.tasks:
-		if row.wm_planner:
-			drop_planner(doc, row.wm_planner)
-
-
-# -- tick-off -> assigner + actuals -------------------------------------------------------------------------
-
-
-def _wait_for(planner):
-	state = frappe.db.get_value(PLANNER, planner, "workflow_state")
-	if state == "Rejected":
-		raise WMError(TAG + _("Planner {0} was rejected in Work Management. Change the task's quantity (or the "
-			"planner there) to send it again.").format(planner))
-	if state != terminal(PLANNER):
-		raise WMError(TAG + _("Waiting for Work Management approval of planner {0} ({1}).").format(planner, state))
-
-
-def _commit_and_refuse(msg):
-	"""A planner raised for this work must outlive the refusal, so it can be approved."""
-	frappe.db.commit()
-	raise WMError(msg)
-
-
-def ensure_assignment(planner, employees, override_reason=None) -> str:
-	"""The live assignment on this planner, with everybody in `employees` on its crew: WM's a_submit for a new
-	or not-yet-approved one, a_add_crew once it is Assigned."""
-	employees = list(dict.fromkeys(e for e in employees if e))
-	override = 1 if override_reason else None
-	asg = frappe.get_all(ASSIGNER, filters={"planner_request": planner, "workflow_state": ("in", ASSIGNER_LIVE)},
-		fields=["name", "workflow_state"], order_by="creation desc", limit=1)
-	if not asg:
-		out = call("assigner", "a_submit", planner=planner, employees=",".join(employees),
-			submit_now=1 if may("assigner_submit") else None, att_override=override)
-		_refused(out, _("The crew"))
-		return out.name
-	asg = asg[0]
-	roster = frappe.get_all("Work Assignment Employee", filters={"parent": asg.name},
-		fields=["employee", "status"], order_by="idx")
-	missing = [e for e in employees if e not in {r.employee for r in roster}]
-	if not missing:
-		return asg.name
-	if asg.workflow_state == terminal(ASSIGNER):
-		out = call("assigner", "a_add_crew", assignment=asg.name, employees=",".join(missing))
-	else:
-		crew = [r.employee for r in roster if (r.status or "Active") == "Active"] + missing
-		out = call("assigner", "a_submit", planner=planner, assignment=asg.name, employees=",".join(crew),
-			submit_now=1 if asg.workflow_state in ("Draft", "Rejected") and may("assigner_submit") else None,
-			att_override=override)
-	_refused(out, _("Adding to the crew"))
-	return asg.name
-
-
-def before_task_work(plan, row, employees, override_reason=None) -> str:
-	"""Before a plan task's tick-off is recorded: its planner must be approved in WM (raised now if it never
-	was), and everybody on the tick-off must be on its assignment. Returns the assignment."""
-	if not row.wm_planner or not frappe.db.exists(PLANNER, row.wm_planner):
-		row.wm_planner = None
-		note = sync_plan_row(plan, row)
-		if not row.wm_planner:
-			raise WMError(note or TAG + _("No planner for this task."))
-		_commit_and_refuse(TAG + _("Raised planner {0} for this task. It is waiting for approval in Work "
-			"Management; record the work once it is approved.").format(row.wm_planner))
-	_wait_for(row.wm_planner)
-	asg = ensure_assignment(row.wm_planner, employees, override_reason)
-	if row.wm_assigner != asg:
-		_set_row(row, wm_assigner=asg)
-	return asg
-
-
-def before_unplanned_work(unit, operation, employees, work_date, qty, override_reason=None) -> str:
-	"""Unplanned work rides on a planner for its week, unit and activity: an existing one, else one raised now
-	for the quantity entered (which then waits for approval). Returns the assignment."""
-	farm = farm_for(None, unit)
-	block = warehouse_for(unit)
-	start, end = iso_week_bounds(*iso_of(work_date))
-	task = task_for(operation, farm)
-	found = frappe.get_all(PLANNER, filters={"farm": farm, "task": task, "block_section": block,
-		"from_date": start, "to_date": end, "workflow_state": ("!=", "Rejected")},
-		pluck="name", order_by="creation desc", limit=1)
-	if not found:
-		name, note = submit_planner(farm, block, task, qty, start, end)
-		_commit_and_refuse(TAG + _("Raised planner {0} for this unplanned work. It is waiting for approval in Work "
-			"Management; record the work again once it is approved.").format(name)
-			+ (" " + note if note else ""))
-	_wait_for(found[0])
-	return ensure_assignment(found[0], employees, override_reason)
-
-
-def _payload(names) -> str:
-	"""WM's actuals grid: employee~date~qty per person-day (a person-day keyed twice is summed)."""
-	cells = {}
-	for r in frappe.get_all(CLW, filters={"name": ("in", list(names))}, fields=["employee", "work_date", "qty"]):
-		key = (r.employee, str(r.work_date))
-		cells[key] = cells.get(key, 0) + flt(r.qty)
-	return "|".join(f"{e}~{d}~{q:g}" for (e, d), q in sorted(cells.items()))
-
-
-def push_actuals(assignment, names=(), submit=False, override_reason=None) -> dict:
-	"""Write the assignment's actuals through WM's act_submit: the new rows plus every pending row already on
-	its open (Draft / Rejected) actuals, since WM rewrites the whole grid. Stamps wm_actuals on each row."""
-	names = set(names or [])
-	open_ = frappe.get_all(ACTUALS, filters={"assignment": assignment, "workflow_state": ("in", ["Draft", "Rejected"])},
-		fields=["name", "workflow_state", "docstatus"], limit=1)
-	if open_:
-		names |= set(frappe.get_all(CLW, filters={"wm_actuals": open_[0].name, "docstatus": 0,
-			"approval_status": ("in", ("Pending", "Checked"))}, pluck="name"))
-	if not names:
-		return {}
-	if open_ and open_[0].workflow_state == "Rejected" and open_[0].docstatus == 0:
-		# act_submit resumes a Rejected record by saving it as Draft, but WM's generated workflow has no
-		# Rejected -> Draft transition, so that save is refused. Re-open it the way WM moves its states.
-		frappe.db.set_value(ACTUALS, open_[0].name, "workflow_state", "Draft", update_modified=False)
-		frappe.get_doc(ACTUALS, open_[0].name).add_comment("Comment",
-			_("Re-opened from Production by {0} to resubmit the returned work.").format(frappe.session.user))
-	reason = (override_reason or "").strip() or None
-	out = call("actuals", "act_submit", assignment=assignment, rows=_payload(names),
-		submit_now=1 if submit else None, att_override=1 if reason else None, qty_reason=reason)
-	_refused(out, _("This work"))
-	for n in names:
-		frappe.db.set_value(CLW, n, "wm_actuals", out.name, update_modified=False)
-	notes = [out.get(k) for k in ("submit_blocked", "released_warning", "joined_warning") if out.get(k)]
-	state = out.get("workflow_state")
-	msg = _("Recorded on Work Management actuals {0} ({1}); it is approved there.").format(out.name, state)
-	return {"actuals": out.name, "workflow_state": state, "message": " ".join([msg, *notes])}
-
-
-def repush(names, submit=True, override_reason=None) -> list:
-	"""Sent-back work resubmitted in production goes back onto its WM actuals (and on for approval)."""
-	out = []
-	by_actuals = {}
-	for r in frappe.get_all(CLW, filters={"name": ("in", list(names)), "wm_actuals": ("is", "set")},
-			fields=["name", "wm_actuals"]):
-		by_actuals.setdefault(r.wm_actuals, []).append(r.name)
-	for actuals, rows in by_actuals.items():
-		asg = frappe.db.get_value(ACTUALS, actuals, "assignment")
-		if asg:
-			out.append(push_actuals(asg, rows, submit=submit, override_reason=override_reason))
-	return out
+# -- legacy ---------------------------------------------------------------------------------------------------
 
 
 def wm_row_of(name) -> str | None:
-	"""The WM actuals a work row is decided on, while that record still exists."""
+	"""The WM actuals the earlier bridge put a work row on, while that record still exists (such a row is
+	decided in WM, not here)."""
 	actuals = frappe.db.get_value(CLW, name, "wm_actuals")
 	return actuals if actuals and labour.wm_installed() and frappe.db.exists(ACTUALS, actuals) else None
 
 
-# -- WM -> production ---------------------------------------------------------------------------------------
+# -- setup check ----------------------------------------------------------------------------------------------
 
 
-def _return_note(actuals) -> str:
-	"""WM's reject carries no reason; say who returned it (the Workflow comment WM writes on a rejection)."""
-	c = frappe.get_all("Comment", filters={"reference_doctype": ACTUALS, "reference_name": actuals,
-		"comment_type": "Workflow", "content": "Rejected"}, fields=["owner"], order_by="creation desc", limit=1)
-	who = frappe.utils.get_fullname(c[0].owner) if c else None
-	return (_("Returned in Work Management ({0}) by {1}.").format(actuals, who) if who
-		else _("Returned in Work Management ({0}).").format(actuals))
-
-
-def _refresh_tasks(rows):
-	from upande_production.production.logic.work import refresh_task_done
-
-	for plan, task in dict.fromkeys((r.plan, r.plan_task) for r in rows if r.plan and r.plan_task):
-		refresh_task_done(plan, task)
-
-
-def _wm_paid(actuals) -> set:
-	"""(employee, work_date) person-days on one WM actuals that WM has paid. Read only to decide whether a reversal
-	in WM may still cancel the work here; production keeps no pay of its own."""
-	return {(r.employee, str(r.work_date)) for r in frappe.get_all("Work Actuals Employee",
-		filters={"parent": actuals, "parenttype": ACTUALS, "paid": 1}, fields=["employee", "work_date"])}
-
-
-def _approve(doc, wm):
-	"""Submit (approve) a draft work row WM confirmed."""
-	doc.flags.ignore_permissions = True
-	doc.flags.wm_sync = True
-	doc.submit()
-	approver = wm.gm_approved_by or wm.hr_approved_by or wm.fm_approved_by
-	if approver:
-		doc.db_set({"reviewed_by": approver, "review_note": _("Approved in Work Management ({0}).").format(wm.name)},
-			update_modified=False)
-
-
-def sync_actuals(name) -> dict:
-	"""Bring every work row on one WM actuals in line with it. Idempotent."""
-	rows = frappe.get_all(CLW, filters={"wm_actuals": name, "docstatus": ("<", 2)},
-		fields=["name", "docstatus", "approval_status", "employee", "work_date", "plan", "plan_task"])
-	done = {"approved": [], "sent_back": [], "cancelled": [], "unlinked": []}
-	if not rows:
-		return done
-	wm = frappe.db.get_value(ACTUALS, name, ["name", "workflow_state", "docstatus", "fm_approved_by",
-		"hr_approved_by", "gm_approved_by"], as_dict=True)
-	drafts = [r for r in rows if r.docstatus == 0]
-	if not wm:  # deleted in WM: the drafts come back to production, unlinked
-		for r in drafts:
-			frappe.db.set_value(CLW, r.name, {"wm_actuals": None, "approval_status": "Sent Back",
-				"review_note": _("Work Management actuals {0} was deleted.").format(name)}, update_modified=False)
-			done["unlinked"].append(r.name)
-		_refresh_tasks(drafts)
-		return done
-	if wm.docstatus == 2:  # a confirmation reversed in WM
-		paid = _wm_paid(name)
-		for r in rows:
-			doc = frappe.get_doc(CLW, r.name)
-			if r.docstatus == 1 and (r.employee, str(r.work_date)) not in paid:
-				doc.flags.ignore_permissions = True
-				doc.cancel()
-				doc.add_comment("Info", _("Cancelled: Work Management reversed {0}.").format(name))
-				done["cancelled"].append(r.name)
-			elif r.docstatus == 0 and r.approval_status in ("Pending", "Checked"):
-				doc.db_set({"approval_status": "Sent Back", "review_note": _return_note(name)}, update_modified=False)
-				done["sent_back"].append(r.name)
-		_refresh_tasks(rows)
-		return done
-	if wm.workflow_state == terminal(ACTUALS):
-		for r in drafts:
-			if r.approval_status == "Sent Back":
-				continue
-			_approve(frappe.get_doc(CLW, r.name), wm)
-			done["approved"].append(r.name)
-	elif wm.workflow_state == "Rejected":
-		pending = [r for r in drafts if r.approval_status in ("Pending", "Checked")]
-		note = _return_note(name) if pending else None
-		for r in pending:
-			frappe.db.set_value(CLW, r.name, {"approval_status": "Sent Back", "review_note": note,
-				"reviewed_by": frappe.session.user, "reviewed_at": frappe.utils.now_datetime()}, update_modified=False)
-			done["sent_back"].append(r.name)
-		_refresh_tasks(pending)
-	return done
-
-
-def open_actuals() -> list:
-	"""WM actuals that still have production rows waiting on them: a decision, or (approved work WM has not paid
-	yet) a confirmation WM may still reverse."""
-	return [r[0] for r in frappe.db.sql("""select distinct w.wm_actuals from `tabCasual Labour Work` w
-		where ifnull(w.wm_actuals, '') != '' and w.docstatus < 2 and (w.docstatus = 0 or not exists (
-			select 1 from `tabWork Actuals Employee` e where e.parent = w.wm_actuals and e.employee = w.employee
-			and e.work_date = w.work_date and e.paid = 1))""")]
-
-
-def reconcile(names=None) -> dict:
-	"""Sync the named WM actuals (default: every one production still waits on)."""
-	if not labour.wm_installed() or not frappe.db.exists("DocType", ACTUALS):
-		return {}
-	todo = set(names) if names is not None else set(open_actuals())
-	out = {}
-	for name in sorted(todo):
-		try:
-			out[name] = sync_actuals(name)
-		except Exception:
-			frappe.log_error(title=f"upande_production: Work Management sync {name}")
-	return out
-
-
-# -- triggers -----------------------------------------------------------------------------------------------
-
-
-def _queue() -> dict:
-	q = frappe.flags.get("wm_bridge_queue")
-	if q is None:
-		q = frappe.flags.wm_bridge_queue = {"all": False, "names": set()}
-	return q
-
-
-def defer(names=(), everything=False):
-	"""Reconcile just before this transaction commits, once, after every handler (WM's included) has run."""
-	q = _queue()
-	q["all"] = q["all"] or everything
-	q["names"].update(n for n in names if n)
-	if flush not in frappe.db.before_commit._functions:
-		frappe.db.before_commit.add(flush)
-
-
-def flush():
-	q = frappe.flags.get("wm_bridge_queue")
-	frappe.flags.wm_bridge_queue = None
-	if not q:
-		return
-	try:
-		if q["all"]:
-			reconcile(None)
-			if q["names"]:
-				reconcile(q["names"])
-		else:
-			reconcile(q["names"])
-	except Exception:
-		frappe.log_error(title="upande_production: Work Management sync")
-
-
-def on_wm_actuals(doc, method=None):
-	"""doc_events on Work Management Actuals (desk workflow, imports, our own pushes)."""
-	if method == "on_trash":
-		frappe.db.set_value(CLW, {"wm_actuals": doc.name, "docstatus": 0},
-			{"wm_actuals": None, "approval_status": "Sent Back",
-				"review_note": _("Work Management actuals {0} was deleted.").format(doc.name)}, update_modified=False)
-		return
-	defer([doc.name])
-
-
-def watch_request():
-	"""before_request: a write to WM's actuals / assigner / payment screens may move records along WM's
-	chain with no document event, so reconcile before that request commits."""
-	try:
-		req = getattr(frappe.local, "request", None)
-		if not req or req.method != "POST":
-			return
-		cmd = frappe.form_dict.get("cmd") or (req.path or "").rsplit("method/", 1)[-1]
-		if cmd not in WATCHED_COMMANDS or not labour.wm_installed():
-			return
-		action = str(frappe.form_dict.get("action") or "")
-		if not action or action.startswith(READ_ONLY_PREFIXES):
-			return
-		defer([frappe.form_dict.get("name")] if frappe.form_dict.get("name") else [], everything=True)
-	except Exception:
-		frappe.log_error(title="upande_production: Work Management request watch")
-
-
-def scheduled_reconcile():
-	if labour.wm_installed():
-		reconcile()
-		frappe.db.commit()
-
-
-# -- status ---------------------------------------------------------------------------------------------------
-
-
-def status() -> dict:
-	"""What still needs mapping before production can drive WM."""
+def gaps() -> dict:
+	"""What production cannot yet say for WM: farms with no WM project (so their activities cannot be found),
+	units with no warehouse (WM's block), operations with no WM activity. A dry check: nothing is written."""
+	installed = labour.wm_installed()
 	units = frappe.get_all("Production Unit", filters={"is_group": 0, "status": ("!=", "Retired")},
 		fields=["name", "unit_name", "farm", "warehouse"])
-	projects = farm_projects() if labour.wm_installed() else {}
+	projects = farm_projects() if installed else {}
 	farms = sorted({u.farm for u in units if u.farm})
+	ops = frappe.get_all("Field Operation", fields=["name", "operation_name", "crop", "wm_task"], order_by="operation_name")
+	tasks = set(frappe.get_all("Task", filters={"name": ("in", [o.wm_task for o in ops if o.wm_task])}, pluck="name")) \
+		if installed and any(o.wm_task for o in ops) else set()
+	subjects = set()
+	if installed and projects:
+		subjects = set(frappe.get_all("Task", filters={"project": ("in", list(set(projects.values())))}, pluck="subject"))
+	missing_ops = [{"name": o.name, "operation_name": o.operation_name, "crop": o.crop} for o in ops
+		if not (o.wm_task in tasks or o.operation_name in subjects or f"{o.operation_name} ({o.crop})" in subjects)]
 	return {
-		"wm_installed": labour.wm_installed(),
-		"wm_active": active(),
 		"farms_mapped": [{"farm": f, "project": p} for f, p in sorted(projects.items())],
 		"farms_unmapped": [f for f in farms if f not in projects],
 		"units_without_warehouse": [{"unit": u.name, "unit_name": u.unit_name, "farm": u.farm}
 			for u in units if not u.warehouse],
-		"operations_without_task": frappe.get_all("Field Operation", filters={"wm_task": ("is", "not set")},
-			fields=["name", "operation_name", "crop"], order_by="operation_name"),
+		"operations_without_task": missing_ops,
 	}
+
+
+def status() -> dict:
+	"""The connection and, where WM is installed, the setup gaps."""
+	out = labour.state()
+	if out["wm_installed"]:
+		out.update(gaps())
+	return out

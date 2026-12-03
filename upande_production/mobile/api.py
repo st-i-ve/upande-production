@@ -3,7 +3,7 @@ import frappe
 from frappe.utils import cint, getdate, today
 
 from upande_production.mobile import access
-from upande_production.production.logic import analytics, approvals, field_crops, labourers, plans, progress, rules, supervisors, task_approval, unit_words, wm_bridge, work
+from upande_production.production.logic import analytics, approvals, field_crops, labour, labourers, plans, progress, rules, supervisors, task_approval, unit_words, work
 from upande_production.production.logic.units import unit_filter
 from upande_production.production.logic.weeks import iso_of, iso_week_bounds
 
@@ -11,6 +11,9 @@ TASK_FIELDS = [
 	"name", "unit", "cycle", "operation", "operation_name", "planned_qty", "done_qty", "pending_qty", "uom",
 	"due_date", "supervisor", "status", "deviation", "note", "rule_status", "rule_notes", "override_reason",
 	"times_per_week", "awaiting_approval",
+	# connected to Work Management: what WM did with the task, as last read back (read-only)
+	"wm_planner", "wm_delivery_status", "wm_delivery_message", "wm_state", "wm_fulfilled_qty", "wm_confirmed_qty",
+	"wm_person_days",
 ]
 
 
@@ -55,9 +58,25 @@ def _require(data, *keys) -> str | None:
 	return None
 
 
+def labour_flags() -> dict:
+	"""On every phone answer that is an object: whether labour is recorded in Work Management (the phone then
+	shows `labour_message` instead of its crew / casual labour entry)."""
+	on = labour.connected()
+	return {"labour_in_work_management": on, "labour_message": labour.MESSAGE if on else None}
+
+
 def _run(name, fn):
 	try:
-		frappe.response["data"] = fn()
+		data = fn()
+		if isinstance(data, dict) and "error" not in data:
+			for k, v in labour_flags().items():
+				data.setdefault(k, v)
+		frappe.response["data"] = data
+	except labour.LabourInWorkManagement as e:
+		frappe.db.rollback()
+		msg = frappe.utils.strip_html(str(e))
+		frappe.response["data"] = {"error": msg, "message": msg, "labour_in_work_management": True,
+			"labour_message": labour.MESSAGE}
 	except frappe.ValidationError as e:
 		frappe.db.rollback()
 		frappe.response["data"] = {"error": frappe.utils.strip_html(str(e))}
@@ -67,6 +86,29 @@ def _run(name, fn):
 			frappe.response["data"].update(rules.breach_payload(e))
 	except Exception as e:
 		_fail(name + " error", e)
+
+
+def _wm_refresh(plans):
+	"""Connected: read back what Work Management did with these plans' tasks onto their rows before they are
+	listed (production's rows only; never written to WM). Never fails the page."""
+	if not labour.connected():
+		return
+	from upande_production.production.logic import wm_bridge
+
+	sp = "wm_read_" + frappe.generate_hash(length=6)
+	frappe.db.savepoint(sp)
+	try:
+		wm_bridge.refresh_plans(plans)
+	except Exception:
+		frappe.db.rollback(save_point=sp)
+		frappe.log_error(title="upande_production: Work Management read-back (phone)")
+
+
+@frappe.whitelist()
+def productionLabourMode():
+	"""Where labour is recorded: {labour_in_work_management, labour_message, mode}. The phone asks once after
+	login (every other answer carries the same flag) and hides its crew / casual labour entry when it is true."""
+	_run("productionLabourMode", lambda: {"mode": labour.state()["mode"], **labour_flags()})
 
 
 def _stage_info(units, crop=None) -> dict:
@@ -192,6 +234,7 @@ def productionGetWeekPlan():
 		tasks = []
 		mine, emp, message = _scope(data)
 		if name:
+			_wm_refresh([name])
 			task_filters = unit_filter({"parent": name, "parenttype": "Production Work Plan", **task_approval.visible_filter()})
 			tasks = frappe.get_all("Work Plan Task", filters=task_filters, fields=TASK_FIELDS, order_by="due_date asc, idx asc")
 			if mine:
@@ -239,9 +282,7 @@ def productionUpdateTask():
 			"entries": _task_entries(_s(data, "plan")).get(_s(data, "task"), []),
 			"work": res["work"], "approval_status": "Pending" if res["work"] else None,
 			"message": f"{task.get('operation_name') or 'Task'} marked {task.get('status')}."
-				+ ((" " + res["wm"]["message"]) if res.get("wm") else
-					" Work awaits manager approval." if res["work"] else ""),
-			"wm": res.get("wm"),
+				+ (" Work awaits manager approval." if res["work"] else ""),
 		}
 
 	_run("productionUpdateTask", go)
@@ -266,8 +307,7 @@ def productionRecordUnplannedWork():
 		frappe.db.commit()
 		return {
 			"status": "success", "work": names, "approval_status": "Pending",
-			"message": f"{len(names)} work record(s) saved, awaiting "
-				+ ("approval in Work Management." if wm_bridge.active() else "manager approval."),
+			"message": f"{len(names)} work record(s) saved, awaiting manager approval.",
 		}
 
 	_run("productionRecordUnplannedWork", go)
@@ -691,6 +731,7 @@ def productionGetPlanDetail():
 			"assignments": _my_blocks(crop, farm or out["farm"], year, week)})
 		if not name:
 			return out
+		_wm_refresh([name])
 		filters = {"parent": name, "parenttype": "Production Work Plan", **task_approval.visible_filter()}
 		if unit:
 			filters["unit"] = unit
