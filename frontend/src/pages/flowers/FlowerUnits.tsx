@@ -13,20 +13,20 @@ import { classicList } from "@/lib/flowers-api";
 import { RecordLink, rowOpens } from "@/components/flowers/record/RecordLink";
 import { useFlowerData } from "@/lib/use-flower-data";
 import { ClassicLink } from "./ClassicLink";
-import { unitWord } from "./unit-words";
+import { unitsTitle, unitWord } from "./unit-words";
 
 const n = (v: number | null | undefined) => (v ?? 0).toLocaleString("en-US", { maximumFractionDigits: 1 });
 const match = (q: string, ...vals: (string | null | undefined)[]) =>
   !q.trim() || vals.some((v) => (v ?? "").toLowerCase().includes(q.trim().toLowerCase()));
 
-/** Blocks & Beds (block-based crops) or Greenhouses: beds, plants, area and cycles per unit. */
+/** The planted units (Blocks & Beds, Greenhouses & Beds): beds, plants, area and cycles per unit. */
 export function Greenhouses() {
   const crop = useCurrentCrop();
   const toast = useToast();
   const { data, loading, reload } = useFlowerData(crop.name, (m) => toast(m, "error"));
   const [q, setQ] = useState("");
   const word = unitWord(data?.mode);
-  const title = data?.mode === "block" ? "Blocks & Beds" : "Greenhouses";
+  const title = unitsTitle(word, crop.sub_unit_label);
   const rows = useMemo(() => (data?.units ?? []).filter((u) => match(q, u.name, u.farm)), [data, q]);
   const waiting = firstLoad(loading, !!data);
   return (

@@ -18,6 +18,7 @@ import { Card, CardContent, CardDescription, CardHeaderRow, CardHeading, CardTit
 import { blockCosts, type BlockCostRow } from "@/lib/api";
 import { useVarietyFilter } from "@/lib/use-varieties";
 import { useCurrentCrop, viewLabel } from "@/lib/crops";
+import { unitWord } from "@/lib/unit-words";
 import { isError } from "@/lib/frappe";
 import { costTrend, type CostTrendWeek } from "@/lib/insights-api";
 import { kes, qty } from "@/lib/format";
@@ -127,7 +128,7 @@ export function Costs() {
 
   const first = firstLoad(loading, !!allRows);
   const empty = !!allRows && allRows.length === 0;
-  const unitWord = crop.unit_label || "Block";
+  const word = unitWord(crop);
   const dirty = !!group || !!variety || range.from !== defaultRange().from || range.to !== defaultRange().to;
   const uom = crop.yield_uom || "kg";
   const hasData = !!rows && rows.length > 0;
@@ -136,7 +137,7 @@ export function Costs() {
     <PageShell
       title={viewLabel("costs", crop)}
       eyebrow={crop.name}
-      description={`Person-days, inputs and harvest value for each ${unitWord.toLowerCase()}, rolled up to the ${(crop.parent_unit_label || "group").toLowerCase()}.`}
+      description={`Person-days, inputs and harvest value for each ${word.toLowerCase()}, rolled up to the ${(crop.parent_unit_label || "group").toLowerCase()}.`}
       actions={
         <>
           {groups.length > 0 && (
@@ -229,7 +230,7 @@ export function Costs() {
             <CardHeaderRow>
               <CardHeading>
                 <CardTitle>Where the money goes</CardTitle>
-                <CardDescription>Each box is a {unitWord.toLowerCase()}; hover for the figures.</CardDescription>
+                <CardDescription>Each box is a {word.toLowerCase()}; hover for the figures.</CardDescription>
               </CardHeading>
             </CardHeaderRow>
             <CardContent className="pt-0">
@@ -242,7 +243,7 @@ export function Costs() {
       <Card>
         <CardHeaderRow>
           <CardHeading>
-            <CardTitle>Cost and margin by {unitWord.toLowerCase()}</CardTitle>
+            <CardTitle>Cost and margin by {word.toLowerCase()}</CardTitle>
             <CardDescription>Open a group to see the blocks it adds up; open a block for what went into it.</CardDescription>
           </CardHeading>
         </CardHeaderRow>
@@ -251,7 +252,7 @@ export function Costs() {
             <RowsSkeleton rows={6} />
           ) : empty || rows.length === 0 ? (
             <p className="px-1 py-6 text-center text-[13px] text-[var(--sd-muted)]">
-              {failure ? "The costs could not be loaded." : `No ${unitWord.toLowerCase()} costs for this period.`}
+              {failure ? "The costs could not be loaded." : `No ${word.toLowerCase()} costs for this period.`}
             </p>
           ) : (
             <CostsTable rows={rows} canSeePay={canSeePay} areaLabel="Area (ha)" onOpenUnit={setOpenUnit} />

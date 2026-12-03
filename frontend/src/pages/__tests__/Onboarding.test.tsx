@@ -89,11 +89,11 @@ describe("Onboarding", () => {
     renderOnboarding();
     fireEvent.change(await screen.findByLabelText("Section name"), { target: { value: "Test Section B" } });
     fireEvent.click(screen.getByRole("radio", { name: "Greenhouses or blocks with beds" }));
-    fireEvent.change(screen.getByLabelText("One unit is called"), { target: { value: "House" } });
+    fireEvent.change(screen.getByLabelText("Type of unit"), { target: { value: "House" } });
     fireEvent.change(screen.getByLabelText("Part of a unit is called (optional)"), { target: { value: "Bed" } });
     fireEvent.click(screen.getByRole("button", { name: "Save section" }));
     await waitFor(() => expect(ob.saveSection).toHaveBeenCalled());
-    expect(vi.mocked(ob.saveSection).mock.calls[0][0]).toMatchObject({ crop_name: "Test Section B", layout: "beds", unit_label: "House", sub_unit_label: "Bed", parent_unit_label: null });
+    expect(vi.mocked(ob.saveSection).mock.calls[0][0]).toMatchObject({ crop_name: "Test Section B", layout: "beds", unit_label: "House", sub_unit_label: "Bed", parent_unit_label: null, unit_is_primary: true });
   });
 
   it("places a crop in a section with set_section_crops", async () => {

@@ -9,7 +9,7 @@ from datetime import timedelta
 import frappe
 from frappe.utils import add_days, getdate, today
 
-from upande_production.production.logic import field_crops, rules, schedule
+from upande_production.production.logic import field_crops, rules, schedule, unit_words
 from upande_production.production.logic.cycles import crop_uses_cycles
 from upande_production.production.logic.units import retired_sql, unit_filter
 from upande_production.production.logic.weeks import iso_of
@@ -34,7 +34,8 @@ def _pay(v, can_see_pay):
 
 
 def crop_units(crop):
-	return frappe.get_all(
+	"""The section's units (not retired), tree order, each with is_primary (unit_words.mark_primary)."""
+	return unit_words.mark_primary(frappe.get_all(
 		"Production Unit",
 		filters={"crop": crop, "status": ("!=", "Retired")},
 		fields=[
@@ -42,7 +43,7 @@ def crop_units(crop):
 			"plant_count", "cost_center", "status", "lft", "rgt",
 		],
 		order_by="lft asc",
-	)
+	))
 
 
 def _rollup(units, direct):
@@ -215,6 +216,8 @@ def overview(crop):
 				"unit": u.name,
 				"unit_type": u.unit_type,
 				"parent": u.parent,
+				"is_group": u.is_group,
+				"is_primary": u.is_primary,
 				"area_ha": u.area_ha or 0,
 				"cycle": cycles[u.name].name if u.name in cycles else None,
 				"item": cycles[u.name].item if u.name in cycles else None,
@@ -249,7 +252,7 @@ def block_costs(crop, from_date, to_date):
 		area = u.area_ha or 0
 		rows.append({
 			"unit": u.name, "unit_type": u.unit_type, "parent": u.parent, "is_group": u.is_group,
-			"area_ha": area,
+			"is_primary": u.is_primary, "area_ha": area,
 			"person_days": days.get(u.name, 0),
 			"inputs": round(inp, 2),
 			"total_cost": round(inp, 2),

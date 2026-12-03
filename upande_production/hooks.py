@@ -259,8 +259,8 @@ fixtures = [
 	# none of that name (production/setup/workflows.py); the workspaces are standard files in their modules.
 	{"doctype": "Workflow State", "filters": [["name", "in", ["Draft", "Pending Approval", "Approved", "Rejected", "Active", "Superseded", "Planted", "Uprooted", "Cancelled"]]]},
 	{"doctype": "Workflow Action Master", "filters": [["name", "in", ["Submit for Approval", "Approve", "Reject", "Reopen", "Revise", "Mark Planted", "Mark Uprooted", "Cancel Planting"]]]},
-	# Starting list of unit types (Farm, Block, Bed, Greenhouse ...); a site edits and adds to it.
-	{"dt": "Production Unit Type"},
+	# Unit types (Farm, Block, Bed, Greenhouse ...) are not a fixture: a fixture is re-imported on every migrate and
+	# would reset a site's descriptions and primary flags. install.setup_unit_types makes the missing ones.
 	# The desk workspaces' launcher blocks and the desk-grid icon that opens the Production workspace.
 	{"doctype": "Custom HTML Block", "filters": [["name", "in", ["Production Navigation", "Roses Production Navigation", "Agriculture Navigation", "Summer Flowers Navigation", "Crop Cycle Dashboard"]]]},
 	{"doctype": "Desktop Icon", "filters": [["name", "in", ["Production"]]]},

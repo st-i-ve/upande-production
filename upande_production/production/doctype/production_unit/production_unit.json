@@ -10,8 +10,10 @@
   "crop",
   "farm",
   "unit_type",
+  "is_primary_unit",
   "is_group",
   "parent_production_unit",
+  "description",
   "area_ha",
   "plant_count",
   "geojson",
@@ -62,6 +64,14 @@
    "in_list_view": 1
   },
   {
+   "fieldname": "is_primary_unit",
+   "fieldtype": "Check",
+   "label": "Primary Production Unit",
+   "fetch_from": "unit_type.is_primary",
+   "read_only": 1,
+   "description": "Comes from the unit type. The dashboards count and name the units of a primary type (a Greenhouse, a Block, a Pivot ...)."
+  },
+  {
    "fieldname": "is_group",
    "fieldtype": "Check",
    "label": "Is Group"
@@ -71,6 +81,11 @@
    "fieldtype": "Link",
    "label": "Parent Production Unit",
    "options": "Production Unit"
+  },
+  {
+   "fieldname": "description",
+   "fieldtype": "Small Text",
+   "label": "Description"
   },
   {
    "fieldname": "area_ha",
@@ -161,7 +176,7 @@
  ],
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-11-27 12:00:00.000000",
+ "modified": "2026-12-03 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Production",
  "name": "Production Unit",

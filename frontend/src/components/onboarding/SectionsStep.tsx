@@ -12,7 +12,7 @@ import { LAYOUT_LABELS } from "./shared";
 /** The problem with a section form, or null. Exported for the tests. */
 export function sectionProblem(f: { crop_name: string; unit_label: string }): string | null {
   if (!f.crop_name.trim()) return "Give the section a name.";
-  if (!f.unit_label.trim()) return "Say what one unit of this section is called (for example Block or Greenhouse).";
+  if (!f.unit_label.trim()) return "Pick or type the type of unit this section is run by (for example Greenhouse, Pivot or Pond).";
   return null;
 }
 
@@ -54,6 +54,7 @@ export function SectionsStep({ data, onChanged }: { data: OnboardingData; onChan
           key={editing?.name ?? "new"}
           section={editing}
           unitTypes={data.unit_types}
+          primaryTypes={data.primary_unit_types ?? []}
           onCancel={data.sections.length ? () => setEditing(undefined) : undefined}
           onSaved={() => {
             setEditing(undefined);
@@ -73,7 +74,19 @@ export function SectionsStep({ data, onChanged }: { data: OnboardingData; onChan
   );
 }
 
-function SectionForm({ section, unitTypes, onCancel, onSaved }: { section: OnboardingSection | null; unitTypes: string[]; onCancel?: () => void; onSaved: () => void }) {
+function SectionForm({
+  section,
+  unitTypes,
+  primaryTypes,
+  onCancel,
+  onSaved,
+}: {
+  section: OnboardingSection | null;
+  unitTypes: string[];
+  primaryTypes: string[];
+  onCancel?: () => void;
+  onSaved: () => void;
+}) {
   const toast = useToast();
   const [name, setName] = useState(section?.crop_name ?? "");
   const [layout, setLayout] = useState<Layout>(section?.layout ?? "fields");
@@ -81,6 +94,10 @@ function SectionForm({ section, unitTypes, onCancel, onSaved }: { section: Onboa
   const [unit, setUnit] = useState(section?.unit_label ?? "");
   const [part, setPart] = useState(section?.sub_unit_label ?? "");
   const [color, setColor] = useState(section?.accent_color ?? "");
+  // A new section's unit type is ticked primary by default; an existing one shows its type's flag. Sent when
+  // the section is new or the box was touched (the flag is the type's, shared by every section using it).
+  const [primary, setPrimary] = useState<boolean | null>(null);
+  const isPrimary = primary ?? (section ? primaryTypes.includes(unit.trim()) : true);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
 
@@ -96,6 +113,7 @@ function SectionForm({ section, unitTypes, onCancel, onSaved }: { section: Onboa
       unit_label: unit.trim(),
       sub_unit_label: part.trim() || null,
       ...(color ? { accent_color: color } : {}),
+      ...(primary !== null || !section ? { unit_is_primary: isPrimary } : {}),
     });
     setBusy(false);
     if (isError(r)) return setFailure(r.error);
@@ -132,7 +150,13 @@ function SectionForm({ section, unitTypes, onCancel, onSaved }: { section: Onboa
           </div>
         </div>
         <UnitField id="ob-group" label="A group of units is called (optional)" value={group} onChange={setGroup} placeholder="e.g. Pivot or Farm" />
-        <UnitField id="ob-unit" label="One unit is called" value={unit} onChange={setUnit} placeholder="e.g. Block or Greenhouse" />
+        <div className="flex min-w-0 flex-col gap-1.5">
+          <UnitField id="ob-unit" label="Type of unit" value={unit} onChange={setUnit} placeholder="e.g. Greenhouse, Pivot or Pond" />
+          <label className="flex items-start gap-2 text-[12.5px] text-[var(--sd-muted)]">
+            <input type="checkbox" className="mt-0.5 h-4 w-4" checked={isPrimary} onChange={(e) => setPrimary(e.target.checked)} />
+            <span>Primary production unit: the dashboards count these units and call them by this name.</span>
+          </label>
+        </div>
         <UnitField id="ob-part" label="Part of a unit is called (optional)" value={part} onChange={setPart} placeholder="e.g. Bed or Row" />
         <div className="flex min-w-0 flex-col gap-1.5">
           <Label htmlFor="ob-color">Colour (optional)</Label>
@@ -142,7 +166,7 @@ function SectionForm({ section, unitTypes, onCancel, onSaved }: { section: Onboa
       <datalist id="ob-unit-types">
         {unitTypes.map((u) => <option key={u} value={u} />)}
       </datalist>
-      <p className="text-[11.5px] text-[var(--sd-quiet)]">Pick a name already in use or type a new one; a new name is added for you.</p>
+      <p className="text-[11.5px] text-[var(--sd-quiet)]">Pick a unit type already in use or type a new one; a new type is added for you. The dashboards name the section's units from the type ticked primary, and use these names only when the section has no such units yet.</p>
       {failure && <p role="alert" className="text-[12.5px] text-[var(--sd-sev-high)]">{failure}</p>}
       <div className="flex flex-wrap justify-end gap-2">
         {onCancel && <Button variant="outline" onClick={onCancel} disabled={busy}>Cancel</Button>}

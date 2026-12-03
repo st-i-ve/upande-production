@@ -47,6 +47,8 @@ export interface OnboardingData {
   can_edit: boolean;
   sections: OnboardingSection[];
   unit_types: string[];
+  /** The unit types ticked as the primary production unit (the units the dashboards count and name). */
+  primary_unit_types?: string[];
   crop_groups: { name: string; parent: string | null; sort_order: number }[];
   crops: OnboardingCrop[];
   plugins: { group: string; label: string; url: string }[];
@@ -61,6 +63,9 @@ export interface SectionInput {
   unit_label: string;
   sub_unit_label?: string | null;
   accent_color?: string | null;
+  /** Tick (or untick) the unit_label type as the primary production unit: the unit the dashboards count and
+   *  name. A site-wide flag on Production Unit Type. Left out: unchanged. */
+  unit_is_primary?: boolean;
 }
 
 export interface CropInput {

@@ -13,6 +13,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { compact } from "@/components/forecast/chart-utils";
 import { cropBreakeven, type BreakEvenBlock, type BreakEvenFarm } from "@/lib/breakeven-api";
 import { useCurrentCrop, viewLabel } from "@/lib/crops";
+import { unitWord } from "@/lib/unit-words";
 import { isError } from "@/lib/frappe";
 import { kes, qty, shortDate } from "@/lib/format";
 
@@ -206,7 +207,7 @@ export function BreakEven() {
       <Card>
         <CardHeaderRow>
           <CardHeading>
-            <CardTitle>By {(crop.unit_label || "block").toLowerCase()}</CardTitle>
+            <CardTitle>By {unitWord(crop).toLowerCase()}</CardTitle>
             <CardDescription>Click a heading to sort. A date with ~ is a projection.</CardDescription>
           </CardHeading>
         </CardHeaderRow>
@@ -220,7 +221,7 @@ export function BreakEven() {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    {head("unit", crop.unit_label || "Block", false)}
+                    {head("unit", unitWord(crop), false)}
                     {head("invested", "Invested")}
                     {head("recovered", "Recovered")}
                     {head("balance", "Balance")}

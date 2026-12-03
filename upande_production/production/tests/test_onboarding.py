@@ -122,6 +122,13 @@ class TestOnboardingApi(IntegrationTestCase):
 		again = api.save_section({"name": out["name"], "layout": "fields", "unit_label": "Test House"})
 		self.assertEqual(again["name"], out["name"])
 		self.assertEqual(frappe.db.get_value("Production Section", out["name"], "desk_launcher"), "Production App")
+		# ticking the unit type as the primary production unit
+		if frappe.db.has_column("Production Unit Type", "is_primary"):
+			api.save_section({"name": out["name"], "layout": "fields", "unit_label": "Test House", "unit_is_primary": 1})
+			self.assertEqual(frappe.db.get_value("Production Unit Type", "Test House", "is_primary"), 1)
+			self.assertIn("Test House", api.get_onboarding()["primary_unit_types"])
+			api.save_section({"name": out["name"], "layout": "fields", "unit_label": "Test House", "unit_is_primary": 0})
+			self.assertEqual(frappe.db.get_value("Production Unit Type", "Test House", "is_primary"), 0)
 
 	def test_save_section_needs_a_unit_label_and_a_known_layout(self):
 		self._refusals_ahead()

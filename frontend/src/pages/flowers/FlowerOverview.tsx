@@ -13,7 +13,7 @@ import { useCurrentCrop } from "@/lib/crops";
 import { RecordLink, rowOpens } from "@/components/flowers/record/RecordLink";
 import { useFlowerData } from "@/lib/use-flower-data";
 import { PageLink } from "./ClassicLink";
-import { unitWord } from "./unit-words";
+import { unitsTitle, unitWord } from "./unit-words";
 
 const AXIS = { fontSize: 11, fill: "var(--sd-muted)" };
 const n = (v: number | null | undefined) => (v ?? 0).toLocaleString("en-US");
@@ -88,7 +88,7 @@ export function FlowerOverview() {
       actions={
         <>
           <FarmBlockFilter />
-          <PageLink href={`#/${encodeURIComponent(crop.crop_key)}/greenhouses`}>{word.plural === "Blocks" ? "Blocks & Beds" : word.plural}</PageLink>
+          <PageLink href={`#/${encodeURIComponent(crop.crop_key)}/greenhouses`}>{unitsTitle(word, crop.sub_unit_label)}</PageLink>
           <RefreshButton onClick={() => void reload()} loading={loading} label="the blocks, beds and crop cycles" />
         </>
       }

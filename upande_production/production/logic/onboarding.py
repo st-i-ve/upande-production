@@ -1,6 +1,7 @@
 """Onboarding: the first-run setup wizard and the review screen of an existing site.
 
-The wizard walks a manager through sections (and their unit labels), the crops of each section, each crop's
+The wizard walks a manager through sections (and their unit types, one of them ticked as the primary production
+unit the dashboards count and name), the crops of each section, each crop's
 properties and the settings those unlock, varieties and plug-ins. A site that already has blocks or varieties
 sees a review screen instead, showing what the setup derived from its data. Nothing here knows a crop or a
 section by name: every decision comes from the records and the properties.
@@ -10,7 +11,7 @@ import frappe
 from frappe import _
 from frappe.utils import cint
 
-from upande_production.production.logic import crop_groups, field_crops
+from upande_production.production.logic import crop_groups, field_crops, unit_words
 from upande_production.production.logic.settings import is_manager
 
 SETTINGS = "Upande Production Settings"
@@ -141,6 +142,7 @@ def get_onboarding(labour_term: dict) -> dict:
 		"can_edit": bool(is_manager()),
 		"sections": sections(),
 		"unit_types": frappe.get_all(UNIT_TYPE, pluck="name", order_by="name asc", limit_page_length=0),
+		"primary_unit_types": sorted(unit_words.primary_types()),
 		"crop_groups": crop_groups.tree(),
 		"crops": crops(),
 		"plugins": plugin_entries(frappe.get_hooks("production_nav")),
@@ -166,8 +168,23 @@ def ensure_unit_types(labels) -> list:
 	return made
 
 
+def set_primary(unit_type, on) -> bool:
+	"""Tick or untick Production Unit Type > Primary production unit (a site-wide flag: the dashboards count and name
+	units of a primary type). Returns True when it changed."""
+	if not unit_type or not frappe.db.exists(UNIT_TYPE, unit_type) or not frappe.get_meta(UNIT_TYPE).has_field("is_primary"):
+		return False
+	doc = frappe.get_doc(UNIT_TYPE, unit_type)
+	if cint(doc.is_primary) == cint(on):
+		return False
+	doc.check_permission("write")
+	doc.is_primary = cint(on)
+	doc.save()
+	return True
+
+
 def save_section(data: dict) -> str:
-	"""Insert, or update when data.name is set. crop_key is left to the controller; the name is fixed once made."""
+	"""Insert, or update when data.name is set. crop_key is left to the controller; the name is fixed once made.
+	unit_is_primary (optional): tick (or untick) the unit type as the primary production unit."""
 	require_manager()
 	data = dict(data or {})
 	layout = data.get("layout") or "fields"
@@ -179,6 +196,8 @@ def save_section(data: dict) -> str:
 	if not data.get("unit_label"):
 		frappe.throw(_("Say what one block of this section is called."), frappe.ValidationError)
 	ensure_unit_types(unit_labels(data))
+	if data.get("unit_is_primary") is not None:
+		set_primary(data["unit_label"], cint(data["unit_is_primary"]))
 	row = {f: data.get(f) for f in UNIT_LABEL_FIELDS if f in data}
 	row["desk_launcher"] = launcher_for(layout)
 	if data.get("accent_color"):

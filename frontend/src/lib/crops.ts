@@ -13,6 +13,7 @@ import { isError } from "@/lib/frappe";
 import { sectionLayout } from "@/lib/properties";
 import { useRoute, type View } from "@/lib/router";
 import { labourTerm, setLabourTerm } from "./labour-term";
+import { pluralise, unitPlural } from "./unit-words";
 
 type IconType = React.ComponentType<{ className?: string; style?: React.CSSProperties }>;
 
@@ -54,20 +55,18 @@ export function isFlowerCrop(
   return sectionLayout(crop) === "beds";
 }
 
-export function pluralise(word: string): string {
-  if (!word) return word;
-  if (/s$/i.test(word)) return word;
-  if (/[^aeiou]y$/i.test(word)) return word.slice(0, -1) + "ies";
-  return word + "s";
-}
+export { pluralise };
 
 /** The label for a view, using the crop's own word for its unit. */
-export function viewLabel(view: View, crop?: Pick<Crop, "unit_label"> | null): string {
+export function viewLabel(
+  view: View,
+  crop?: (Pick<Crop, "unit_label"> & Partial<Pick<Crop, "unit_label_plural" | "sub_unit_label">>) | null,
+): string {
   switch (view) {
     case "overview":
       return "Overview";
     case "blocks":
-      return crop?.unit_label ? pluralise(crop.unit_label) : "Blocks";
+      return unitPlural(crop);
     case "cycles":
       return "Crop Cycles";
     case "plan":
@@ -79,7 +78,7 @@ export function viewLabel(view: View, crop?: Pick<Crop, "unit_label"> | null): s
     case "attendance":
       return "Attendance";
     case "costs":
-      return "Block Costs";
+      return `${crop?.unit_label || "Unit"} Costs`;
     case "establishment":
       return "Setup Costs";
     case "break-even":
@@ -113,7 +112,8 @@ export function viewLabel(view: View, crop?: Pick<Crop, "unit_label"> | null): s
     case "flower-overview":
       return "Overview";
     case "greenhouses":
-      return crop?.unit_label === "Block" ? "Blocks & Beds" : "Greenhouses";
+      // the section's own words: Greenhouses & Beds, Blocks & Beds
+      return crop?.sub_unit_label ? `${unitPlural(crop)} & ${pluralise(crop.sub_unit_label)}` : unitPlural(crop);
     case "flower-cycles":
       return "Crop Cycles";
     case "protocols":

@@ -22,6 +22,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { listUnits, type UnitRow } from "@/lib/api";
 import { useCurrentCrop, viewLabel } from "@/lib/crops";
+import { unitWord } from "@/lib/unit-words";
 import {
   cancelCost,
   capitalActivities,
@@ -401,7 +402,7 @@ export function Establishment() {
     <PageShell
       title={viewLabel("establishment", crop)}
       eyebrow={crop.name}
-      description={`What it cost to set up each ${(crop.unit_label || "block").toLowerCase()}, and the opening balance of those already running. Break-even starts from these figures.`}
+      description={`What it cost to set up each ${unitWord(crop).toLowerCase()}, and the opening balance of those already running. Break-even starts from these figures.`}
       actions={
         <>
           {farms.length > 1 && <FilterSelect label="Farm" value={farm} onChange={setFarm} options={farms} allLabel="All farms" />}
@@ -444,7 +445,7 @@ export function Establishment() {
           <Card>
             <CardHeaderRow>
               <CardHeading>
-                <CardTitle>By {(crop.unit_label || "block").toLowerCase()} and activity</CardTitle>
+                <CardTitle>By {unitWord(crop).toLowerCase()} and activity</CardTitle>
                 <CardDescription>Each cost split over its blocks; budget shows where one is set.</CardDescription>
               </CardHeading>
             </CardHeaderRow>
@@ -458,7 +459,7 @@ export function Establishment() {
                   <Table>
                     <TableHeader>
                       <TableRow>
-                        <TableHead>{crop.unit_label || "Block"}</TableHead>
+                        <TableHead>{unitWord(crop)}</TableHead>
                         {activityCols.map((a) => (
                           <TableHead key={a} className="text-right">{a}</TableHead>
                         ))}
@@ -551,7 +552,7 @@ export function Establishment() {
               <CardHeading>
                 <CardTitle>Capital budget</CardTitle>
                 <CardDescription>
-                  What setting up each {(crop.unit_label || "block").toLowerCase()} is budgeted to cost. Open a block to see or {canWrite ? "edit" : "read"} its rows.
+                  What setting up each {unitWord(crop).toLowerCase()} is budgeted to cost. Open one to see or {canWrite ? "edit" : "read"} its rows.
                 </CardDescription>
               </CardHeading>
             </CardHeaderRow>
@@ -565,7 +566,7 @@ export function Establishment() {
                   <Table>
                     <TableHeader>
                       <TableRow>
-                        <TableHead>{crop.unit_label || "Block"}</TableHead>
+                        <TableHead>{unitWord(crop)}</TableHead>
                         <TableHead className="text-right">Area (ha)</TableHead>
                         <TableHead className="text-right">Budget</TableHead>
                         <TableHead className="text-right">Spent</TableHead>
@@ -619,7 +620,7 @@ export function Establishment() {
                   <Table>
                     <TableHeader>
                       <TableRow>
-                        <TableHead>{crop.unit_label || "Block"}</TableHead>
+                        <TableHead>{unitWord(crop)}</TableHead>
                         <TableHead>Planted on</TableHead>
                         <TableHead>As of</TableHead>
                         <TableHead className="text-right">Setup cost</TableHead>
