@@ -18,7 +18,16 @@ vi.mock("@/lib/api", () => ({
   logTaskProgress: vi.fn(),
 }));
 
+vi.mock("@/lib/labourpay-api", async (orig) => ({
+  ...(await orig<typeof import("@/lib/labourpay-api")>()),
+  labourModeStatus: vi.fn(),
+  wmPlanStatus: vi.fn(),
+  wmSendPlan: vi.fn(),
+}));
+
 import * as api from "@/lib/api";
+import * as pay from "@/lib/labourpay-api";
+import { labourMode } from "./wm-fixtures";
 import { CropProvider } from "@/lib/crops";
 import { Plan } from "@/pages/Plan";
 
@@ -73,6 +82,8 @@ const mocked = vi.mocked(api);
 beforeEach(() => {
   vi.resetAllMocks();
   mocked.listTaskProgress.mockResolvedValue([]);
+  vi.mocked(pay.labourModeStatus).mockResolvedValue(labourMode("absent"));
+  vi.mocked(pay.wmPlanStatus).mockResolvedValue({ connected: false, tasks: {} });
   mocked.listUnits.mockResolvedValue({ units: [] });
   mocked.listOperations.mockResolvedValue({ rows: [] });
   mocked.listCasualLabourers.mockResolvedValue({ people: [{ name: "EMP-1", employee_name: "Jane Wanjiru", image: null }] });
@@ -237,6 +248,83 @@ describe("Plan", () => {
     expect((within(dialog).getByRole("button", { name: "Save" }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.change(within(dialog).getByLabelText(/Quantity/), { target: { value: "3" } });
     expect((within(dialog).getByRole("button", { name: "Save" }) as HTMLButtonElement).disabled).toBe(false);
+  });
+});
+
+describe("Plan and Work Management", () => {
+  const plan = (tasks: PlanTask[]) => ({ plan: "PLAN-1", week_start: "2026-10-26", week_end: "2026-11-01", tasks });
+
+  it("shows nothing about Work Management when it is not installed", async () => {
+    mocked.getPlan.mockResolvedValue(plan([task({ name: "T1" })]));
+    renderPlan();
+    await screen.findByText("Pruning");
+    expect(screen.queryByTestId("wm-banner")).toBeNull();
+    expect(pay.wmPlanStatus).not.toHaveBeenCalled();
+    expect(screen.queryByTestId("wm-task-line")).toBeNull();
+  });
+
+  it("advises connecting while the crew is still entered on the tick-off", async () => {
+    vi.mocked(pay.labourModeStatus).mockResolvedValue(labourMode("advice"));
+    mocked.getPlan.mockResolvedValue(plan([task({ name: "T1" })]));
+    renderPlan();
+    expect(await screen.findByText(/connect it so labour runs there/)).toBeTruthy();
+    fireEvent.click(await screen.findByText("Pruning"));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByRole("button", { name: /Add casual labourer/ })).toBeTruthy();
+    expect(pay.wmPlanStatus).not.toHaveBeenCalled();
+  });
+
+  it("connected: reads WM's figures per task and leaves the crew out of the tick-off", async () => {
+    vi.mocked(pay.labourModeStatus).mockResolvedValue(labourMode("connected"));
+    vi.mocked(pay.wmPlanStatus).mockResolvedValue({
+      connected: true,
+      tasks: {
+        T1: { planner: "WP-1", state: "In Progress", quantity: 10, fulfilled_qty: 4, confirmed: { quantity: 3, person_days: 2, amount: 1200 }, paid: { person_days: 1, amount: 600 } },
+      },
+    });
+    const t1 = task({ name: "T1", wm_delivery_status: "created" });
+    mocked.getPlan.mockResolvedValue(plan([t1]));
+    mocked.recordTaskWork.mockResolvedValue({ task: { ...t1, status: "In Progress" }, work: [] });
+    renderPlan();
+    expect(await screen.findByText("Labour is recorded in Work Management (and its app).")).toBeTruthy();
+    await waitFor(() => expect(pay.wmPlanStatus).toHaveBeenCalledWith("PLAN-1"));
+    const line = await screen.findByTestId("wm-task-line");
+    expect(line.textContent).toContain("In Progress");
+    expect(line.textContent).toContain("fulfilled 4 trees");
+    expect(line.textContent).toContain("confirmed 3 trees, 2 person-days");
+    expect(line.textContent).toContain("paid 1 person-days");
+
+    fireEvent.click(screen.getByText("Pruning"));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).queryByRole("button", { name: /Add casual labourer/ })).toBeNull();
+    expect(within(dialog).getByTestId("tick-wm-note")).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole("radio", { name: "In Progress" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(mocked.recordTaskWork).toHaveBeenCalledWith("PLAN-1", "T1", "In Progress", [], "", null, null));
+  });
+
+  it("connected: shows a refused send and lets a manager send the plan again", async () => {
+    vi.mocked(pay.labourModeStatus).mockResolvedValue(labourMode("connected"));
+    vi.mocked(pay.wmPlanStatus).mockResolvedValue({ connected: true, tasks: {} });
+    vi.mocked(pay.wmSendPlan).mockResolvedValue({ sent: 1, results: [] });
+    mocked.getPlan.mockResolvedValue(
+      plan([task({ name: "T1", wm_delivery_status: "refused", wm_delivery_message: "No WM activity for Pruning" }), task({ name: "T2", operation_name: "Weeding", wm_delivery_status: "created" })]),
+    );
+    renderPlan(boot({ is_manager: true }));
+    expect((await screen.findByTestId("wm-task-failed")).textContent).toContain("No WM activity for Pruning");
+    const bar = screen.getByTestId("wm-failed-bar");
+    expect(bar.textContent).toContain("1 task has not reached Work Management");
+    fireEvent.click(within(bar).getByRole("button", { name: "Send to Work Management" }));
+    await waitFor(() => expect(pay.wmSendPlan).toHaveBeenCalledWith("PLAN-1"));
+  });
+
+  it("connected: no send action for someone who is not a manager", async () => {
+    vi.mocked(pay.labourModeStatus).mockResolvedValue(labourMode("connected", { can_manage: false }));
+    vi.mocked(pay.wmPlanStatus).mockResolvedValue({ connected: true, tasks: {} });
+    mocked.getPlan.mockResolvedValue(plan([task({ name: "T1", wm_delivery_status: "error", wm_delivery_message: "Timeout" })]));
+    renderPlan();
+    expect(await screen.findByTestId("wm-task-failed")).toBeTruthy();
+    expect(screen.queryByTestId("wm-failed-bar")).toBeNull();
   });
 });
 

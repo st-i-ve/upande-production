@@ -1,25 +1,39 @@
 import { useCallback, useEffect, useState } from "react";
 import { RowsSkeleton } from "@/components/Loading";
 import { useToast } from "@/components/Toast";
+import { WmGapsList, WorkManagementBanner, hasGaps } from "@/components/WorkManagementBanner";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Picker } from "@/components/ui/picker";
 import { Switch } from "@/components/ui/switch";
 import { isError } from "@/lib/frappe";
-import { getLabourSettings, labourModeStatus, saveLabourSettings, type LabourModeStatus, type LabourSettings } from "@/lib/labourpay-api";
+import { shortDate } from "@/lib/format";
+import {
+  disconnectWorkManagement,
+  getLabourSettings,
+  saveLabourSettings,
+  wmBridgeStatus,
+  type LabourModeStatus,
+  type LabourSettings,
+  type WmBridgeStatus,
+} from "@/lib/labourpay-api";
 
-/** The one-line state of the Work Management link, in plain words. */
-export function modeLine(s: Pick<LabourModeStatus, "wm_installed" | "wm_active">): string {
-  if (s.wm_active) return "Work Management is installed — labour runs through it";
-  if (s.wm_installed) return "Work Management is installed but switched off (Built-in only)";
-  return "Work Management is not installed — production records labour on its own";
+/** The one-line state of the labour connection, in plain words. */
+export function modeLine(s: Pick<LabourModeStatus, "wm_installed" | "connected" | "connected_on" | "connected_by">): string {
+  if (s.connected) {
+    const when = s.connected_on ? ` on ${shortDate(s.connected_on.slice(0, 10))}` : "";
+    const who = s.connected_by ? ` by ${s.connected_by}` : "";
+    return `Labour: Work Management — connected${when}${who}. Production sends its plan tasks there and reads back what was done`;
+  }
+  if (s.wm_installed) return "Labour: Built-in — production records labour itself. Work Management is installed but not connected";
+  return "Labour: Built-in — Work Management is not installed, production records labour on its own";
 }
 
 type Draft = Record<string, string>;
 
 const toDraft = (s: LabourSettings): Draft => ({
-  labour_mode: s.labour_mode ?? "",
   duplicate_rule: s.duplicate_rule ?? "",
   multiple_jobs_per_day: s.multiple_jobs_per_day ?? "",
   attendance_required: String(Number(s.attendance_required) ? 1 : 0),
@@ -28,20 +42,21 @@ const toDraft = (s: LabourSettings): Draft => ({
 });
 
 const SELECTS: { key: string; label: string; help: string }[] = [
-  { key: "labour_mode", label: "Labour mode", help: "Automatic uses Work Management for approvals, rates and pay whenever it is installed. Built-in only keeps approvals and attendance in production; pay is never kept in production." },
   { key: "duplicate_rule", label: "Duplicate work", help: "What happens when the same person, day, operation and block is keyed twice. Block refuses it, Warn lets it through with a message, Off ignores it." },
   { key: "multiple_jobs_per_day", label: "Several jobs in one day", help: "Whether one person may be recorded on different jobs in the same day. Warn allows it but tells the supervisor." },
   { key: "attendance_source", label: "Attendance source", help: "Where attendance comes from when it is required: marked in production, read from HRMS Attendance, or either." },
 ];
 
 /**
- * The Labour settings: the Work Management link, the guards on keyed work and where attendance comes
- * from. Managers edit; others read. Values come from the server together with the allowed choices for
- * each dropdown. Pay and rates are not here: Work Management keeps them.
+ * The Labour settings: the Work Management connection (connect / disconnect, the setup gaps), the guards on
+ * keyed work and where attendance comes from. Managers edit; others read. Values come from the server together
+ * with the allowed choices for each dropdown. Pay and rates are not here: Work Management keeps them.
  */
 export function LabourPayPanel({ canEdit }: { canEdit: boolean }) {
   const toast = useToast();
-  const [status, setStatus] = useState<LabourModeStatus | null>(null);
+  const [status, setStatus] = useState<WmBridgeStatus | null>(null);
+  const [confirmOff, setConfirmOff] = useState(false);
+  const [disconnecting, setDisconnecting] = useState(false);
   const [options, setOptions] = useState<Record<string, string[]>>({});
   const [draft, setDraft] = useState<Draft | null>(null);
   const [saved, setSaved] = useState<Draft | null>(null);
@@ -53,14 +68,14 @@ export function LabourPayPanel({ canEdit }: { canEdit: boolean }) {
     setDraft(d);
     setSaved(d);
     setOptions(s.options ?? {});
-    if (s.wm_installed !== undefined) setStatus({ mode: s.labour_mode as LabourModeStatus["mode"], wm_installed: !!s.wm_installed, wm_active: !!s.wm_active });
   }, []);
 
   useEffect(() => {
     let live = true;
-    void Promise.all([labourModeStatus(), getLabourSettings()]).then(([m, s]) => {
+    void Promise.all([wmBridgeStatus(), getLabourSettings()]).then(([m, s]) => {
       if (!live) return;
       if (!isError(m)) setStatus(m);
+      else if (!isError(s) && s.mode) setStatus(s as WmBridgeStatus); // the settings carry the connection too
       if (isError(s)) {
         setFailure(s.error);
         return;
@@ -78,11 +93,21 @@ export function LabourPayPanel({ canEdit }: { canEdit: boolean }) {
   const set = (k: string, v: string) => setDraft((d) => (d ? { ...d, [k]: v } : d));
   const dirty = JSON.stringify(draft) !== JSON.stringify(saved);
 
+  async function disconnect() {
+    setDisconnecting(true);
+    const r = await disconnectWorkManagement();
+    setDisconnecting(false);
+    setConfirmOff(false);
+    if (isError(r)) return void toast(r.error, "error");
+    setStatus((prev) => ({ ...prev, ...r }));
+    toast("Disconnected. Production records labour itself again.");
+  }
+
   async function save() {
     if (!draft) return;
     setSaving(true);
     const values: Record<string, unknown> = {
-      ...draft,
+      ...draft, // labour_mode is never sent: it changes only by connect / disconnect
       attendance_required: Number(draft.attendance_required),
       max_backdate_days: Number(draft.max_backdate_days) || 0,
     };
@@ -104,10 +129,38 @@ export function LabourPayPanel({ canEdit }: { canEdit: boolean }) {
   return (
     <div className="space-y-5" data-testid="labour-pay-panel">
       {status && (
-        <div role="status" className="rounded-[var(--sd-radius-toast)] bg-[var(--sd-alert-info)] px-4 py-3 text-[13px] font-medium text-[var(--sd-ink)]">
-          {modeLine(status)}
-        </div>
+        <section data-testid="wm-connection" aria-label="Work Management connection" className="flex flex-col gap-3">
+          <div role="status" className="flex flex-wrap items-center gap-3 rounded-[var(--sd-radius-toast)] bg-[var(--sd-bg-soft)] px-4 py-3 text-[13px] font-medium text-[var(--sd-ink)]">
+            <span className="min-w-0 flex-1">{modeLine(status)}</span>
+            {status.connected && status.can_manage && (
+              <Button type="button" size="sm" variant="outline" onClick={() => setConfirmOff(true)}>
+                Disconnect
+              </Button>
+            )}
+          </div>
+          {status.connected ? null : <WorkManagementBanner status={status} showGaps={false} onChange={(next) => setStatus(next)} />}
+          {status.wm_installed && hasGaps(status) && <WmGapsList gaps={status} className="px-1" />}
+        </section>
       )}
+      <Dialog open={confirmOff} onOpenChange={(o) => !o && !disconnecting && setConfirmOff(false)}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Disconnect Work Management?</DialogTitle>
+            <DialogDescription>
+              Production goes back to recording labour itself: crews on the plan, attendance and labour approvals.
+              What was already sent stays in Work Management.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="ghost" onClick={() => setConfirmOff(false)} disabled={disconnecting}>
+              Cancel
+            </Button>
+            <Button type="button" disabled={disconnecting} onClick={() => void disconnect()}>
+              {disconnecting ? "Disconnecting…" : "Disconnect"}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
       <div className="grid gap-5 md:grid-cols-2">
         {SELECTS.map((f) =>
           field(

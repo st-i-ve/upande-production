@@ -15,6 +15,12 @@ vi.mock("@/lib/protocols-api", () => ({
   approveProtocol: vi.fn(),
   sendBackProtocol: vi.fn(),
 }));
+vi.mock("@/lib/labourpay-api", async (orig) => ({
+  ...(await orig<typeof import("@/lib/labourpay-api")>()),
+  labourModeStatus: vi.fn(),
+}));
+import * as pay from "@/lib/labourpay-api";
+import { labourMode } from "./wm-fixtures";
 import { approveProtocol, pendingProtocols, sendBackProtocol, type PendingProtocol } from "@/lib/protocols-api";
 import { approve, checkWork, listApprovals, resubmit, sendBack, type ApprovalGroup } from "@/lib/approvals-api";
 import { Approvals } from "@/pages/Approvals";
@@ -57,6 +63,7 @@ const pv: PendingProtocol = {
 };
 
 beforeEach(() => {
+  vi.mocked(pay.labourModeStatus).mockReset().mockResolvedValue(labourMode("absent"));
   vi.mocked(pendingProtocols).mockReset().mockResolvedValue({ rows: [pv] });
   vi.mocked(approveProtocol).mockReset().mockResolvedValue({ name: "Season v2" });
   vi.mocked(sendBackProtocol).mockReset().mockResolvedValue({ name: "Season v2" });
@@ -296,6 +303,42 @@ describe("Approvals", () => {
       await screen.findByTestId("approval-card-a");
       expect(screen.getByRole("tab", { name: /To check/ })).toHaveTextContent("2");
       expect(screen.getByRole("tab", { name: /To check/ })).not.toHaveTextContent("9");
+    });
+  });
+
+  describe("Work Management", () => {
+    it("shows nothing about it when it is not installed", async () => {
+      renderPage(<Approvals />, { is_manager: true });
+      const card = await screen.findByTestId("approval-card-a");
+      expect(screen.queryByTestId("wm-banner")).toBeNull();
+      expect(within(card).getByRole("button", { name: "Approve" })).toBeInTheDocument();
+    });
+
+    it("installed but not connected: advises, and approving still works", async () => {
+      vi.mocked(pay.labourModeStatus).mockResolvedValue(labourMode("advice"));
+      renderPage(<Approvals />, { is_manager: true });
+      expect(await screen.findByText(/connect it so labour runs there/)).toBeInTheDocument();
+      const card = await screen.findByTestId("approval-card-a");
+      fireEvent.click(within(card).getByRole("button", { name: "Approve" }));
+      await waitFor(() => expect(approve).toHaveBeenCalled());
+    });
+
+    it("connected: labour cards are read-only with the pointer; protocols still approve", async () => {
+      vi.mocked(pay.labourModeStatus).mockResolvedValue(labourMode("connected"));
+      vi.mocked(listApprovals).mockImplementation(async (_c, f) => ({
+        groups: lists[f?.status ?? "Pending"], counts, stale_days: 2, labour_in_work_management: true,
+      }));
+      renderPage(<Approvals />, { is_manager: true, can_manage: true });
+      const card = await screen.findByTestId("approval-card-a");
+      expect(await screen.findByText("Labour is recorded in Work Management (and its app).")).toBeInTheDocument();
+      expect(within(card).queryByRole("button", { name: "Approve" })).toBeNull();
+      expect(within(card).queryByRole("button", { name: "Send back" })).toBeNull();
+      expect(within(card).queryByRole("checkbox")).toBeNull();
+      fireEvent.mouseDown(screen.getByRole("tab", { name: /Protocols/ }), { button: 0 });
+      const proto = within(await screen.findByTestId("protocol-card-Season v2"));
+      expect(screen.queryByTestId("wm-banner")).toBeNull();
+      fireEvent.click(proto.getByRole("button", { name: "Approve" }));
+      await waitFor(() => expect(approveProtocol).toHaveBeenCalledWith("Season v2"));
     });
   });
 });
