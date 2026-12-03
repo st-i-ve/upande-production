@@ -84,5 +84,40 @@ describe("Costs", () => {
     expect(screen.getByTestId("breakdown-totals")).not.toHaveTextContent("Labour");
     expect(screen.getByText(/over budget/i)).toBeInTheDocument();
     expect(blockBreakdown).toHaveBeenCalledWith("Block A", expect.any(String), expect.any(String));
+    expect(screen.queryByText("Paid by WM")).toBeNull(); // no WM payment figures sent: no column
+  });
+
+  it("shows what Work Management paid next to person-days", async () => {
+    mocked.mockResolvedValue({
+      rows: [{ ...base, unit: "Block A", parent: null, person_days: 6, labour_paid: 1920, inputs: 50, total_cost: 1970, revenue: 0, margin: -1970 }],
+    } as never);
+    vi.mocked(blockBreakdown).mockReset().mockResolvedValue({
+      unit: "Block A",
+      area_ha: 2,
+      labour: [{ operation: "OP-0007", operation_name: "Pruning", qty_by_uom: [{ uom: "Tree", qty: 40 }], workers: 3, person_days: 6, paid: 1920 }],
+      inputs: [],
+      other: [],
+      totals: { person_days: 6, labour_paid: 1920, inputs: 50, other: 0, total: 1970, per_ha: 985 },
+      budget: { erp_budget: null, actual_this_fy: 1970 },
+    } as never);
+    renderPage(<Costs />);
+    expect(await screen.findByTestId("paid-Block A")).toHaveTextContent("KES 1,920");
+    expect(screen.getAllByText("Paid by WM").length).toBeGreaterThan(0);
+    expect(screen.getByText("Labour paid")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /cost breakdown for Block A/i }));
+    const labour = await screen.findByTestId("breakdown-labour");
+    expect(labour).toHaveTextContent("KES 1,920");
+    expect(screen.getByTestId("breakdown-totals")).toHaveTextContent("Labour paid by Work Management");
+    expect(screen.getByTestId("breakdown-totals")).toHaveTextContent("KES 1,970");
+  });
+
+  it("never shows WM pay to a viewer without pay visibility", async () => {
+    mocked.mockResolvedValue({
+      rows: [{ ...base, unit: "Block A", parent: null, person_days: 6, labour_paid: null, inputs: 50, total_cost: 50, revenue: 0, margin: -50 }],
+    } as never);
+    renderPage(<Costs />, { can_see_pay: false });
+    await waitFor(() => expect(screen.getByTestId("cost-row-Block A")).toBeInTheDocument());
+    expect(screen.queryByText("Paid by WM")).toBeNull();
+    expect(screen.queryByText("Labour paid")).toBeNull();
   });
 });

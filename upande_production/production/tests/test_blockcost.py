@@ -4,6 +4,7 @@ from frappe.utils import today
 
 from upande_production.api import blockcost as api
 from upande_production.production.logic import blockcost as B
+from upande_production.production.logic import wm_pay
 from upande_production.production.logic.harvest import new_warehouse
 from upande_production.production.tests.labour_mode import use_builtin_labour
 
@@ -137,11 +138,15 @@ class TestBlockCost(IntegrationTestCase):
 		frappe.get_doc({"doctype": "Casual Labour Work", "name": "BC-VAW-1", "work_date": today(), "employee": emp.name,
 			"unit": u.name, "operation": op.name, "qty": 3, "uom": "Kg", "docstatus": 1}).db_insert()
 		res = B.breakdown(u.name, None, None)
+		# with no Work Management payment behind it (none installed, or work not linked to WM actuals), labour is
+		# work only: production prices nothing itself
+		paid = 0 if wm_pay.available() else None
 		self.assertEqual(res["labour"], [{"operation": op.name, "operation_name": "BC Weeding",
-			"qty_by_uom": [{"uom": "Kg", "qty": 3}], "workers": 1, "person_days": 1}])
+			"qty_by_uom": [{"uom": "Kg", "qty": 3}], "workers": 1, "person_days": 1, "paid": paid}])
 		self.assertEqual(res["totals"]["person_days"], 1)
+		self.assertEqual(res["totals"]["labour_paid"], paid)
 		self.assertNotIn("labour", res["totals"])
-		self.assertEqual(res["totals"]["total"], 0)  # labour is work here, never money
+		self.assertEqual(res["totals"]["total"], 0)
 
 	def test_breakdown_excludes_harvesting_entries(self):
 		u = self._unit("BC Harvest")

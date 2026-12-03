@@ -14,6 +14,8 @@ export interface BreakdownLabour {
   workers: number;
   /** Distinct person and day pairs of approved work. */
   person_days: number;
+  /** What Work Management paid for this work (its paid person-days, read from WM; production sets no rate). null when WM is not installed or the viewer may not see pay. */
+  paid?: number | null;
 }
 
 export interface BreakdownInput {
@@ -39,7 +41,7 @@ export interface BlockBreakdown {
   labour: BreakdownLabour[];
   inputs: BreakdownInput[];
   other: BreakdownOther[];
-  totals: { person_days: number; inputs: number; other: number; total: number; per_ha?: number | null };
+  totals: { person_days: number; labour_paid?: number | null; inputs: number; other: number; total: number; per_ha?: number | null };
   budget: { erp_budget: number | null; actual_this_fy: number };
 }
 

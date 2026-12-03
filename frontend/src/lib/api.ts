@@ -128,6 +128,8 @@ export interface OverviewTiles {
   deviations: number;
   /** Person-days (distinct person and day) of approved work this month. */
   person_days_mtd: number;
+  /** What Work Management paid for this work (its paid person-days, read from WM; production sets no rate). null when WM is not installed or the viewer may not see pay. */
+  labour_paid_mtd?: number | null;
   forecast_next4: number;
   committed_next4: number;
   harvest_qty_season: number;
@@ -143,6 +145,8 @@ export interface OverviewBlock {
   tasks_open: number;
   /** Person-days of approved work this season. */
   person_days_season: number;
+  /** What Work Management paid for this work (its paid person-days, read from WM; production sets no rate). null when WM is not installed or the viewer may not see pay. */
+  labour_paid_season?: number | null;
   harvest_qty_season: number;
   field_crop?: string | null;
   sub_crop?: string | null;
@@ -631,8 +635,10 @@ export interface BlockCostRow {
   area_ha: number;
   /** Person-days of approved work (not money). */
   person_days: number;
+  /** What Work Management paid for this work (its paid person-days, read from WM; production sets no rate). null when WM is not installed or the viewer may not see pay. */
+  labour_paid?: number | null;
   inputs: number;
-  /** Inputs only: production keeps no labour pay. */
+  /** Inputs plus the labour Work Management paid (for a pay viewer). */
   total_cost: number;
   cost_per_ha: number;
   harvest_qty: number;

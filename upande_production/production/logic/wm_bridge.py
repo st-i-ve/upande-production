@@ -10,6 +10,8 @@ and no pay: WM prices the work and pays it.
     ticked-off work-> Work Management Actuals   (wm_actuals on each Casual Labour Work; one row per person-day)
     WM decisions   -> back onto Casual Labour Work: CONFIRMED submits it (Approved), Rejected sends it back,
                       a reversed confirmation cancels it (unless WM has already paid that person-day).
+    WM paid it     -> nothing is written back: wm_pay.py reads WM's paid person-day amounts live (through
+                      wm_actuals, employee, work_date) as the labour cost on block costs, overview and cost trend.
 
 Every write into WM goes through WM's own screen actions (wm_planner / wm_assigner / wm_actuals), called
 in-process with the arguments the screens send. Those actions are where WM keeps its rules (master-plan budget

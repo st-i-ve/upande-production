@@ -1,6 +1,7 @@
 """Extra figures for the Overview page: weekly trends, this week by operation,
 upcoming work, recent deviations and per-block activity. Envelope pattern as in
-api/production.py. Labour is reported as work (person-days, quantities); production keeps no pay."""
+api/production.py. Labour is reported as work (person-days, quantities) and, for pay viewers, as what Work
+Management paid for it (read from WM; production sets no rate and computes no pay)."""
 
 from datetime import timedelta
 
@@ -8,8 +9,9 @@ import frappe
 from frappe.utils import getdate, today
 
 from upande_production.api.envelope import run
-from upande_production.production.logic import analytics
+from upande_production.production.logic import analytics, wm_pay
 from upande_production.production.logic.approvals import approval_counts
+from upande_production.production.logic.settings import can_see_pay
 from upande_production.production.logic.units import retired_sql, unit_filter
 from upande_production.production.logic.weeks import iso_of
 
@@ -23,8 +25,12 @@ def _week_label(monday):
 
 
 def _trend(crop, names):
-	"""Oldest-first weekly series for the last TREND_WEEKS ISO weeks, this one included."""
+	"""Oldest-first weekly series for the last TREND_WEEKS ISO weeks, this one included. labour_paid is what Work
+	Management paid for that week's work (None when WM is not installed or the viewer may not see pay)."""
 	this_monday = analytics._monday(getdate(today()))
+	first = this_monday - timedelta(days=7 * (TREND_WEEKS - 1))
+	paid = wm_pay.by_week(names, first, this_monday + timedelta(days=6)) \
+		if can_see_pay() and wm_pay.available() else None
 	out = []
 	for i in range(TREND_WEEKS - 1, -1, -1):
 		monday = this_monday - timedelta(days=7 * i)
@@ -42,6 +48,7 @@ def _trend(crop, names):
 			"done_pct": round(done / len(tasks) * 100, 1) if tasks else 0,
 			"deviations": sum(1 for k in tasks if k.deviation in DEVIATION_KINDS),
 			"person_days": person_days,
+			"labour_paid": round(paid.get(monday, 0), 2) if paid is not None else None,
 			"harvest": round(harvest, 2),
 		})
 	return out

@@ -12,7 +12,7 @@ import { BODY_ROW, TD, TDR, TH, THEAD_ROW, THR } from "@/components/blocks/table
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { getUnit, harvestPatternLabel, type OverviewBlock, type Row, type Unit } from "@/lib/api";
 import { isError } from "@/lib/frappe";
-import { ha, qty, shortDate } from "@/lib/format";
+import { ha, kes, qty, shortDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { labourLabel } from "../../lib/labour-term";
 
@@ -152,7 +152,13 @@ export function UnitDrawer({
               />
               {stats && <KpiCard label="Open tasks" value={qty(stats.tasks_open)} hint="this week" tone={stats.tasks_open ? "warning" : "good"} />}
               {stats && <KpiCard label="Harvest this season" value={`${qty(stats.harvest_qty_season)}${uom ? ` ${uom}` : ""}`} />}
-              {stats && <KpiCard label="Person-days this season" value={qty(stats.person_days_season)} hint="approved work" />}
+              {stats && (
+                <KpiCard
+                  label="Person-days this season"
+                  value={qty(stats.person_days_season)}
+                  hint={stats.labour_paid_season != null ? `approved work · ${kes(stats.labour_paid_season)} paid by Work Management` : "approved work"}
+                />
+              )}
               <KpiCard
                 label="Recent work"
                 value={qty(data.recent_work.length)}

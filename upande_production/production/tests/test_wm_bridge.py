@@ -15,8 +15,8 @@ from frappe.tests import IntegrationTestCase
 from frappe.utils import add_days, getdate, today
 
 from upande_production.api import approvals as approvals_api
-from upande_production.api import labourpay
-from upande_production.production.logic import approvals, wm_bridge, work
+from upande_production.api import insights, labourpay
+from upande_production.production.logic import analytics, approvals, blockcost, wm_bridge, wm_pay, work
 from upande_production.production.logic.weeks import iso_of, iso_week_bounds
 from upande_production.production.tests.labour_mode import current_labour_mode, restore_labour_mode, set_labour_mode
 
@@ -229,13 +229,47 @@ class TestWMBridge(IntegrationTestCase):
 		self.assertEqual(frappe.db.get_value("Work Plan Task", row.name, "done_qty"), 16)
 		# approved but unpaid: WM may still reverse it, so production keeps watching
 		self.assertIn(actuals, wm_bridge.open_actuals())
+		# ...and it is person-days only: no labour money until WM has paid it
+		units, day = [self.unit.name], getdate(today())
+		self.assertEqual(wm_pay.by_unit(units, day, day), {})
+		cost = self._block_cost_row()
+		self.assertEqual((cost["person_days"], cost["labour_paid"]), (2, 0))
 
 		# paid in WM -> nothing to watch any more; the work itself is unchanged
-		self._paid_run(actuals, res["work"])
+		pay = self._paid_run(actuals, res["work"])
 		self.assertNotIn(actuals, wm_bridge.open_actuals())
 		for n in res["work"]:
 			self.assertEqual(frappe.db.get_value("Casual Labour Work", n, "docstatus"), 1)
 		frappe.db.commit()
+
+		# what WM paid (2 x 320, its own arithmetic) is the labour cost on the block, read live from WM
+		self.assertEqual(wm_pay.by_unit(units, day, day), {self.unit.name: 640})
+		self.assertEqual(wm_pay.by_operation(units, day, day), {self.op.name: 640})
+		self.assertEqual(wm_pay.by_week(units, day, day), {analytics._monday(day): 640})
+		self.assertEqual(wm_pay.total(units, day, day), 640)
+		cost = self._block_cost_row()
+		self.assertEqual((cost["person_days"], cost["labour_paid"]), (2, 640))
+		self.assertEqual(cost["total_cost"], round(cost["inputs"] + 640, 2))
+		bd = blockcost.breakdown(self.unit.name, today(), today())
+		self.assertEqual(bd["totals"]["labour_paid"], 640)
+		self.assertEqual([(r["operation"], r["person_days"], r["paid"]) for r in bd["labour"]], [(self.op.name, 2, 640)])
+		self.assertIsNone(blockcost.breakdown(self.unit.name, today(), today(), can_see_pay=False)["totals"]["labour_paid"])
+		week = next(w for w in insights.cost_trend(self.crop.name, today(), today())["weeks"]
+			if w["week_start"] == str(analytics._monday(day)))
+		self.assertEqual((week["person_days"], week["labour_paid"]), (2, 640))
+		ov = analytics.overview(self.crop.name)
+		self.assertEqual(next(b for b in ov["blocks"] if b["unit"] == self.unit.name)["labour_paid_season"], 640)
+
+		# a payment WM takes back (run cancelled) drops out on its own: nothing was copied into production
+		from work_management.api.payment import _unstamp_actuals_paid_for_payment
+
+		_unstamp_actuals_paid_for_payment(pay)
+		self.assertEqual(wm_pay.by_unit(units, day, day), {})
+		frappe.db.commit()
+
+	def _block_cost_row(self):
+		rows = analytics.block_costs(self.crop.name, today(), today(), can_see_pay=True)["rows"]
+		return next(r for r in rows if r["unit"] == self.unit.name)
 
 	def _paid_run(self, actuals, names):
 		"""A run as WM's send leaves it (payment_ref on its rows), then paid the way on_salary_slip_submit pays."""
@@ -331,3 +365,13 @@ class TestWMBridgeHarmless(IntegrationTestCase):
 		self.assertIn("Work Management Actuals", hooks)
 		# pay is Work Management's: production no longer listens to its payments
 		self.assertNotIn("Work Management Payment", hooks)
+		# the paid amounts are read the same way: no work_management import at load
+		top = [n for n in ast.parse(inspect.getsource(wm_pay)).body if isinstance(n, (ast.Import, ast.ImportFrom))]
+		self.assertFalse([n for n in top if "work_management" in ast.dump(n)])
+
+	def test_paid_labour_is_none_without_wm(self):
+		if WM:
+			self.skipTest("Work Management is installed")
+		self.assertFalse(wm_pay.available())
+		self.assertEqual(wm_pay.paid_items(["X"], today(), today()), [])
+		self.assertEqual(wm_pay.total(["X"], today(), today()), 0)
