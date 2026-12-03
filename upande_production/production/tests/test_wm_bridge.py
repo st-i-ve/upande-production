@@ -46,7 +46,10 @@ class _Fixtures:
 		tag = cls.tag = frappe.generate_hash(length=4).upper()
 		cls.farm = _make("Farm", farm_name=f"{prefix} Farm {tag}", company=cls.company, abbreviation=f"{prefix[0]}{tag}",
 			farm_type=[{"farm_type": "Has Blocks"}])
-		cls.wh = _make("Warehouse", warehouse_name=f"{prefix} Block {tag}", company=cls.company)
+		wh = {"warehouse_name": f"{prefix} Block {tag}", "company": cls.company}
+		if frappe.get_meta("Warehouse").has_field("custom_farm"):  # a site where the farm is mandatory on a warehouse
+			wh["custom_farm"] = cls.farm.name
+		cls.wh = _make("Warehouse", **wh)
 		cls.crop = _make("Production Section", crop_name=f"{prefix} Crop {tag}", crop_key=f"{prefix.lower()}-{tag.lower()}",
 			unit_label="Block", yield_uom="Kg")
 		cls.op = _make("Field Operation", crop=cls.crop.name, operation_name=f"{prefix} Weeding {tag}", category="Other",
@@ -332,7 +335,8 @@ class TestLegacyModes(IntegrationTestCase):
 		for mod in (wm_bridge, wm_pay, labour):
 			top = [n for n in ast.parse(inspect.getsource(mod)).body if isinstance(n, (ast.Import, ast.ImportFrom))]
 			self.assertFalse([n for n in top if "work_management" in ast.dump(n)], mod.__name__)
-		hooks = frappe.get_hooks("doc_events")
+		# WM's own app may listen to its doctypes; production must not
+		hooks = frappe.get_hooks("doc_events", app_name="upande_production")
 		for dt in ("Work Management Actuals", "Work Management Assigner", "Work Management Planner", "Work Management Payment"):
 			self.assertNotIn(dt, hooks)
 		self.assertNotIn("upande_production.production.logic.wm_bridge.watch_request", frappe.get_hooks("before_request"))
