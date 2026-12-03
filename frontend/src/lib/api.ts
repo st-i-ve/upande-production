@@ -5,8 +5,10 @@
  * function resolves to an `Envelope<T>`: the data, or `{error}` written for a
  * farm user. Nothing here throws; check `isError(r)` first.
  *
- * Money fields (`rate`, `pay_value`, `labour…`) are `null` when the caller
- * lacks pay visibility (`boot.can_see_pay`), so they are typed nullable.
+ * Money fields that are still masked are `null` when the caller lacks pay
+ * visibility (`boot.can_see_pay`), so they are typed nullable. Production keeps
+ * no labour rates or pay (Work Management does): labour is shown as work and
+ * person-days, never as money.
  */
 
 import type { Bands } from "@/lib/bands";
@@ -124,7 +126,8 @@ export interface OverviewTiles {
   tasks_done: number;
   done_pct: number;
   deviations: number;
-  labour_cost_mtd: Money;
+  /** Person-days (distinct person and day) of approved work this month. */
+  person_days_mtd: number;
   forecast_next4: number;
   committed_next4: number;
   harvest_qty_season: number;
@@ -138,7 +141,8 @@ export interface OverviewBlock {
   cycle: string | null;
   item: string | null;
   tasks_open: number;
-  labour_cost_season: Money;
+  /** Person-days of approved work this season. */
+  person_days_season: number;
   harvest_qty_season: number;
   field_crop?: string | null;
   sub_crop?: string | null;
@@ -327,7 +331,6 @@ export interface WorkEntry {
   employee_name: string;
   qty: number;
   uom?: string | null;
-  pay_value: Money;
   /** The person's daily target for this operation, their total that day and whether it was met. */
   target?: number | null;
   target_uom?: string | null;
@@ -353,9 +356,7 @@ export interface PlanTask {
   /** Keyed by the supervisor, awaiting manager approval. */
   pending_qty?: number;
   uom: string | null;
-  /** Pay per unit of `uom` (qty x rate). */
-  rate: Money;
-  /** The operation's default daily target (a yardstick only; never changes pay). */
+  /** The operation's default daily target (a yardstick only). */
   daily_target?: number | null;
   target_uom?: string | null;
   due_date: string;
@@ -604,7 +605,6 @@ export interface CasualLabourerSummaryRow {
   qty_by_uom: UomQty[];
   /** Distinct days with approved work. */
   days: number;
-  pay_value: Money;
   entries: number;
 }
 
@@ -614,7 +614,7 @@ export const casualLabourerSummary = (
   toDate: string,
   groupBy: GroupBy,
 ) =>
-  rpc<{ rows: CasualLabourerSummaryRow[]; total_pay: Money; total_qty_by_uom: UomQty[] }>("casual_labourer_summary", {
+  rpc<{ rows: CasualLabourerSummaryRow[]; total_qty_by_uom: UomQty[] }>("casual_labourer_summary", {
     crop,
     from_date: fromDate,
     to_date: toDate,
@@ -629,13 +629,15 @@ export interface BlockCostRow {
   parent: string | null;
   is_group: 0 | 1 | boolean;
   area_ha: number;
-  labour: Money;
+  /** Person-days of approved work (not money). */
+  person_days: number;
   inputs: number;
-  total_cost: Money;
-  cost_per_ha: Money;
+  /** Inputs only: production keeps no labour pay. */
+  total_cost: number;
+  cost_per_ha: number;
   harvest_qty: number;
   revenue: number;
-  margin: Money;
+  margin: number;
 }
 
 export const blockCosts = (crop: string, fromDate: string, toDate: string) =>

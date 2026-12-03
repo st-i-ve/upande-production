@@ -1,7 +1,6 @@
 /** Client for `upande_production.api.overview` (extra Overview figures). */
 
 import { call, type Envelope } from "@/lib/frappe";
-import type { Money } from "@/lib/api";
 import type { UomQty } from "@/lib/format";
 
 export interface TrendWeek {
@@ -11,7 +10,8 @@ export interface TrendWeek {
   done: number;
   done_pct: number;
   deviations: number;
-  labour: Money;
+  /** Person-days of approved work that week. */
+  person_days: number;
   harvest: number;
 }
 

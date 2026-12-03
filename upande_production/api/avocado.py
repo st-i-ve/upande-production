@@ -22,7 +22,6 @@ from frappe.utils import add_days, cint, flt, getdate, nowdate
 from upande_production.api import avocado_model, avocadoapi, avocadolabour, avocadomaturity
 from upande_production.api.envelope import as_dict, run
 from upande_production.production.logic import drymatter as drymatter_logic
-from upande_production.production.logic.settings import can_see_pay
 
 READ_ROLES = {"Production Manager", "Production Supervisor", "Production Viewer",
 			  "Agriculture Manager", "Agriculture User", "System Manager", "Avocado Production Manager",
@@ -666,7 +665,7 @@ def _treemap(ctx):
 
 def _pickers(ctx, crew, days_per_week=None):
 	plan = avocadolabour.build_plan(ctx.rows, ctx.projection, ctx.windows, ctx.harvests, ctx.model,
-									crew_available=crew, days_per_week=days_per_week, pay_per_day=0)
+									crew_available=crew, days_per_week=days_per_week)
 	rows = plan["rows"]
 	this_mon = str(_monday())
 	nxt = next((r for r in rows if r["week"] >= this_mon), None)
@@ -982,21 +981,20 @@ def harvest_calendar(farm=None, planting_year=None, section=None):
 @frappe.whitelist(methods=["POST"])
 @run
 @avocado_model.scoped
-def picking_plan(farm=None, week=None, crew_available=None, days_per_week=None, pay_per_day=0, section=None):
+def picking_plan(farm=None, week=None, crew_available=None, days_per_week=None, section=None):
 	"""Picking Plan page (teddy's /avocado-labour) on the crop still on the trees.
 
 	`week` is any date inside the week to open in detail (default: the first dated
-	week from today). Wage fields are null unless the caller may see pay.
+	week from today). Headcount and picker-days only: production keeps no pay (Work Management does).
 	"""
 	_need_read()
 	farm = _farm(farm)
 	model = avocado_model.load_model()
 	crew = _crew(crew_available, model, farm)
 	days = cint(days_per_week) or model["harvest_days_per_week"]
-	pay = flt(pay_per_day) if can_see_pay() else 0.0
 	ctx = _context(farm, 0)
 	plan = avocadolabour.build_plan(ctx.rows, ctx.projection, ctx.windows, ctx.harvests, model,
-									crew_available=crew, days_per_week=days, pay_per_day=pay)
+									crew_available=crew, days_per_week=days)
 	rows, summary = plan["rows"], plan["summary"]
 	for r in rows:
 		sf = r["shortfall"]
@@ -1020,7 +1018,6 @@ def picking_plan(farm=None, week=None, crew_available=None, days_per_week=None, 
 	estate = rates.get("")
 	return {
 		"farm": farm, "farms": _all_farms(), "crew_available": crew, "days_per_week": days,
-		"pay_per_day_kes": pay if can_see_pay() else None, "can_see_pay": can_see_pay(),
 		"kg_per_crate": plan["kg_per_crate"],
 		"summary": summary,
 		"kpis": {
@@ -1028,7 +1025,6 @@ def picking_plan(farm=None, week=None, crew_available=None, days_per_week=None, 
 			"weeks_short": {"weeks": summary.get("short_weeks"), "first_week": summary.get("first_short_week"),
 							"worst_shortfall_pickers": summary.get("worst_shortfall")},
 			"picker_days": {"total": summary.get("total_picker_days"), "days_per_week": days},
-			"wage_bill_kes": summary.get("wage_cost") if can_see_pay() else None,
 			"cannot_staff": {"kg": plan["unscheduled_kg"], "blocks": len(plan["unscheduled"])},
 		},
 		"weeks": rows, "focus_week": focus, "week_detail": detail,

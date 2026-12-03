@@ -47,7 +47,7 @@ class TestApprovals(IntegrationTestCase):
 		cls.crop = _make("Production Section", crop_name="TA Crop", crop_key="ta-crop", unit_label="Block", yield_uom="Kg")
 		cls.op = _make(
 			"Field Operation", crop=cls.crop.name, operation_name="TA Weeding",
-			category="Other", work_uom="Kg", default_rate=40,
+			category="Other", work_uom="Kg",
 		)
 		cls.emps = [
 			_make("Employee", first_name=f"TA{i}", gender="Male", date_of_birth="1990-01-01",
@@ -69,7 +69,7 @@ class TestApprovals(IntegrationTestCase):
 		y, w = iso_of(today())
 		plan = plans.get_or_create_plan(self.crop.name, self.farm.name, y, w)
 		plan.append("tasks", {
-			"unit": unit.name, "operation": self.op.name, "planned_qty": 10, "uom": "Kg", "rate": 40,
+			"unit": unit.name, "operation": self.op.name, "planned_qty": 10, "uom": "Kg",
 			"due_date": today(), "status": "Open",
 		})
 		plan.save()
@@ -190,7 +190,8 @@ class TestApprovals(IntegrationTestCase):
 		self.assertEqual((g["task_planned_qty"], g["task_pending_qty"], g["task_done_qty"]), (10, 10, 0))
 		self.assertEqual(g["submitted_by"], self.sup)
 		self.assertEqual(len(g["entries"]), 2)
-		self.assertEqual(g["total_pay"], 400)
+		self.assertEqual(g["total_qty"], 10)
+		self.assertNotIn("total_pay", g)
 		self.assertFalse(g["stale"])
 		self.assertEqual(api.list_approvals(self.crop.name, "Approved", unit=task.unit)["groups"], [])
 		# stale once old enough
@@ -205,7 +206,7 @@ class TestApprovals(IntegrationTestCase):
 		self.assertGreaterEqual(row["pending"], 1)
 		self.assertGreaterEqual(row["stale"], 1)
 
-	def test_viewer_sees_no_pay_and_unplanned_group(self):
+	def test_viewer_sees_unplanned_group_without_pay(self):
 		unit = _make(
 			"Production Unit", unit_name="TA Un", crop=self.crop.name, farm=self.farm.name,
 			unit_type="Orchard Block", company=self.company,
@@ -216,5 +217,5 @@ class TestApprovals(IntegrationTestCase):
 		self.assertEqual(len(res["groups"]), 1)
 		g = res["groups"][0]
 		self.assertEqual(g["unplanned"], 1)
-		self.assertIsNone(g["total_pay"])
-		self.assertTrue(all(e["pay_value"] is None and e["rate"] is None for e in g["entries"]))
+		self.assertNotIn("total_pay", g)
+		self.assertTrue(all("pay_value" not in e and "rate" not in e for e in g["entries"]))

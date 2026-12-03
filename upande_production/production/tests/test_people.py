@@ -51,8 +51,8 @@ class TestPeopleProfiles(IntegrationTestCase):
 		cls.farm = _make("Farm", farm_name="PPL Farm", company=cls.company, abbreviation="PPL",
 			farm_type=[{"farm_type": "Has Blocks"}])
 		cls.crop = _make("Production Section", crop_name="PPL Crop", crop_key="ppl-crop", unit_label="Block", yield_uom="Kg")
-		cls.op = _make("Field Operation", crop=cls.crop.name, operation_name="PPL Weeding", category="Other", work_uom="Kg", default_rate=40)
-		cls.spray = _make("Field Operation", crop=cls.crop.name, operation_name="PPL Spray", category="Spraying", work_uom="Kg", default_rate=40)
+		cls.op = _make("Field Operation", crop=cls.crop.name, operation_name="PPL Weeding", category="Other", work_uom="Kg")
+		cls.spray = _make("Field Operation", crop=cls.crop.name, operation_name="PPL Spray", category="Spraying", work_uom="Kg")
 		cls.u1 = _make("Production Unit", unit_name="PPL B1", crop=cls.crop.name, farm=cls.farm.name, unit_type="Orchard Block", company=cls.company)
 		cls.u2 = _make("Production Unit", unit_name="PPL B2", crop=cls.crop.name, farm=cls.farm.name, unit_type="Orchard Block", company=cls.company)
 		cls.sup_user = _user("ppl.sup@x.test", "Production Supervisor")
@@ -83,12 +83,12 @@ class TestPeopleProfiles(IntegrationTestCase):
 				{"unit": self.u2.name, "supervisor": self.b.name, "category": ""}])
 		new = plans.get_or_create_plan(self.crop.name, self.farm.name, self.year, self.week)
 		for unit, op, status in ((self.u1, self.op, "Done"), (self.u1, self.op, "Open")):
-			new.append("tasks", {"unit": unit.name, "operation": op.name, "planned_qty": 5, "uom": "Kg", "rate": 40,
+			new.append("tasks", {"unit": unit.name, "operation": op.name, "planned_qty": 5, "uom": "Kg",
 				"due_date": today(), "status": status})
 		new.save()
 		past = plans.get_or_create_plan(self.crop.name, self.farm.name, *old)
 		for op, status, count in ((self.spray, "Open", 0), (self.op, "Done", 1)):
-			past.append("tasks", {"unit": self.u2.name, "operation": op.name, "planned_qty": 5, "uom": "Kg", "rate": 40,
+			past.append("tasks", {"unit": self.u2.name, "operation": op.name, "planned_qty": 5, "uom": "Kg",
 				"due_date": add_days(today(), -14), "status": status, "postpone_count": count})
 		past.save()
 		frappe.db.sql("update `tabWork Plan Task` set completed_at = %s where parent = %s and status = 'Done'",

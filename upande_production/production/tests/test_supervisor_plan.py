@@ -47,9 +47,9 @@ class TestSupervisorPlan(IntegrationTestCase):
 			farm_type=[{"farm_type": "Has Blocks"}])
 		cls.crop = _make("Production Section", crop_name="SP Crop", crop_key="sp-crop", unit_label="Block", yield_uom="Kg")
 		cls.op = _make("Field Operation", crop=cls.crop.name, operation_name="SP Weeding",
-			category="Other", work_uom="Kg", default_rate=40)
+			category="Other", work_uom="Kg")
 		cls.spray = _make("Field Operation", crop=cls.crop.name, operation_name="SP Spraying",
-			category="Spraying", work_uom="Kg", default_rate=40)
+			category="Spraying", work_uom="Kg")
 		cls.u1 = _make("Production Unit", unit_name="SP B1", crop=cls.crop.name, farm=cls.farm.name,
 			unit_type="Orchard Block", company=cls.company)
 		cls.u2 = _make("Production Unit", unit_name="SP B2", crop=cls.crop.name, farm=cls.farm.name,
@@ -86,7 +86,7 @@ class TestSupervisorPlan(IntegrationTestCase):
 		return plan
 
 	def _add(self, plan, u, op):
-		plan.append("tasks", {"unit": u, "operation": op, "planned_qty": 5, "uom": "Kg", "rate": 40,
+		plan.append("tasks", {"unit": u, "operation": op, "planned_qty": 5, "uom": "Kg",
 			"due_date": today(), "status": "Open"})
 
 	def tasks(self, plan):

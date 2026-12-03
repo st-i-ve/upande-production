@@ -37,7 +37,7 @@ class TestManagerTeams(IntegrationTestCase):
 		cls.crop = _make("Production Section", crop_name="MT Crop", crop_key="mt-crop", unit_label="Block",
 			yield_uom="Kg", uses_crop_cycles=1)
 		cls.op = _make("Field Operation", crop=cls.crop.name, operation_name="MT Weeding",
-			category="Other", work_uom="Kg", default_rate=40)
+			category="Other", work_uom="Kg")
 		cls.unit = _make("Production Unit", unit_name="MT B1", crop=cls.crop.name, farm=cls.farm.name,
 			unit_type="Orchard Block", company=cls.company, area_ha=1, plant_count=0)
 		cls.mA, cls.mB, cls.mC = (_user(f"mt.m{x}@x.test", "Production Manager") for x in "abc")

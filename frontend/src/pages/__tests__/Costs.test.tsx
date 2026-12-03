@@ -28,9 +28,9 @@ describe("Costs", () => {
   it("rolls a group up, expands to blocks, and paints a negative margin red", async () => {
     mocked.mockResolvedValue({
       rows: [
-        { ...base, unit: "Pivot 1", parent: null, is_group: 1, area_ha: 5, labour: 1500000, inputs: 500000, total_cost: 2000000, cost_per_ha: 400000, harvest_qty: 300, revenue: 1000000, margin: -1000000 },
-        { ...base, unit: "Block A", parent: "Pivot 1", labour: 1000000, inputs: 100000, total_cost: 1100000, revenue: 1200000, margin: 100000 },
-        { ...base, unit: "Block B", parent: "Pivot 1", labour: 500000, inputs: 400000, total_cost: 900000, revenue: 0, margin: -900000 },
+        { ...base, unit: "Pivot 1", parent: null, is_group: 1, area_ha: 5, person_days: 120, inputs: 2000000, total_cost: 2000000, cost_per_ha: 400000, harvest_qty: 300, revenue: 1000000, margin: -1000000 },
+        { ...base, unit: "Block A", parent: "Pivot 1", person_days: 80, inputs: 1100000, total_cost: 1100000, revenue: 1200000, margin: 100000 },
+        { ...base, unit: "Block B", parent: "Pivot 1", person_days: 40, inputs: 900000, total_cost: 900000, revenue: 0, margin: -900000 },
       ],
     } as never);
     renderPage(<Costs />);
@@ -49,25 +49,26 @@ describe("Costs", () => {
 
   it("hides money when pay is not visible", async () => {
     mocked.mockResolvedValue({
-      rows: [{ ...base, unit: "Block A", parent: null, labour: null, inputs: 10, total_cost: null, cost_per_ha: null, revenue: 5, margin: null }],
+      rows: [{ ...base, unit: "Block A", parent: null, person_days: 7, inputs: 10, total_cost: 10, cost_per_ha: 5, revenue: 5, margin: -5 }],
     } as never);
     renderPage(<Costs />, { can_see_pay: false });
     await waitFor(() => expect(screen.getByTestId("cost-row-Block A")).toBeInTheDocument());
     expect(screen.getByText(/Money figures are hidden/i)).toBeInTheDocument();
     expect(screen.queryByText("Labour")).toBeNull();
+    expect(screen.getAllByText("Person-days").length).toBeGreaterThan(0);
     expect(screen.queryByText(/KES/)).toBeNull();
   });
 
   it("breakdown lists inputs per ha", async () => {
-    mocked.mockResolvedValue({ rows: [{ ...base, unit: "Block A", parent: null, labour: 100, inputs: 50, total_cost: 150, revenue: 0, margin: -150 }] } as never);
+    mocked.mockResolvedValue({ rows: [{ ...base, unit: "Block A", parent: null, person_days: 6, inputs: 50, total_cost: 50, revenue: 0, margin: -50 }] } as never);
     vi.mocked(blockBreakdown).mockReset().mockResolvedValue({
       unit: "Block A",
       area_ha: 2,
-      labour: [{ operation: "OP-0007", operation_name: "Pruning", qty_by_uom: [{ uom: "Tree", qty: 40 }], workers: 3, pay: 100 }],
+      labour: [{ operation: "OP-0007", operation_name: "Pruning", qty_by_uom: [{ uom: "Tree", qty: 40 }], workers: 3, person_days: 6 }],
       inputs: [{ item_code: "NPK", item_name: "NPK 17", item_group: "Fertiliser", qty: 100, uom: "Kg", amount: 50, per_ha: 50, planned_qty: 120 }],
       other: [{ account: "Repairs - MUT", amount: 20 }],
-      totals: { labour: 100, inputs: 50, other: 20, total: 170, per_ha: 85 },
-      budget: { erp_budget: 150, actual_this_fy: 170 },
+      totals: { person_days: 6, inputs: 50, other: 20, total: 70, per_ha: 35 },
+      budget: { erp_budget: 50, actual_this_fy: 70 },
     } as never);
     renderPage(<Costs />);
     fireEvent.click(await screen.findByRole("button", { name: /cost breakdown for Block A/i }));
@@ -79,7 +80,8 @@ describe("Costs", () => {
     expect(screen.getByTestId("breakdown-labour")).toHaveTextContent("Pruning");
     expect(screen.getByTestId("breakdown-labour")).not.toHaveTextContent("OP-0007");
     expect(screen.getByTestId("breakdown-other")).toHaveTextContent("Repairs - MUT");
-    expect(screen.getByTestId("breakdown-totals")).toHaveTextContent("KES 170");
+    expect(screen.getByTestId("breakdown-totals")).toHaveTextContent("KES 70");
+    expect(screen.getByTestId("breakdown-totals")).not.toHaveTextContent("Labour");
     expect(screen.getByText(/over budget/i)).toBeInTheDocument();
     expect(blockBreakdown).toHaveBeenCalledWith("Block A", expect.any(String), expect.any(String));
   });

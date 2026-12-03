@@ -40,7 +40,7 @@ class TestMobileApi(IntegrationTestCase):
 		)
 		cls.op = _make(
 			"Field Operation", crop=cls.crop.name, operation_name="TM Weeding",
-			category="Other", work_uom="Kg", default_rate=40,
+			category="Other", work_uom="Kg",
 		)
 		cls.emp = _make(
 			"Employee", first_name="TMEmp", gender="Male", date_of_birth="1990-01-01",
@@ -97,7 +97,7 @@ class TestMobileApi(IntegrationTestCase):
 		plan = plans.get_or_create_plan(self.crop.name, self.farm.name, y, w)
 		plan.append("tasks", {
 			"unit": self.unit.name, "operation": self.op.name, "planned_qty": 10,
-			"uom": "Kg", "rate": 40, "due_date": today(), "status": "Open",
+			"uom": "Kg", "due_date": today(), "status": "Open",
 		})
 		plan.save()
 		task = plan.tasks[-1].name
@@ -128,7 +128,7 @@ class TestMobileApi(IntegrationTestCase):
 		plan = plans.get_or_create_plan(self.crop.name, self.farm.name, y, w)
 		plan.append("tasks", {
 			"unit": self.unit.name, "operation": self.op.name, "planned_qty": 10, "uom": "Kg",
-			"rate": 40, "due_date": today(), "status": "Open", **task,
+			"due_date": today(), "status": "Open", **task,
 		})
 		plan.save()
 		return plan, plan.tasks[-1].name
@@ -188,7 +188,7 @@ class TestMobileApi(IntegrationTestCase):
 		plan.reload()
 		plan.append("tasks", {
 			"unit": self.unit.name, "operation": self.op.name, "planned_qty": 3, "uom": "Kg",
-			"rate": 40, "due_date": today(), "status": "Open", "supervisor": other.name,
+			"due_date": today(), "status": "Open", "supervisor": other.name,
 		})
 		plan.save()
 		y, w = iso_of(today())

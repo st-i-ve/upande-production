@@ -4,7 +4,6 @@ import frappe
 
 from upande_production.api.envelope import as_dict, run
 from upande_production.production.logic import labourers, people
-from upande_production.production.logic.settings import can_see_pay
 
 
 def _need(doctype, ptype="read"):
@@ -15,14 +14,14 @@ def _need(doctype, ptype="read"):
 @run
 def list_labourers(crop, from_date=None, to_date=None, search="", department="", designation="", active=""):
 	_need("Casual Labourer")
-	return labourers.labourer_list(crop, from_date, to_date, can_see_pay(), search, department, designation, active)
+	return labourers.labourer_list(crop, from_date, to_date, search, department, designation, active)
 
 
 @frappe.whitelist(methods=["POST"])
 @run
 def labourer_detail(crop, employee, from_date=None, to_date=None):
 	_need("Casual Labourer")
-	return labourers.labourer_detail(crop, employee, from_date, to_date, can_see_pay())
+	return labourers.labourer_detail(crop, employee, from_date, to_date)
 
 
 @frappe.whitelist(methods=["POST"])
@@ -71,6 +70,6 @@ def remove_labourer(employee):
 @frappe.whitelist(methods=["POST"])
 @run
 def people_labourers(crop=None, from_date=None, to_date=None):
-	"""The Casual Labourers page: the roster with each person's figures (no pay), flags, block/activity shares and weekly strip."""
+	"""The Casual Labourers page: the roster with each person's figures, flags, block/activity shares and weekly strip."""
 	_need("Casual Labourer")
 	return people.labourer_people(crop or None, from_date or None, to_date or None)

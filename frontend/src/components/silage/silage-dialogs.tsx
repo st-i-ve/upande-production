@@ -15,7 +15,6 @@ import { SearchPicker } from "@/components/ui/search-picker";
 import { kes, qty, shortDate, trimQty } from "@/lib/format";
 import { isError } from "@/lib/frappe";
 import {
-  activityLabour,
   closeProblems,
   costPerKg,
   inputPayload,
@@ -190,7 +189,7 @@ function CostBars({ c }: { c: SilageCycleDetail }) {
   );
 }
 
-function ActivityForm({ c, options, onChanged }: { c: SilageCycleDetail; options: SilageOptions; onChanged: (c: SilageCycleDetail) => void }) {
+function ActivityForm({ c, options, canSeePay, onChanged }: { c: SilageCycleDetail; options: SilageOptions; canSeePay: boolean; onChanged: (c: SilageCycleDetail) => void }) {
   const toast = useToast();
   const [date, setDate] = useState(todayISO());
   const [activity, setActivity] = useState(options.activities[0] ?? "");
@@ -198,8 +197,6 @@ function ActivityForm({ c, options, onChanged }: { c: SilageCycleDetail; options
   const [amount, setAmount] = useState("");
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);
-  const rate = options.day_rate;
-  const preview = activityLabour(workers, rate, amount);
 
   const add = async () => {
     if (!activity || !date) return;
@@ -221,9 +218,9 @@ function ActivityForm({ c, options, onChanged }: { c: SilageCycleDetail; options
       <DatePicker variant="field" value={date} onChange={setDate} min={c.start_date} aria-label="Activity date" className="w-full" />
       <Picker label="Activity" value={activity} onChange={setActivity} options={options.activities} />
       <Input aria-label="Workers" inputMode="numeric" placeholder="Workers" value={workers} onChange={(e) => setWorkers(e.target.value)} />
-      {rate != null ? (
-        <Input aria-label="Amount paid" inputMode="decimal" placeholder={workers ? kes(preview) : "Amount"} value={amount}
-          onChange={(e) => setAmount(e.target.value)} disabled={!!workers && rate > 0} />
+      {canSeePay ? (
+        <Input aria-label="Labour cost" inputMode="decimal" placeholder="Labour cost" value={amount}
+          onChange={(e) => setAmount(e.target.value)} />
       ) : (
         <span />
       )}
@@ -348,6 +345,7 @@ export function CycleDialog({
   options,
   canEdit,
   canClose,
+  canSeePay,
   onChanged,
 }: {
   name: string | null;
@@ -355,6 +353,7 @@ export function CycleDialog({
   options: SilageOptions;
   canEdit: boolean;
   canClose: boolean;
+  canSeePay: boolean;
   onChanged: () => void;
 }) {
   const toast = useToast();
@@ -432,7 +431,7 @@ export function CycleDialog({
               <CostBars c={c} />
             </Section>
 
-            <Section title="Activities" hint={options.day_rate != null ? `Labour is workers x day rate (${kes(options.day_rate)} a day unless the row says otherwise), or the amount paid.` : undefined}>
+            <Section title="Activities" hint="Who worked and, when known, the labour cost of the day. Pay rates are kept in Work Management.">
               {c.activity_rows.length ? (
                 <table className="w-full text-[13px]">
                   <thead><tr className={THEAD_ROW}><th className={TH}>Date</th><th className={TH}>Activity</th><th className={THR}>Workers</th><th className={THR}>Labour</th><th className={TH}>Notes</th>{open && canEdit && <th />}</tr></thead>
@@ -456,7 +455,7 @@ export function CycleDialog({
               ) : (
                 <p className="text-[12.5px] text-[var(--sd-quiet)]">No activity recorded yet.</p>
               )}
-              {open && canEdit && <ActivityForm c={c} options={options} onChanged={changed} />}
+              {open && canEdit && <ActivityForm c={c} options={options} canSeePay={canSeePay} onChanged={changed} />}
             </Section>
 
             <Section title="Inputs issued" hint="Material Issues from stock booked to this cycle, valued from the stock ledger.">

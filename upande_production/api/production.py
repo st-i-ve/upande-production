@@ -39,10 +39,6 @@ def _need(doctype, ptype="read"):
 	frappe.has_permission(doctype, ptype, throw=True)
 
 
-def _pay(v, can_pay):
-	return v if can_pay else None
-
-
 def _farm(farm):
 	return farm or None
 
@@ -254,7 +250,7 @@ def labour_term():
 @run
 def get_overview(crop):
 	_need("Production Unit")
-	return analytics.overview(crop, _can_see_pay())
+	return analytics.overview(crop)
 
 
 @frappe.whitelist(methods=["POST"])
@@ -277,16 +273,13 @@ def get_unit(name):
 	cur = next((c for c in cycles if c.status in ("Active", "Harvesting")), None)
 	unit["current_cycle"] = cur.name if cur else None
 	unit["item"] = cur.item if cur else None
-	pay = _can_see_pay()
 	work_rows = frappe.get_all(
 		"Casual Labour Work",
 		filters={"unit": name, "docstatus": 1},
-		fields=["name", "work_date", "employee", "employee_name", "operation", "qty", "uom", "rate", "pay_value"],
+		fields=["name", "work_date", "employee", "employee_name", "operation", "qty", "uom"],
 		order_by="work_date desc, creation desc",
 		limit=20,
 	)
-	for w in work_rows:
-		w["rate"], w["pay_value"] = _pay(w["rate"], pay), _pay(w["pay_value"], pay)
 	# what installed plug-in apps recorded on this unit (production_unit_activity hook); [] with none installed
 	return {"unit": unit, "cycles": cycles, "recent_work": work_rows, "plugin_activity": plugins.unit_activity(name)}
 
@@ -365,7 +358,7 @@ def save_cycle(data):
 
 # -- weekly plan -------------------------------------------------------------
 
-_TASK_EDITABLE = ("unit", "cycle", "operation", "planned_qty", "uom", "rate", "due_date", "supervisor", "note")
+_TASK_EDITABLE = ("unit", "cycle", "operation", "planned_qty", "uom", "due_date", "supervisor", "note")
 
 
 @frappe.whitelist(methods=["POST"])
@@ -380,13 +373,12 @@ def get_plan(crop, farm, year, week):
 	out = {"plan": name, "week_start": start, "week_end": end, "tasks": []}
 	if not name:
 		return out
-	pay = _can_see_pay()
 	tasks = frappe.get_all(
 		"Work Plan Task",
 		filters=unit_filter({"parent": name, "parenttype": "Production Work Plan", **task_approval.visible_filter()}),
 		fields=[
 			"name", "unit", "cycle", "operation", "operation_name", "planned_qty", "done_qty", "pending_qty", "uom",
-			"rate", "due_date", "supervisor", "status", "deviation", "protocol_ref", "note",
+			"due_date", "supervisor", "status", "deviation", "protocol_ref", "note",
 			"rule_status", "rule_notes", "override_reason", "times_per_week",
 			"original_due_date", "postpone_count", "postpone_reason", "postponed_by", "postponed_on",
 			"assigned_by", "awaiting_approval", "forwarded_by", "forwarded_on",
@@ -400,10 +392,9 @@ def get_plan(crop, farm, year, week):
 		"Casual Labour Work",
 		filters={"plan": name, "docstatus": ("<", 2)},
 		fields=["name", "plan_task", "employee", "employee_name", "qty", "uom", "operation", "work_date",
-			"pay_value", "approval_status", "review_note"],
+			"approval_status", "review_note"],
 		order_by="creation asc",
 	):
-		w["pay_value"] = _pay(w["pay_value"], pay)
 		by_task.setdefault(w.pop("plan_task"), []).append(w)
 	labourers.annotate_work([w for ws in by_task.values() for w in ws])
 	sup = [t.supervisor for t in tasks if t.supervisor]
@@ -419,7 +410,6 @@ def get_plan(crop, farm, year, week):
 	for t in tasks:
 		t["last_progress_on"] = last_log.get(t.name)
 		t["color"] = colors.get(t.operation) or None
-		t["rate"] = _pay(t["rate"], pay)
 		t["deviation"] = t.deviation or None
 		t["supervisor_name"] = sup_names.get(t.supervisor)
 		t["work"] = by_task.get(t.name, [])
@@ -471,7 +461,7 @@ def save_plan_tasks(crop, farm, year, week, tasks, override_reason=None):
 			if "supervisor" in vals and (vals["supervisor"] or None) != row.supervisor:
 				vals["supervisor_from_plan"] = 0  # a manager's own choice, so the supervisor plan leaves it alone
 			changed = any(
-				k in vals and (flt(vals[k]) != flt(row.get(k)) if k in ("planned_qty", "rate") else (vals[k] or None) != (row.get(k) or None))
+				k in vals and (flt(vals[k]) != flt(row.get(k)) if k == "planned_qty" else (vals[k] or None) != (row.get(k) or None))
 				for k in task_approval.REAWAIT_FIELDS
 			)
 			row.update(vals)
@@ -480,13 +470,8 @@ def save_plan_tasks(crop, farm, year, week, tasks, override_reason=None):
 				row.forwarded_by = None
 				row.forwarded_on = None
 		else:
-			if vals.get("operation") and not (vals.get("uom") and vals.get("rate")):
-				op = frappe.db.get_value(
-					"Field Operation", vals["operation"], ["work_uom", "default_rate"], as_dict=True
-				)
-				vals.setdefault("uom", op.work_uom)
-				if vals.get("rate") in (None, ""):
-					vals["rate"] = op.default_rate
+			if vals.get("operation") and not vals.get("uom"):
+				vals["uom"] = frappe.db.get_value("Field Operation", vals["operation"], "work_uom")
 			vals.update(_task_rules(vals, override_reason))
 			plan.append("tasks", {**vals, "status": "Open"})
 	for i, r in enumerate(plan.tasks, 1):
@@ -598,8 +583,6 @@ def record_task_work(plan, task, status, entries=None, note="", work_date=None, 
 		_need("Casual Labour Work", "create")
 	res = work.record_task_work(plan, task, status, entries, note or "", work_date or None,
 		override_reason=override_reason or None)
-	if not _can_see_pay():
-		res["task"]["rate"] = None
 	return res
 
 
@@ -617,7 +600,7 @@ def list_casual_labourers():
 @run
 def casual_labourer_summary(crop, from_date=None, to_date=None, group_by="employee"):
 	_need("Casual Labour Work")
-	return analytics.casual_labourer_summary(crop, from_date, to_date, group_by, _can_see_pay())
+	return analytics.casual_labourer_summary(crop, from_date, to_date, group_by)
 
 
 # -- costs, deviations, forecast ---------------------------------------------
@@ -627,7 +610,7 @@ def casual_labourer_summary(crop, from_date=None, to_date=None, group_by="employ
 @run
 def block_costs(crop, from_date=None, to_date=None):
 	_need("Production Unit")
-	return analytics.block_costs(crop, from_date, to_date, _can_see_pay())
+	return analytics.block_costs(crop, from_date, to_date)
 
 
 @frappe.whitelist(methods=["POST"])
@@ -735,11 +718,7 @@ def save_commitment(data):
 @run
 def list_operations(crop):
 	_need("Field Operation")
-	pay = _can_see_pay()
-	rows = frappe.get_all("Field Operation", filters={"crop": crop}, fields=["*"], order_by="operation_name asc")
-	for r in rows:
-		r["default_rate"] = _pay(r.get("default_rate"), pay)
-	return {"rows": rows}
+	return {"rows": frappe.get_all("Field Operation", filters={"crop": crop}, fields=["*"], order_by="operation_name asc")}
 
 
 @frappe.whitelist(methods=["POST"])

@@ -7,8 +7,8 @@ Backend for the mobile supervisor screens. All endpoints are in `upande_producti
   (Administrator) with long lists shortened.
 - **Response**: always `{"data": ...}`. A refusal or validation problem is `{"data": {"error": "message"}}`
   (HTTP 200); show `data.error` to the user.
-- **Pay**: `rate`, `default_rate` and `pay_value` are `null` unless the user has a pay role
-  (Production Supervisor / Manager, System Manager). Hide the UI when they are `null`.
+- **Pay**: production keeps no rates or pay (Work Management does): tasks, operations, work entries and
+  approvals carry no `rate`, `default_rate`, `pay_value` or `total_pay`.
 - **Crop scoping**: every call takes `crop` (a `name` from `productionListCrops`). Blocks are the crop's
   Production Units. `farm` is optional everywhere; omit it and the crop's plan for that week is used
   (a farm-less plan first, else the only plan that week). Pass `farm` from a list row to be explicit.
@@ -178,7 +178,6 @@ Block and plan level counts use the same meaning as in the list. Example (week 4
           "done_qty": 0.0,
           "pending_qty": 0.0,
           "uom": "Hectare",
-          "rate": 150.0,
           "due_date": "2026-11-03",
           "supervisor": null,
           "status": "Open",
@@ -202,7 +201,6 @@ Block and plan level counts use the same meaning as in the list. Example (week 4
           "done_qty": 0.0,
           "pending_qty": 2.25,
           "uom": "Hectare",
-          "rate": 1200.0,
           "due_date": "2026-11-04",
           "supervisor": "HR-EMP-00324",
           "status": "Partly Done",
@@ -221,7 +219,6 @@ Block and plan level counts use the same meaning as in the list. Example (week 4
               "qty": 1.25,
               "uom": "Hectare",
               "work_date": "2026-10-28",
-              "pay_value": 1500.0,
               "approval_status": "Pending",
               "review_note": "Please recount the trees pruned along the south boundary."
             },
@@ -232,7 +229,6 @@ Block and plan level counts use the same meaning as in the list. Example (week 4
               "qty": 1.0,
               "uom": "Hectare",
               "work_date": "2026-10-28",
-              "pay_value": 1200.0,
               "approval_status": "Pending",
               "review_note": "Please recount the trees pruned along the south boundary."
             }
@@ -272,8 +268,8 @@ Flat task list of the week with no crew entries. Prefer `productionGetPlanDetail
 
 Tick a task off with a crew. Params: `plan`, `task` (the task `name`), `status` (see above),
 `note` (optional), `entries`: `[{"employee", "qty"}]`. Several entries are supported; each
-becomes one Pending draft (`qty` must be > 0). Pay is per unit of work (qty x the operation's rate per unit); there is no
-hourly pay, and a legacy `hours` key from an old app is ignored. Entries may be empty (for
+becomes one Pending draft (`qty` must be > 0). Work is recorded per unit of work (qty in the operation's UOM),
+never in hours; a legacy `hours` key from an old app is ignored. Entries may be empty (for
 In Progress / Skipped). Entries need create permission on Casual Labour Work; the call checks it.
 The response carries the refreshed `task` (with new `pending_qty`) and, new, `entries`: all crew
 entries of the task so the screen can redraw without a second call.
@@ -291,7 +287,6 @@ entries of the task so the screen can redraw without a second call.
     "done_qty": 0.0,
     "pending_qty": 2.5,
     "uom": "Hectare",
-    "rate": 1200.0,
     "due_date": "2026-11-04",
     "supervisor": "HR-EMP-00324",
     "status": "Partly Done",
@@ -306,7 +301,6 @@ entries of the task so the screen can redraw without a second call.
       "qty": 1.5,
       "uom": "Hectare",
       "work_date": "2026-10-28",
-      "pay_value": 1800.0,
       "approval_status": "Pending",
       "review_note": null
     },
@@ -317,7 +311,6 @@ entries of the task so the screen can redraw without a second call.
       "qty": 1.0,
       "uom": "Hectare",
       "work_date": "2026-10-28",
-      "pay_value": 1200.0,
       "approval_status": "Pending",
       "review_note": null
     }
@@ -336,7 +329,7 @@ entries of the task so the screen can redraw without a second call.
 Assign work: add a planned task to a week. The week's plan is created when it does not exist.
 Params: `crop`, `unit` (block of the crop), `operation` (an operation of the crop), `planned_qty` (> 0),
 all required; `year`, `week`, `farm`, `due_date` (must fall inside the week; defaults to the Monday),
-`supervisor` (Employee name), `note`. The uom and rate come from the operation, the cycle from the block's
+`supervisor` (Employee name), `note`. The uom comes from the operation, the cycle from the block's
 active cycle. Task starts `Open`.
 
 ```json
@@ -353,7 +346,6 @@ active cycle. Task starts `Open`.
     "done_qty": 0,
     "pending_qty": 0,
     "uom": "Hectare",
-    "rate": 1200.0,
     "due_date": "2026-11-04",
     "supervisor": "HR-EMP-00324",
     "status": "Open",
@@ -436,7 +428,6 @@ Work the manager sent back. A supervisor sees their own, a manager sees all. Par
       "age_days": 0,
       "stale": false,
       "total_qty": 2.5,
-      "total_pay": 3000.0,
       "review_note": "Please recount the trees pruned along the south boundary.",
       "reviewed_by": "Administrator",
       "reviewed_at": "2026-10-28 19:23:14.687155",
@@ -451,8 +442,6 @@ Work the manager sent back. A supervisor sees their own, a manager sees all. Par
           "employee_name": "Wanjiru Kamau",
           "qty": 1.5,
           "uom": "Hectare",
-          "rate": 1200.0,
-          "pay_value": 1800.0,
           "work_date": "2026-10-28",
           "approval_status": "Sent Back",
           "review_note": "Please recount the trees pruned along the south boundary."
@@ -463,8 +452,6 @@ Work the manager sent back. A supervisor sees their own, a manager sees all. Par
           "employee_name": "Otieno Odhiambo",
           "qty": 1.0,
           "uom": "Hectare",
-          "rate": 1200.0,
-          "pay_value": 1200.0,
           "work_date": "2026-10-28",
           "approval_status": "Sent Back",
           "review_note": "Please recount the trees pruned along the south boundary."
@@ -638,8 +625,7 @@ Crop without cycles:
 
 ## productionListOperations  (existing, verified)
 
-Operations of the crop only (filter is on `crop`; `crop` required). `default_rate` is `null` without a pay
-role. `is_harvest` operations are the harvest ones. `activity_type` (Capital, Planting, Key activity, Cultural,
+Operations of the crop only (filter is on `crop`; `crop` required). `is_harvest` operations are the harvest ones. `activity_type` (Capital, Planting, Key activity, Cultural,
 Harvesting, Uprooting) and `color` (hex or null) tag each operation.
 
 ```json
@@ -649,7 +635,6 @@ Harvesting, Uprooting) and `color` (hex or null) tag each operation.
     "operation_name": "Fertiliser Application",
     "category": "Fertilising",
     "work_uom": "Tree",
-    "default_rate": 10.0,
     "is_harvest": 0,
     "activity_type": "Cultural",
     "color": "#3f7d3a"
@@ -659,7 +644,6 @@ Harvesting, Uprooting) and `color` (hex or null) tag each operation.
     "operation_name": "Fruit Count",
     "category": "Weeding",
     "work_uom": "Tree",
-    "default_rate": 5.0,
     "is_harvest": 0
   }
 ]
@@ -849,7 +833,7 @@ Harvested crates are received into a store chosen when the batch is closed (neve
 other-company warehouse is refused with `{"error": ...}` and the crates stay open.
 
 
-## Daily targets (a yardstick; never changes pay)
+## Daily targets (a yardstick)
 
 * `productionListOperations` rows carry `daily_target` and `target_uom` (the operation's default per person per day).
 * `productionGetWeekPlan` / `productionGetPlanDetail` tasks carry `daily_target` and `target_uom` for their operation.
@@ -916,8 +900,7 @@ Module `upande_production.mobile.approvals`. Capabilities from `get_session_info
 (Production Assistant Manager), `plan_approve` (managers). Assistant managers also get `plan_view` and
 `plan_manage`. Task rows (`productionGetWeekPlan`, `productionGetPlanDetail`) carry `awaiting_approval`
 (0/1): 1 means the task waits for a manager to forward it. Errors are `{"error": "..."}`; successes
-carry `"status": "success"`. Pay fields (`total_pay`, entry `rate`, `pay_value`) are null for users who
-cannot see pay.
+carry `"status": "success"`.
 
 | Call | Body | Needs | Success |
 |---|---|---|---|

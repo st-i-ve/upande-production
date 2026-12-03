@@ -4,13 +4,12 @@ from frappe.utils import cint, getdate, today
 
 from upande_production.mobile import access
 from upande_production.production.logic import analytics, approvals, field_crops, labourers, plans, progress, rules, supervisors, task_approval, wm_bridge, work
-from upande_production.production.logic.settings import can_see_pay
 from upande_production.production.logic.units import unit_filter
 from upande_production.production.logic.weeks import iso_of, iso_week_bounds
 
 TASK_FIELDS = [
 	"name", "unit", "cycle", "operation", "operation_name", "planned_qty", "done_qty", "pending_qty", "uom",
-	"rate", "due_date", "supervisor", "status", "deviation", "note", "rule_status", "rule_notes", "override_reason",
+	"due_date", "supervisor", "status", "deviation", "note", "rule_status", "rule_notes", "override_reason",
 	"times_per_week", "awaiting_approval",
 ]
 
@@ -47,16 +46,6 @@ def _need(cap: str) -> bool:
 		_fail("You do not have permission to do this.")
 		return True
 	return False
-
-
-def _strip_pay(rows, *keys):
-	if can_see_pay():
-		return rows
-	for r in rows if isinstance(rows, list) else [rows]:
-		for k in keys:
-			if k in r:
-				r[k] = None
-	return rows
 
 
 def _require(data, *keys) -> str | None:
@@ -205,7 +194,6 @@ def productionGetWeekPlan():
 			if mine:
 				tasks = _only_mine(tasks, emp, crop, year, week, farm)
 			task_approval.mask_awaiting(tasks)
-			_strip_pay(tasks, "rate")
 			labourers.attach_operation_targets(tasks)
 			field_crops.annotate_cycles(tasks)
 			last_log = progress.latest_by_task(name)
@@ -244,7 +232,7 @@ def productionUpdateTask():
 		frappe.db.commit()
 		task = res["task"]
 		return {
-			"status": "success", "task": _strip_pay({k: task.get(k) for k in TASK_FIELDS}, "rate"),
+			"status": "success", "task": {k: task.get(k) for k in TASK_FIELDS},
 			"entries": _task_entries(_s(data, "plan")).get(_s(data, "task"), []),
 			"work": res["work"], "approval_status": "Pending" if res["work"] else None,
 			"message": f"{task.get('operation_name') or 'Task'} marked {task.get('status')}."
@@ -416,12 +404,12 @@ def productionListOperations():
 	err = _require(data, "crop")
 	if err:
 		return _fail(err)
-	_run("productionListOperations", lambda: _strip_pay(frappe.get_all(
+	_run("productionListOperations", lambda: frappe.get_all(
 		"Field Operation", filters={"crop": _s(data, "crop")},
-		fields=["name", "operation_name", "category", "work_uom", "default_rate", "daily_target", "target_uom", "is_harvest",
+		fields=["name", "operation_name", "category", "work_uom", "daily_target", "target_uom", "is_harvest",
 			"activity_type", "color"],
 		order_by="operation_name asc",
-	), "default_rate"))
+	))
 
 
 @frappe.whitelist()
@@ -611,16 +599,13 @@ def _counts(tasks) -> dict:
 
 def _task_entries(plan) -> dict:
 	"""plan_task -> crew entries recorded so far (drafts, sent back and approved)."""
-	pay = can_see_pay()
 	by_task = {}
 	for w in frappe.get_all(
 		"Casual Labour Work", filters={"plan": plan, "docstatus": ("<", 2)},
 		fields=["name", "plan_task", "employee", "employee_name", "qty", "uom", "operation", "work_date",
-			"pay_value", "approval_status", "review_note"],
+			"approval_status", "review_note"],
 		order_by="creation asc",
 	):
-		if not pay:
-			w["pay_value"] = None
 		by_task.setdefault(w.pop("plan_task"), []).append(w)
 	labourers.annotate_work([w for ws in by_task.values() for w in ws])
 	return by_task
@@ -730,7 +715,6 @@ def productionGetPlanDetail():
 				"deviation": t.deviation or None, "entries": crew.get(t.name, []),
 				"from_protocol": bool(t.protocol_ref), "last_progress_on": last_log.get(t.name),
 			})
-			_strip_pay(row, "rate")
 			labourers.attach_operation_targets([row])
 			b = blocks.setdefault(t.unit, {"unit": t.unit, "unit_name": unit_names.get(t.unit) or t.unit, "tasks": []})
 			b["tasks"].append(row)
@@ -768,7 +752,7 @@ def productionAddTask():
 			frappe.throw("Planned quantity must be greater than zero.", frappe.ValidationError)
 		if frappe.db.get_value("Production Unit", unit, "crop") != crop:
 			frappe.throw("That block does not belong to this crop.", frappe.ValidationError)
-		op = frappe.db.get_value("Field Operation", operation, ["crop", "work_uom", "default_rate"], as_dict=True)
+		op = frappe.db.get_value("Field Operation", operation, ["crop", "work_uom"], as_dict=True)
 		if not op or op.crop != crop:
 			frappe.throw("That operation does not belong to this crop.", frappe.ValidationError)
 		due = getdate(_s(data, "due_date") or start)
@@ -796,7 +780,7 @@ def productionAddTask():
 		plan = _plan_for_edit(crop, farm, year, week)
 		plan.append("tasks", {
 			"unit": unit, "cycle": cycle, "operation": operation, "planned_qty": qty, "uom": op.work_uom,
-			"rate": op.default_rate, "due_date": due, "supervisor": supervisor, "status": "Open",
+			"due_date": due, "supervisor": supervisor, "status": "Open",
 			"note": _s(data, "note"), **stamp,
 		})
 		plan.save()
@@ -804,10 +788,10 @@ def productionAddTask():
 		task = plan.tasks[-1]
 		return {
 			"status": "success", "plan": plan.name,
-			"task": _strip_pay({
+			"task": {
 				**{k: task.get(k) for k in PLAN_TASK_FIELDS}, "done_qty": task.done_qty or 0,
 				"pending_qty": task.pending_qty or 0, "deviation": task.deviation or None,
-			}, "rate"),
+			},
 			"message": f"{task.operation_name or 'Task'} added to week {week}.",
 		}
 

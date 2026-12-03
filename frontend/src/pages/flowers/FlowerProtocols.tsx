@@ -36,7 +36,6 @@ export function FlowerProtocols() {
   const crop = useCurrentCrop();
   const toast = useToast();
   const canManage = crop.boot.can_manage;
-  const canSeePay = crop.boot.can_see_pay;
   const [tab, setTab] = useState("protocols");
   const [q, setQ] = useState("");
   const [category, setCategory] = useState("");
@@ -182,7 +181,7 @@ export function FlowerProtocols() {
               {!ops ? (
                 <RowsSkeleton rows={6} />
               ) : (
-                <OperationsTable crop={crop.name} rows={ops} canEdit={canManage} canSeePay={canSeePay} onSaved={load} query={q} category={category} />
+                <OperationsTable crop={crop.name} rows={ops} canEdit={canManage} onSaved={load} query={q} category={category} />
               )}
             </CardContent>
           </Card>

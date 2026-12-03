@@ -12,7 +12,7 @@ import { BODY_ROW, TD, TDR, TH, THEAD_ROW, THR } from "@/components/blocks/table
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { getUnit, harvestPatternLabel, type OverviewBlock, type Row, type Unit } from "@/lib/api";
 import { isError } from "@/lib/frappe";
-import { ha, kes, qty, shortDate } from "@/lib/format";
+import { ha, qty, shortDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { labourLabel } from "../../lib/labour-term";
 
@@ -44,7 +44,6 @@ function unitCallouts(area: number, plants: number, usesCycles: boolean, data: U
 export function UnitDrawer({
   name,
   unitLabel,
-  canSeePay,
   stats,
   uom,
   usesCycles = true,
@@ -57,7 +56,6 @@ export function UnitDrawer({
 }: {
   name: string;
   unitLabel: string;
-  canSeePay: boolean;
   /** Season totals for this unit from the overview, when they have arrived. */
   stats?: OverviewBlock;
   uom?: string;
@@ -154,7 +152,7 @@ export function UnitDrawer({
               />
               {stats && <KpiCard label="Open tasks" value={qty(stats.tasks_open)} hint="this week" tone={stats.tasks_open ? "warning" : "good"} />}
               {stats && <KpiCard label="Harvest this season" value={`${qty(stats.harvest_qty_season)}${uom ? ` ${uom}` : ""}`} />}
-              {stats && canSeePay && <KpiCard label="Labour this season" value={kes(stats.labour_cost_season)} />}
+              {stats && <KpiCard label="Person-days this season" value={qty(stats.person_days_season)} hint="approved work" />}
               <KpiCard
                 label="Recent work"
                 value={qty(data.recent_work.length)}
@@ -261,7 +259,6 @@ export function UnitDrawer({
                         <th className={TH}>{labourLabel().singular}</th>
                         <th className={TH}>Operation</th>
                         <th className={THR}>Qty</th>
-                        {canSeePay && <th className={THR}>Pay</th>}
                       </tr>
                     </thead>
                     <tbody>
@@ -274,7 +271,6 @@ export function UnitDrawer({
                             {qty(Number(w.qty ?? 0), 1)}
                             {w.uom ? <span className="ml-1 text-[11px] text-[var(--sd-quiet)]">{String(w.uom)}</span> : null}
                           </td>
-                          {canSeePay && <td className={cn(TDR, "text-[var(--sd-muted)]")}>{kes(w.pay_value as number | null)}</td>}
                         </tr>
                       ))}
                     </tbody>

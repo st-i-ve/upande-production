@@ -20,7 +20,7 @@ import { approve, checkWork, listApprovals, resubmit, sendBack, type ApprovalGro
 import { Approvals } from "@/pages/Approvals";
 
 const entry = (n: string, who: string) => ({
-  name: n, employee: who, employee_name: who, qty: 10, uom: "Kg", rate: 50, pay_value: 500,
+  name: n, employee: who, employee_name: who, qty: 10, uom: "Kg",
   work_date: "2026-10-26", approval_status: "Pending" as const, review_note: null,
 });
 const group = (key: string, over: Partial<ApprovalGroup> = {}): ApprovalGroup => ({
@@ -28,7 +28,7 @@ const group = (key: string, over: Partial<ApprovalGroup> = {}): ApprovalGroup =>
   operation_name: "Pruning", plan: "P1", plan_year: 2026, plan_week: 44, plan_task: "T1",
   task_planned_qty: 100, task_done_qty: 20, task_pending_qty: 10, task_status: "Open", note: null,
   unplanned: 0, uom: "Kg", work_date: "2026-10-26", submitted_by: "moses@x.com", submitted_by_name: "Moses",
-  created: "2026-10-26 10:00:00", age_days: 1, stale: false, total_qty: 10, total_pay: 500, review_note: null,
+  created: "2026-10-26 10:00:00", age_days: 1, stale: false, total_qty: 10, review_note: null,
   reviewed_by: null, reviewed_at: null, names: [`${key}-1`], entries: [entry(`${key}-1`, "Alice")], ...over,
 });
 const counts = { Pending: 2, Approved: 4, "Sent Back": 1, stale: 1 };
@@ -179,23 +179,12 @@ describe("Approvals", () => {
     await waitFor(() => expect(resubmit).toHaveBeenCalledWith(["s-1"], [{ name: "s-1", qty: 12 }]));
   });
 
-  it("hides pay when the user cannot see it", async () => {
-    vi.mocked(listApprovals).mockImplementation(async () => ({
-      groups: [group("a", { total_pay: null, entries: [{ ...entry("a-1", "Alice"), rate: null, pay_value: null }] })],
-      counts, stale_days: 2,
-    }));
-    renderPage(<Approvals />, { can_see_pay: false });
+  it("shows no pay: Work Management keeps it", async () => {
+    renderPage(<Approvals />);
     await screen.findByTestId("approval-card-a");
     expect(screen.queryByText(/KES/)).toBeNull();
     expect(screen.queryByText(/Pay awaiting/i)).toBeNull();
     expect(screen.queryByText("Pay")).toBeNull();
-  });
-
-  it("shows pay when visible", async () => {
-    renderPage(<Approvals />);
-    await screen.findByTestId("approval-card-a");
-    expect(screen.getByText("Pay awaiting")).toBeInTheDocument();
-    expect(screen.getAllByText("KES 500").length).toBeGreaterThan(0);
   });
 
   it("shows an empty state", async () => {

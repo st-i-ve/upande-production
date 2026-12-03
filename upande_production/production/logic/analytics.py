@@ -1,6 +1,7 @@
 """Aggregation queries behind the desk API. Each takes plain values and returns plain dicts.
 
-Money that is pay-related is returned as None when `can_see_pay` is false.
+Production keeps no labour pay or rates (Work Management does): labour is reported as work (quantities,
+person-days), never as money. `_pay` hides the remaining money figures from viewers without `can_see_pay`.
 """
 
 from datetime import timedelta
@@ -89,14 +90,16 @@ def current_cycles(crop):
 
 
 def _labour_by_unit(names, frm, to):
+	"""unit -> approved person-days (distinct worker and day) in the range. Work, not money: production keeps
+	no pay (Work Management does)."""
 	if not names:
 		return {}
 	rows = frappe.db.sql(
-		"""select unit, sum(pay_value) from `tabCasual Labour Work`
+		"""select unit, count(distinct employee, work_date) from `tabCasual Labour Work`
 		where docstatus=1 and unit in %(u)s and work_date between %(f)s and %(t)s group by unit""",
 		{"u": tuple(names), "f": frm, "t": to},
 	)
-	return {r[0]: float(r[1] or 0) for r in rows}
+	return {r[0]: int(r[1] or 0) for r in rows}
 
 
 def _harvest_by_unit(names, frm, to):
@@ -153,7 +156,7 @@ def _week_tasks(crop, year, week):
 	)
 
 
-def overview(crop, can_see_pay):
+def overview(crop):
 	t = getdate(today())
 	iso_y, iso_w = iso_of(t)
 	units = crop_units(crop)
@@ -163,10 +166,10 @@ def overview(crop, can_see_pay):
 
 	season_from = getdate(f"{t.year}-01-01")
 	month_from = getdate(f"{t.year}-{t.month:02d}-01")
-	labour_season = _rollup(units, _labour_by_unit(names, season_from, t))
+	days_season = _rollup(units, _labour_by_unit(names, season_from, t))
 	harvest_qty, _val = _harvest_by_unit(names, season_from, t)
 	harvest_roll = _rollup(units, harvest_qty)
-	labour_mtd = sum(_labour_by_unit(names, month_from, t).values())
+	days_mtd = sum(_labour_by_unit(names, month_from, t).values())
 
 	open_by_unit = {}
 	for k in tasks:
@@ -200,7 +203,7 @@ def overview(crop, can_see_pay):
 			"tasks_done": done,
 			"done_pct": round(done / total * 100, 1) if total else 0,
 			"deviations": n_deviations,
-			"labour_cost_mtd": _pay(round(labour_mtd, 2), can_see_pay),
+			"person_days_mtd": days_mtd,
 			"forecast_next4": float(forecast_next4 or 0),
 			"committed_next4": float(committed_next4 or 0),
 			"harvest_qty_season": sum(harvest_qty.values()),
@@ -218,7 +221,7 @@ def overview(crop, can_see_pay):
 				"field_crop": cycles[u.name].field_crop if u.name in cycles else None,
 				"variety": cycles[u.name].variety if u.name in cycles else None,
 				"tasks_open": open_roll.get(u.name, 0),
-				"labour_cost_season": _pay(round(labour_season.get(u.name, 0), 2), can_see_pay),
+				"person_days_season": days_season.get(u.name, 0),
 				"harvest_qty_season": harvest_roll.get(u.name, 0),
 			}
 			for u in units
@@ -229,30 +232,31 @@ def overview(crop, can_see_pay):
 # -- block costs -------------------------------------------------------------
 
 
-def block_costs(crop, from_date, to_date, can_see_pay):
+def block_costs(crop, from_date, to_date):
+	"""Per unit: approved person-days, input cost, harvest and its value. Costs are inputs only: production
+	keeps no labour pay (Work Management does)."""
 	frm, to = _range(from_date, to_date)
 	units = crop_units(crop)
 	names = [u.name for u in units]
-	labour = _rollup(units, _labour_by_unit(names, frm, to))
+	days = _rollup(units, _labour_by_unit(names, frm, to))
 	gl = _inputs_by_cc([u.cost_center for u in units], frm, to)
 	inputs = _rollup(units, {u.name: gl.get(u.cost_center, 0) for u in units})
 	hq, hv = _harvest_by_unit(names, frm, to)
 	hq, hv = _rollup(units, hq), _rollup(units, hv)
 	rows = []
 	for u in units:
-		lab, inp, rev = labour.get(u.name, 0), inputs.get(u.name, 0), hv.get(u.name, 0)
-		total = lab + inp
+		inp, rev = inputs.get(u.name, 0), hv.get(u.name, 0)
 		area = u.area_ha or 0
 		rows.append({
 			"unit": u.name, "unit_type": u.unit_type, "parent": u.parent, "is_group": u.is_group,
 			"area_ha": area,
-			"labour": _pay(round(lab, 2), can_see_pay),
+			"person_days": days.get(u.name, 0),
 			"inputs": round(inp, 2),
-			"total_cost": _pay(round(total, 2), can_see_pay),
-			"cost_per_ha": _pay(round(total / area, 2) if area else 0, can_see_pay),
+			"total_cost": round(inp, 2),
+			"cost_per_ha": round(inp / area, 2) if area else 0,
 			"harvest_qty": hq.get(u.name, 0),
 			"revenue": round(rev, 2),
-			"margin": _pay(round(rev - total, 2), can_see_pay),
+			"margin": round(rev - inp, 2),
 		})
 	return {"rows": rows}
 
@@ -271,14 +275,14 @@ def merge_uoms(parts):
 	return [{"uom": u, "qty": round(v, 4)} for u, v in sorted(acc.items(), key=lambda kv: (-kv[1], kv[0]))]
 
 
-def casual_labourer_summary(crop, from_date, to_date, group_by, can_see_pay):
+def casual_labourer_summary(crop, from_date, to_date, group_by):
 	frm, to = _range(from_date, to_date)
 	if group_by not in ("employee", "day", "unit"):
 		frappe.throw("group_by must be employee, day or unit", frappe.ValidationError)
 	key = {"employee": "employee", "day": "work_date", "unit": "unit"}[group_by]
 	label = "max(employee_name)" if group_by == "employee" else key
 	data = frappe.db.sql(
-		f"""select {key}, {label}, uom, sum(qty), sum(pay_value), count(*)
+		f"""select {key}, {label}, uom, sum(qty), count(*)
 		from `tabCasual Labour Work`
 		where docstatus = 1 and crop = %s and work_date between %s and %s and unit not in %s
 		group by {key}, uom order by {key}""",
@@ -293,23 +297,20 @@ def casual_labourer_summary(crop, from_date, to_date, group_by, can_see_pay):
 		)
 	}
 	grouped = {}
-	for k, lab, uom, qty, pay, n in data:
-		g = grouped.setdefault(str(k), {"label": None, "uoms": [], "pay": 0.0, "entries": 0})
+	for k, lab, uom, qty, n in data:
+		g = grouped.setdefault(str(k), {"label": None, "uoms": [], "entries": 0})
 		g["label"] = g["label"] or str(lab or k)
 		g["uoms"].append((uom, qty))
-		g["pay"] += float(pay or 0)
 		g["entries"] += n
 	rows = [
 		{
 			"key": k, "label": g["label"], "qty_by_uom": merge_uoms(g["uoms"]),
-			"days": int(days.get(k) or 0), "pay_value": _pay(round(g["pay"], 2), can_see_pay), "entries": g["entries"],
+			"days": int(days.get(k) or 0), "entries": g["entries"],
 		}
 		for k, g in grouped.items()
 	]
-	total = round(sum(float(r[4] or 0) for r in data), 2)
 	return {
 		"rows": rows,
-		"total_pay": _pay(total, can_see_pay),
 		"total_qty_by_uom": merge_uoms((r[2], r[3]) for r in data),
 	}
 

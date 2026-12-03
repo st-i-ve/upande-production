@@ -33,7 +33,7 @@ class TestVarieties(IntegrationTestCase):
 		cls.crop = _make("Production Section", crop_name="TV Crop", crop_key="tv-crop", unit_label="Block", yield_uom="Kg")
 		cls.other_crop = _make("Production Section", crop_name="TV Other", crop_key="tv-other", unit_label="Block", yield_uom="Kg")
 		cls.op = _make("Field Operation", crop=cls.crop.name, operation_name="TV Top Dress", category="Fertilising",
-			work_uom="Kg", default_rate=10)
+			work_uom="Kg")
 		cls.unit = _make("Production Unit", unit_name="TV Unit", unit_type="Orchard Block", crop=cls.crop.name,
 			farm=cls.farm.name, company=cls.company)
 		cls.items = {}

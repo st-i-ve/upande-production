@@ -307,7 +307,6 @@ export function CasualLabourers() {
           name={managing.employee_name}
           from={from}
           to={to}
-          canPay={false}
           accent={crop.accent_color || "#3f7d3a"}
           onClose={() => setManaging(null)}
           onChanged={reload}

@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Bar, BarChart, CartesianGrid, LabelList, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import type { Money, OverviewBlock } from "@/lib/api";
-import { ha, kes, qty } from "@/lib/format";
+import type { OverviewBlock } from "@/lib/api";
+import { ha, qty } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 /**
@@ -10,7 +10,7 @@ import { cn } from "@/lib/utils";
  * The block table lists every unit's season totals, but a big section always
  * out-harvests a small one; per hectare is the comparison a manager is after,
  * and a table of totals hides it. One measure at a time on one axis (harvest
- * or labour per ha, switched), sorted so the order is the reading.
+ * or person-days per ha, switched), sorted so the order is the reading.
  */
 
 interface GroupRow {
@@ -18,17 +18,15 @@ interface GroupRow {
   area: number;
   units: number;
   harvest: number;
-  labour: number;
+  personDays: number;
   harvestHa: number;
-  labourHa: number;
+  personDaysHa: number;
 }
 
 const AXIS = { fontSize: 11, fill: "var(--sd-quiet)" };
-const money = (m: Money) => Number(m) || 0;
-
-/** Whether there is anything to compare: some group harvested, or (for who sees pay) paid labour. */
-export function hasGroupFigures(rows: GroupRow[], canSeePay: boolean): boolean {
-  return rows.length > 1 && rows.some((g) => g.harvest > 0 || (canSeePay && g.labour > 0));
+/** Whether there is anything to compare: some group harvested or had approved work. */
+export function hasGroupFigures(rows: GroupRow[]): boolean {
+  return rows.length > 1 && rows.some((g) => g.harvest > 0 || g.personDays > 0);
 }
 
 export function groupRows(blocks: OverviewBlock[]): GroupRow[] {
@@ -37,29 +35,29 @@ export function groupRows(blocks: OverviewBlock[]): GroupRow[] {
   for (const b of blocks) {
     // Count the units that hold the work, not a group that already sums them.
     if (!b.parent || parents.has(b.unit)) continue;
-    const g = by.get(b.parent) ?? { group: b.parent, area: 0, units: 0, harvest: 0, labour: 0, harvestHa: 0, labourHa: 0 };
+    const g = by.get(b.parent) ?? { group: b.parent, area: 0, units: 0, harvest: 0, personDays: 0, harvestHa: 0, personDaysHa: 0 };
     g.area += b.area_ha || 0;
     g.units += 1;
     g.harvest += b.harvest_qty_season || 0;
-    g.labour += money(b.labour_cost_season);
+    g.personDays += b.person_days_season || 0;
     by.set(b.parent, g);
   }
   return [...by.values()]
     .filter((g) => g.area > 0)
-    .map((g) => ({ ...g, harvestHa: g.harvest / g.area, labourHa: g.labour / g.area }));
+    .map((g) => ({ ...g, harvestHa: g.harvest / g.area, personDaysHa: g.personDays / g.area }));
 }
 
 export function GroupComparison({
-  blocks, groupLabel, uom, canSeePay, color,
-}: { blocks: OverviewBlock[]; groupLabel: string; uom: string; canSeePay: boolean; color: string }) {
+  blocks, groupLabel, uom, color,
+}: { blocks: OverviewBlock[]; groupLabel: string; uom: string; color: string }) {
   const rows = useMemo(() => groupRows(blocks), [blocks]);
-  const [measure, setMeasure] = useState<"harvest" | "labour">(() => (rows.some((g) => g.harvest > 0) || !canSeePay ? "harvest" : "labour"));
+  const [measure, setMeasure] = useState<"harvest" | "labour">(() => (rows.some((g) => g.harvest > 0) ? "harvest" : "labour"));
   const [asTable, setAsTable] = useState(false);
-  const key = measure === "harvest" ? "harvestHa" : "labourHa";
+  const key = measure === "harvest" ? "harvestHa" : "personDaysHa";
   const sorted = useMemo(() => [...rows].sort((a, b) => b[key] - a[key]), [rows, key]);
-  const fmt = (v: number) => (measure === "harvest" ? `${qty(v)} ${uom}/ha` : `${kes(v)}/ha`);
+  const fmt = (v: number) => (measure === "harvest" ? `${qty(v)} ${uom}/ha` : `${qty(v, 1)} person-days/ha`);
   const height = Math.max(120, sorted.length * 34 + 24);
-  const options = canSeePay ? (["harvest", "labour"] as const) : (["harvest"] as const);
+  const options = ["harvest", "labour"] as const;
 
   return (
     <div className="flex flex-col gap-3">
@@ -70,7 +68,7 @@ export function GroupComparison({
               <button key={m} type="button" role="radio" aria-checked={measure === m} onClick={() => setMeasure(m)}
                 className={cn("rounded-full px-3 py-1 font-medium transition-colors",
                   measure === m ? "bg-[var(--sd-card)] text-[var(--sd-ink)] shadow-[var(--sd-shadow-1)]" : "text-[var(--sd-muted)] hover:text-[var(--sd-ink)]")}>
-                {m === "harvest" ? "Harvest per ha" : "Labour per ha"}
+                {m === "harvest" ? "Harvest per ha" : "Person-days per ha"}
               </button>
             ))}
           </div>
@@ -82,7 +80,7 @@ export function GroupComparison({
       </div>
 
       {!sorted.some((g) => g[key] > 0) ? (
-        <p className="py-3 text-[13px] text-[var(--sd-muted)]">{measure === "harvest" ? "No harvest recorded this season yet." : "No labour paid this season yet."}</p>
+        <p className="py-3 text-[13px] text-[var(--sd-muted)]">{measure === "harvest" ? "No harvest recorded this season yet." : "No work approved this season yet."}</p>
       ) : asTable ? (
         <div className="overflow-x-auto">
           <table className="w-full min-w-[26rem] text-[12.5px]" data-testid="group-comparison-table">
@@ -92,7 +90,7 @@ export function GroupComparison({
                 <th className="py-1.5 pr-3 text-right font-medium">Area</th>
                 <th className="py-1.5 pr-3 text-right font-medium">Harvest</th>
                 <th className="py-1.5 pr-3 text-right font-medium">Per ha</th>
-                {canSeePay && <th className="py-1.5 pr-3 text-right font-medium">Labour per ha</th>}
+                <th className="py-1.5 pr-3 text-right font-medium">Person-days per ha</th>
               </tr>
             </thead>
             <tbody>
@@ -102,7 +100,7 @@ export function GroupComparison({
                   <td className="py-1.5 pr-3 text-right tabular-nums">{ha(g.area)} ha</td>
                   <td className="py-1.5 pr-3 text-right tabular-nums">{qty(g.harvest)} {uom}</td>
                   <td className="py-1.5 pr-3 text-right tabular-nums">{qty(g.harvestHa)}</td>
-                  {canSeePay && <td className="py-1.5 pr-3 text-right tabular-nums">{kes(g.labourHa)}</td>}
+                  <td className="py-1.5 pr-3 text-right tabular-nums">{qty(g.personDaysHa, 1)}</td>
                 </tr>
               ))}
             </tbody>
@@ -110,7 +108,7 @@ export function GroupComparison({
         </div>
       ) : (
         <div style={{ height }} className="w-full" role="img"
-          aria-label={`${measure === "harvest" ? "Harvest" : "Labour cost"} per hectare by ${groupLabel.toLowerCase()}: ${sorted.map((g) => `${g.group} ${fmt(g[key])}`).join(", ")}`}>
+          aria-label={`${measure === "harvest" ? "Harvest" : "Person-days"} per hectare by ${groupLabel.toLowerCase()}: ${sorted.map((g) => `${g.group} ${fmt(g[key])}`).join(", ")}`}>
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={sorted} layout="vertical" margin={{ top: 0, right: 72, left: 0, bottom: 0 }} barCategoryGap={8}>
               <CartesianGrid horizontal={false} stroke="var(--sd-line-soft)" />

@@ -41,7 +41,7 @@ class TestCycleRequests(IntegrationTestCase):
 			farm_type=[{"farm_type": "Has Blocks"}])
 		cls.crop = _make("Production Section", crop_name="CCR Crop", crop_key="ccr-crop", unit_label="Block", yield_uom="Kg", uses_crop_cycles=1)
 		cls.op = _make("Field Operation", crop=cls.crop.name, operation_name="CCR Weeding",
-			category="Other", work_uom="Kg", default_rate=40)
+			category="Other", work_uom="Kg")
 		cls.item = _make("Item", item_code="CCR Tomato", item_name="CCR Tomato", item_group="All Item Groups",
 			stock_uom="Kg", is_stock_item=1).name
 		cls.protocol = _make("Production Protocol", protocol_name="CCR Proto", crop=cls.crop.name,

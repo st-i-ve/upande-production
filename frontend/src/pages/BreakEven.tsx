@@ -75,7 +75,7 @@ function CostValueChart({ farm, accent }: { farm: BreakEvenFarm; accent: string 
 /**
  * When each block pays back what it cost: setup cost, running cost and harvest value, summed per
  * block and for the farm, with the month the two lines cross (or when they are expected to).
- * It includes labour pay, so it is shown only to people who can see pay.
+ * It is money throughout, so it is shown only to people who can see pay.
  */
 export function BreakEven() {
   const crop = useCurrentCrop();

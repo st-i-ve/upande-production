@@ -17,7 +17,7 @@ import { SearchPicker } from "@/components/ui/search-picker";
 import { Switch } from "@/components/ui/switch";
 import { listOperations } from "@/lib/api";
 import { isError } from "@/lib/frappe";
-import { formatUoms, kes, trimQty } from "@/lib/format";
+import { formatUoms, trimQty } from "@/lib/format";
 import {
   addLabourers,
   getLabourerDetail,
@@ -110,14 +110,13 @@ function HitChart({ detail, operation, accent }: { detail: LabourerDetail; opera
 }
 
 /** One casual labourer in a big modal: KPIs over the period, quantity against the daily target,
- *  per-operation figures, target overrides, roster settings and paid status. */
+ *  per-operation figures, target overrides, and roster settings. */
 export function LabourerDialog({
   crop,
   employee,
   name,
   from,
   to,
-  canPay,
   accent = "#3f7d3a",
   onClose,
   onChanged,
@@ -127,7 +126,6 @@ export function LabourerDialog({
   name: string;
   from: string;
   to: string;
-  canPay: boolean;
   accent?: string;
   onClose: () => void;
   onChanged?: () => void;
@@ -318,10 +316,6 @@ export function LabourerDialog({
                 hint="average day as a share of the target"
               />
               <KpiCard label="Quantity" value={formatUoms(k.qty_by_uom) || "—"} hint="per unit of measure, never added together" />
-              {canPay && <KpiCard label="Pay value" value={kes(k.pay_value)} hint={`${kes(k.paid_value)} paid`} />}
-              {canPay && (
-                <KpiCard label="Unpaid" value={kes(k.unpaid_value)} hint="awaiting payroll" tone={k.unpaid_value ? "warning" : "good"} />
-              )}
             </KpiGrid>
 
             <section className="flex flex-col gap-2">
@@ -347,8 +341,6 @@ export function LabourerDialog({
                         <th className={THR}>Avg / day</th>
                         <th className={THR}>Daily target</th>
                         <th className={THR}>Hit rate</th>
-                        {canPay && <th className={THR}>Pay</th>}
-                        {canPay && <th className={THR}>Unpaid</th>}
                       </tr>
                     </thead>
                     <tbody>
@@ -371,8 +363,6 @@ export function LabourerDialog({
                             )}
                           </td>
                           <td className={TDR}>{o.hit_rate == null ? "—" : `${o.hit_rate}%`}</td>
-                          {canPay && <td className={TDR}>{kes(o.pay_value)}</td>}
-                          {canPay && <td className={TDR}>{kes(o.unpaid_value)}</td>}
                         </tr>
                       ))}
                     </tbody>
@@ -386,7 +376,7 @@ export function LabourerDialog({
                 <div>
                   <h3 className="text-[13px] font-semibold text-[var(--sd-ink)]">Daily targets for {data.employee_name}</h3>
                   <p className="text-[12px] text-[var(--sd-quiet)]">
-                    An operation's default target applies unless you set one here. Targets are a yardstick: pay stays per unit of work.
+                    An operation's default target applies unless you set one here. Targets are a yardstick.
                   </p>
                 </div>
                 {rows.map((r) => {
@@ -486,8 +476,6 @@ export function LabourerDialog({
                         <th className={TH}>Block</th>
                         <th className={THR}>Qty</th>
                         <th className={THR}>Day vs target</th>
-                        {canPay && <th className={THR}>Pay</th>}
-                        {canPay && <th className={TH}>Paid</th>}
                       </tr>
                     </thead>
                     <tbody>
@@ -502,22 +490,6 @@ export function LabourerDialog({
                           <td className={TDR}>
                             <TargetBadge target={w.target} actual={w.day_qty} met={w.target_met} uom={w.target_uom} />
                           </td>
-                          {canPay && <td className={TDR}>{kes(w.pay_value)}</td>}
-                          {canPay && (
-                            <td className={TD}>
-                              <span
-                                className={cn(
-                                  "rounded-full px-2 py-0.5 text-[11.5px] font-medium",
-                                  w.paid === "Paid"
-                                    ? "bg-[var(--sd-pistachio)] text-[var(--sd-ink)]"
-                                    : "bg-[var(--sd-amber-bg)] text-[var(--sd-amber)]",
-                                )}
-                                title={w.payroll_reference ? `Payroll ${w.payroll_reference}${w.paid_on ? ` on ${rowDate(w.paid_on)}` : ""}` : undefined}
-                              >
-                                {w.paid}
-                              </span>
-                            </td>
-                          )}
                         </tr>
                       ))}
                     </tbody>

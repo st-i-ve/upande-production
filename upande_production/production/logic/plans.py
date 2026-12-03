@@ -64,7 +64,7 @@ def _generate_cycle(plan, cy, start, end, existing, skipped, count) -> int:
 		ref, due, operation = item["ref"], item["due_date"], item["operation"]
 		if ref in existing or schedule.legacy_match(legacy, operation, due):
 			continue
-		op = frappe.db.get_value("Field Operation", operation, ["work_uom", "default_rate"], as_dict=True)
+		work_uom = frappe.db.get_value("Field Operation", operation, "work_uom")
 		breaches = rules.check(cycle=cy.name, unit=cy.unit, operation=operation, on_date=due)
 		flag = rules.worst(breaches)
 		if flag == "Block":
@@ -75,7 +75,7 @@ def _generate_cycle(plan, cy, start, end, existing, skipped, count) -> int:
 			continue
 		plan.append("tasks", {
 			"unit": cy.unit, "cycle": cy.name, "operation": operation,
-			"planned_qty": item["planned_qty"], "uom": op.work_uom, "rate": op.default_rate,
+			"planned_qty": item["planned_qty"], "uom": work_uom,
 			"due_date": due, "status": "Open", "protocol_ref": ref, "note": item["note"],
 			"times_per_week": item.get("times_per_week") or 1,
 			"rule_status": flag, "rule_notes": "\n".join(b["message"] for b in breaches) or None,

@@ -56,8 +56,7 @@ def main():
 		"2026-08-03": {"LB-BONDENI 2": 7320.0, "LA9": 3787.5},
 		"2026-08-10": {"LA9": 1893.75},
 	}
-	rows = labour_plan(weeks, block_kg, rates, MODEL, crew_available=6, days_per_week=5,
-					   pay_per_day=500.0)
+	rows = labour_plan(weeks, block_kg, rates, MODEL, crew_available=6, days_per_week=5)
 	w1, w2 = rows
 
 	# 7,320 / 732 = 10 picker-days, 3,787.5 / 378.75 = 10 → 20 over 5 days = 4 pickers.
@@ -66,7 +65,7 @@ def main():
 	assert w1["kg"] == 11108.0 and w1["crates"] == round(11108 / KG_PER_CRATE, 0)
 	# Crew of 6 against 4 needed: two idle, shown as a negative shortfall.
 	assert w1["shortfall"] == -2.0, w1
-	assert w1["wage_cost"] == 10000.0 and w1["cost_per_kg"] == 0.9, w1
+	assert "wage_cost" not in w1 and "cost_per_kg" not in w1, "no pay here: Work Management keeps it"
 	assert w1["pct_kg_measured"] == 100.0
 	assert w1["blocks"][0] == "LB-BONDENI 2", "heaviest block first"
 

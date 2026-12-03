@@ -91,7 +91,7 @@ describe("tick-off", () => {
   it("resends with the reason on Warn", async () => {
     mocked.recordTaskWork.mockResolvedValueOnce(warnEnvelope as never).mockResolvedValueOnce({ task, work: [] });
     const onSaved = vi.fn();
-    render(<TickOffDialog plan="WP-1" task={task} people={[]} canSeePay onClose={() => {}} onSaved={onSaved} />);
+    render(<TickOffDialog plan="WP-1" task={task} people={[]} onClose={() => {}} onSaved={onSaved} />);
     expect(screen.getByTestId("rule-flag")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     fireEvent.change(await screen.findByLabelText("Reason"), { target: { value: "Urgent" } });
@@ -101,9 +101,9 @@ describe("tick-off", () => {
   });
 
   it("disables Log progress when the user cannot log", () => {
-    const { rerender } = render(<TickOffDialog plan="WP-1" task={task} people={[]} canSeePay onClose={() => {}} onSaved={vi.fn()} />);
+    const { rerender } = render(<TickOffDialog plan="WP-1" task={task} people={[]} onClose={() => {}} onSaved={vi.fn()} />);
     expect(screen.getByRole("button", { name: "Log progress" })).toBeEnabled();
-    rerender(<TickOffDialog plan="WP-1" task={task} people={[]} canSeePay canLog={false} onClose={() => {}} onSaved={vi.fn()} />);
+    rerender(<TickOffDialog plan="WP-1" task={task} people={[]} canLog={false} onClose={() => {}} onSaved={vi.fn()} />);
     expect(screen.getByRole("button", { name: "Log progress" })).toBeDisabled();
   });
 });

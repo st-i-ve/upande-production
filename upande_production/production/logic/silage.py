@@ -6,8 +6,8 @@ Where its cost comes from (each read from the records that hold it, never typed 
   from the stock ledger. Diesel issued for a machine allocation is not an input, even if tagged.
 * diesel - submitted Production Asset Allocations whose reference is the cycle (their diesel_cost, the
   value of the allocation's own diesel issue). Read only when that doctype exists on the site.
-* labour - the cycle's activity rows (workers x day rate, else the amount typed in), plus approved
-  Casual Labour Work on the cycle's crop cycle, or on its field during the cycle.
+* labour - the labour cost typed on the cycle's activity rows. Production keeps no pay rates (Work Management
+  does), so casual labour recorded on the field is work, not cost, here.
 
 Submitting the cycle closes it: the costs are frozen on the cycle and a Material Receipt of the silage item
 is posted into the pit warehouse at total cost / ensiled kg. That is the price livestock pays for silage.
@@ -32,10 +32,6 @@ CROPS = ("Maize", "Napier", "Sorghum", "Other")
 
 def setting(field: str):
 	return frappe.db.get_single_value("Upande Production Settings", field)
-
-
-def day_rate_default() -> float:
-	return flt(setting("silage_labour_day_rate"))
 
 
 def has_allocations() -> bool:
@@ -66,7 +62,6 @@ def validate_cycle(doc):
 	doc.pit_warehouse = doc.pit_warehouse or setting("silage_pit_warehouse")
 	if flt(doc.ensiled_kg) < 0:
 		frappe.throw(_("Ensiled kg cannot be negative"), frappe.ValidationError)
-	rate = day_rate_default()
 	start = getdate(doc.start_date) if doc.start_date else None
 	for r in doc.activities or []:
 		if start and r.date and getdate(r.date) < start:
@@ -74,9 +69,7 @@ def validate_cycle(doc):
 				frappe.ValidationError)
 		if r.workers and r.workers < 0:
 			frappe.throw(_("Activity row {0}: workers cannot be negative").format(r.idx), frappe.ValidationError)
-		if r.workers and not flt(r.day_rate) and rate:
-			r.day_rate = rate
-		r.labour_cost = silage_cost.activity_labour(r.workers, r.day_rate, r.labour_cost)
+		r.labour_cost = silage_cost.activity_labour(r.labour_cost)
 	if not doc.title:
 		where = f" - {doc.production_unit}" if doc.production_unit else ""
 		doc.title = f"{doc.crop} silage{where} - {doc.start_date}"
@@ -85,11 +78,6 @@ def validate_cycle(doc):
 
 
 # ---------------------------------------------------------------- cost sources
-
-def window(doc) -> tuple:
-	"""(from, to) dates the cycle covers: start date to the closing date, or to today while open."""
-	return getdate(doc.start_date), getdate(doc.closed_on or today())
-
 
 def _allocation_filter_sql() -> str:
 	"""Diesel issued by a machine allocation is the allocation's cost, never an input."""
@@ -139,33 +127,13 @@ def allocation_rows(name: str) -> list[dict]:
 	return rows
 
 
-def casual_labour_filters(doc) -> dict | None:
-	"""Filters on Casual Labour Work that belong to the cycle, or None when none does."""
-	if not doc.include_casual_labour:
-		return None
-	if doc.crop_cycle:
-		return {"docstatus": 1, "cycle": doc.crop_cycle}
-	if doc.production_unit and doc.start_date:
-		frm, to = window(doc)
-		return {"docstatus": 1, "unit": doc.production_unit, "work_date": ("between", [frm, to])}
-	return None
-
-
-def casual_labour_cost(doc) -> float:
-	filters = casual_labour_filters(doc)
-	if not filters:
-		return 0.0
-	return sum(flt(v) for v in frappe.get_all("Casual Labour Work", filters=filters, pluck="pay_value"))
-
-
 def compute(doc) -> dict:
 	"""The cycle's cost now, from its sources: {cost: {...}, diesel_litres, machine_hours}."""
 	name = doc.name if not doc.is_new() else None
 	inputs = sum(flt(r.amount) for r in input_rows(name))
 	alloc = [r for r in allocation_rows(name) if r["submitted"]]
 	labour = sum(flt(r.labour_cost) for r in doc.activities or [])
-	cost = silage_cost.cycle_cost(inputs=inputs, diesel=sum(flt(r.diesel_cost) for r in alloc), labour=labour,
-		casual_labour=casual_labour_cost(doc))
+	cost = silage_cost.cycle_cost(inputs=inputs, diesel=sum(flt(r.diesel_cost) for r in alloc), labour=labour)
 	return {"cost": cost, "diesel_litres": round(sum(flt(r.diesel_litres) for r in alloc), 3),
 		"machine_hours": round(sum(flt(r.duration_hours) for r in alloc), 2)}
 
@@ -173,15 +141,15 @@ def compute(doc) -> dict:
 def set_costs(doc, c: dict):
 	cost = c["cost"]
 	doc.inputs_cost, doc.diesel_cost, doc.labour_cost = cost["inputs"], cost["diesel"], cost["labour"]
-	doc.casual_labour_cost, doc.total_cost = cost["casual_labour"], cost["total"]
+	doc.total_cost = cost["total"]
 	doc.diesel_litres, doc.machine_hours = c["diesel_litres"], c["machine_hours"]
 	doc.cost_per_kg = silage_cost.cost_per_kg(cost["total"], doc.ensiled_kg) or 0
 
 
 def stored_costs(doc) -> dict:
 	"""The frozen costs of a closed cycle (what the pit receipt was valued at)."""
-	return {"cost": silage_cost.cycle_cost(inputs=doc.inputs_cost, diesel=doc.diesel_cost, labour=doc.labour_cost,
-		casual_labour=doc.casual_labour_cost), "diesel_litres": flt(doc.diesel_litres), "machine_hours": flt(doc.machine_hours)}
+	return {"cost": silage_cost.cycle_cost(inputs=doc.inputs_cost, diesel=doc.diesel_cost, labour=doc.labour_cost),
+		"diesel_litres": flt(doc.diesel_litres), "machine_hours": flt(doc.machine_hours)}
 
 
 # ---------------------------------------------------------------- closing
@@ -342,7 +310,7 @@ def close_cycle(cycle: str, ensiled_kg=None, closed_on=None, silage_item=None, p
 def _mask_labour(cost: dict, can_see_pay: bool) -> dict:
 	if can_see_pay:
 		return cost
-	return {**cost, "labour": None, "casual_labour": None}
+	return {**cost, "labour": None}
 
 
 def cycle_summary(doc, can_see_pay: bool = True) -> dict:
@@ -352,7 +320,7 @@ def cycle_summary(doc, can_see_pay: bool = True) -> dict:
 	kinds = silage_cost.by_kind(cost)
 	if not can_see_pay:
 		for k in kinds:
-			if k["kind"] in ("labour", "casual_labour"):
+			if k["kind"] == "labour":
 				k["amount"] = k["share_pct"] = None
 	return {
 		"name": doc.name, "title": doc.title, "crop": doc.crop, "production_crop": doc.production_crop,
@@ -378,10 +346,8 @@ def cycle_detail(name: str, can_see_pay: bool = True) -> dict:
 	doc = frappe.get_doc(DT, name)
 	out = cycle_summary(doc, can_see_pay)
 	out["notes"] = doc.notes
-	out["include_casual_labour"] = doc.include_casual_labour
 	out["activity_rows"] = [{
 		"name": r.name, "date": r.date, "activity": r.activity, "workers": r.workers,
-		"day_rate": flt(r.day_rate) if can_see_pay else None,
 		"labour_cost": flt(r.labour_cost) if can_see_pay else None, "notes": r.notes,
 	} for r in sorted(doc.activities or [], key=lambda r: (str(r.date), r.idx))]
 	out["inputs"] = input_rows(doc.name)
@@ -413,7 +379,7 @@ def cost_summary(from_date, to_date, can_see_pay: bool = True) -> dict:
 		for c in cycles:
 			c["cost"] = _mask_labour(c["cost"], False)
 			for k in c["by_kind"]:
-				if k["kind"] in ("labour", "casual_labour"):
+				if k["kind"] == "labour":
 					k["amount"] = k["share_pct"] = None
 		totals["cost"] = _mask_labour(totals["cost"], False)
 	return {"from_date": str(frm), "to_date": str(to), "cycles": cycles, "totals": totals}

@@ -411,7 +411,6 @@ export function Blocks() {
         <UnitDrawer
           name={open}
           unitLabel={crop.unit_label}
-          canSeePay={crop.boot.can_see_pay}
           stats={stats.get(open)}
           uom={crop.yield_uom}
           usesCycles={usesCycles}

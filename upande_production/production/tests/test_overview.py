@@ -40,14 +40,15 @@ class TestOverviewExtras(IntegrationTestCase):
 		self.assertEqual(r["upcoming"], [])
 		self.assertEqual(r["pending_approvals"], 0)
 
-	def test_block_rows_and_pay_hidden(self):
+	def test_block_rows_and_person_days(self):
 		_make(
 			"Production Unit", unit_name="OV B1", crop=self.crop2.name, farm=self.farm.name,
 			unit_type="Orchard Block", company=self.company, area_ha=2,
 		)
-		r = api.get_extras(self.crop2.name, False)
+		r = api.get_extras(self.crop2.name)
 		self.assertEqual([b["unit"] for b in r["blocks"]], ["OV B1"])
-		self.assertIsNone(r["trend"][-1]["labour"])
+		self.assertEqual(r["trend"][-1]["person_days"], 0)
+		self.assertNotIn("labour", r["trend"][-1])
 		self.assertIsNone(r["blocks"][0]["last_activity"])
 
 	def _keyed_unit(self, uoms):
@@ -68,17 +69,17 @@ class TestOverviewExtras(IntegrationTestCase):
 			if not frappe.db.exists("UOM", uom):
 				_make("UOM", uom_name=uom)
 			ops.append(_make("Field Operation", crop=self.crop.name, operation_name=f"OV {uom} {unit.name}",
-				category="Other", work_uom=uom, default_rate=10))
+				category="Other", work_uom=uom))
 		return unit, emps, ops, work
 
 	def test_pending_approvals_counts_submissions_not_entries(self):
 		from upande_production.api.overview import get_extras
 
-		before = get_extras(self.crop.name, False)["pending_approvals"]
+		before = get_extras(self.crop.name)["pending_approvals"]
 		unit, emps, ops, work = self._keyed_unit(["Kg"])
 		# three people on one card: one submission waiting, not three entries
 		work.record_unplanned_work(unit.name, ops[0].name, [{"employee": e.name, "qty": 2.1} for e in emps], today())
-		self.assertEqual(get_extras(self.crop.name, False)["pending_approvals"], before + 1)
+		self.assertEqual(get_extras(self.crop.name)["pending_approvals"], before + 1)
 
 	def test_labourer_summary_never_adds_across_uoms(self):
 		from upande_production.production.logic import analytics
@@ -89,14 +90,14 @@ class TestOverviewExtras(IntegrationTestCase):
 		work.record_unplanned_work(unit.name, ops[1].name, [{"employee": emps[0].name, "qty": 309}], d)
 		for n in frappe.get_all("Casual Labour Work", filters={"unit": unit.name}, pluck="name"):
 			frappe.get_doc("Casual Labour Work", n).submit()
-		res = analytics.casual_labourer_summary(self.crop.name, d, d, "unit", True)
+		res = analytics.casual_labourer_summary(self.crop.name, d, d, "unit")
 		row = next(r for r in res["rows"] if r["key"] == unit.name)
 		self.assertNotIn("qty", row)
 		self.assertEqual(row["qty_by_uom"], [{"uom": "Tree", "qty": 309.0}, {"uom": "Hectare", "qty": 6.0}])
 		self.assertNotIn("hours", row)
 		self.assertEqual(row["days"], 1)
 		self.assertIn({"uom": "Tree", "qty": 309.0}, res["total_qty_by_uom"])
-		detail = api.get_casual_labourer_detail_data(self.crop.name, emps[0].name, d, d, True)
+		detail = api.get_casual_labourer_detail_data(self.crop.name, emps[0].name, d, d)
 		self.assertEqual(len(detail["by_day"]), 1)
 		self.assertEqual({u["uom"] for u in detail["by_day"][0]["qty_by_uom"]}, {"Tree", "Hectare"})
 
@@ -105,7 +106,7 @@ class TestOverviewExtras(IntegrationTestCase):
 			"Employee", first_name="OVEmp", gender="Male", date_of_birth="1990-01-01",
 			date_of_joining="2020-01-01", company=self.company,
 		)
-		r = api.get_casual_labourer_detail_data(self.crop.name, emp.name, None, None, False)
+		r = api.get_casual_labourer_detail_data(self.crop.name, emp.name, None, None)
 		self.assertEqual(r["by_day"], [])
 		self.assertEqual(r["recent"], [])
 		self.assertEqual(r["pending_entries"], 0)
@@ -138,4 +139,4 @@ class TestOverviewExtras(IntegrationTestCase):
 		self.assertEqual(len(rows), before)
 		self.assertNotIn("Unplanned", {r["kind"] for r in rows})
 		self.assertEqual(prod.deviations(self.crop.name, *window)["rows"], rows)
-		self.assertEqual(analytics.overview(self.crop.name, False)["tiles"]["deviations"], len(rows))
+		self.assertEqual(analytics.overview(self.crop.name)["tiles"]["deviations"], len(rows))

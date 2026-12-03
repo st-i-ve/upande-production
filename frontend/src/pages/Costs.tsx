@@ -97,7 +97,7 @@ export function Costs() {
     const roots = buildTree(rows ?? []).map((n) => n.row);
     const sum = (f: (r: BlockCostRow) => number) => roots.reduce((t, r) => t + f(r), 0);
     return {
-      labour: sum((r) => r.labour || 0),
+      personDays: sum((r) => r.person_days || 0),
       inputs: sum((r) => r.inputs || 0),
       cost: sum((r) => r.total_cost || 0),
       revenue: sum((r) => r.revenue || 0),
@@ -112,16 +112,16 @@ export function Costs() {
     const w = trend ?? [];
     const pts = (f: (x: CostTrendWeek) => number) => flagCurrentWeek(w.map((x) => ({ week: x.week_start, value: f(x) }))) ?? [];
     return {
-      labour: pts((x) => x.labour ?? 0),
+      personDays: pts((x) => x.person_days ?? 0),
       inputs: pts((x) => x.inputs),
       revenue: pts((x) => x.revenue),
-      margin: pts((x) => x.revenue - (x.labour ?? 0) - x.inputs),
-      perKg: pts((x) => (x.harvest_qty > 0 ? ((x.labour ?? 0) + x.inputs) / x.harvest_qty : 0)),
+      margin: pts((x) => x.revenue - x.inputs),
+      perKg: pts((x) => (x.harvest_qty > 0 ? x.inputs / x.harvest_qty : 0)),
       harvest: pts((x) => x.harvest_qty),
     };
   }, [trend]);
   const perHaSeries = useMemo(
-    () => (totals.area > 0 ? series.labour.map((p, i) => ({ week: p.week, partial: p.partial, value: (p.value + (series.inputs[i]?.value ?? 0)) / totals.area })) : []),
+    () => (totals.area > 0 ? series.inputs.map((p) => ({ week: p.week, partial: p.partial, value: p.value / totals.area })) : []),
     [series, totals.area],
   );
 
@@ -136,7 +136,7 @@ export function Costs() {
     <PageShell
       title={viewLabel("costs", crop)}
       eyebrow={crop.name}
-      description={`Labour, inputs and harvest value for each ${unitWord.toLowerCase()}, rolled up to the ${(crop.parent_unit_label || "group").toLowerCase()}.`}
+      description={`Person-days, inputs and harvest value for each ${unitWord.toLowerCase()}, rolled up to the ${(crop.parent_unit_label || "group").toLowerCase()}.`}
       actions={
         <>
           {groups.length > 0 && (
@@ -179,9 +179,7 @@ export function Costs() {
       )}
 
       <div className="grid grid-cols-2 gap-4 xl:grid-cols-3">
-        {canSeePay && (
-          <KpiCard loading={first} label="Labour" value={kes(totals.labour)} hint="approved work, pay value" series={series.labour} goodDirection="down" />
-        )}
+        <KpiCard loading={first} label="Person-days" value={qty(totals.personDays)} hint="approved work; pay is kept in Work Management" series={series.personDays} />
         {canSeePay && <KpiCard loading={first} label="Inputs" value={kes(totals.inputs)} hint="expense postings on cost centres" series={series.inputs} goodDirection="down" />}
         {canSeePay && <KpiCard loading={first} label="Harvest value" value={kes(totals.revenue)} hint={`${qty(totals.harvest)} ${uom} harvested`} series={series.revenue} goodDirection="up" />}
         {canSeePay && (
@@ -207,7 +205,7 @@ export function Costs() {
               loading={first}
               label={`Cost per ${uom}`}
               value={totals.harvest > 0 ? `KES ${qty(totals.cost / totals.harvest, 2)}` : "—"}
-              hint="labour + inputs per unit harvested"
+              hint="inputs per unit harvested"
               series={series.perKg}
               goodDirection="down"
             />
@@ -266,7 +264,7 @@ export function Costs() {
           <CardHeaderRow>
             <CardHeading>
               <CardTitle>Margin by block</CardTitle>
-              <CardDescription>Revenue less labour and inputs, for each individual block.</CardDescription>
+              <CardDescription>Revenue less inputs, for each individual block.</CardDescription>
             </CardHeading>
           </CardHeaderRow>
           <CardContent className="pt-0">{!rows ? <ChartSkeleton height={220} /> : <MarginChart rows={rows} />}</CardContent>

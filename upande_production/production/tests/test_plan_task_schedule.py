@@ -35,7 +35,7 @@ class TestPlanTaskSchedule(IntegrationTestCase):
 			farm_type=[{"farm_type": "Has Blocks"}])
 		cls.crop = _make("Production Section", crop_name="PTS Crop", crop_key="pts-crop", unit_label="Block", yield_uom="Kg")
 		cls.op = _make("Field Operation", crop=cls.crop.name, operation_name="PTS Weeding",
-			category="Other", work_uom="Kg", default_rate=40)
+			category="Other", work_uom="Kg")
 		cls.u1 = _make("Production Unit", unit_name="PTS B1", crop=cls.crop.name, farm=cls.farm.name,
 			unit_type="Orchard Block", company=cls.company)
 		cls.u2 = _make("Production Unit", unit_name="PTS B2", crop=cls.crop.name, farm=cls.farm.name,
@@ -68,7 +68,7 @@ class TestPlanTaskSchedule(IntegrationTestCase):
 		frappe.set_user("Administrator")
 		plan = plans.get_or_create_plan(self.crop.name, self.farm.name, self.year, self.week)
 		plan.append("tasks", {"unit": self.u1.name, "operation": self.op.name, "planned_qty": 5, "uom": "Kg",
-			"rate": 40, "due_date": self.start, "status": "Open"})
+			"due_date": self.start, "status": "Open"})
 		plan.save()
 		frappe.db.commit()
 		self.plan = plan.name

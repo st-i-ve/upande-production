@@ -80,7 +80,7 @@ class TestDryMatter(IntegrationTestCase):
 
 	def test_blocks_show_plants_replaced(self):
 		op = _make("Field Operation", crop=self.crop.name, operation_name="Gap filling", category="Other",
-			work_uom="Plant", default_rate=1)
+			work_uom="Plant")
 		for qty, st in ((30, "Approved"), (5, "Pending")):
 			w = frappe.get_doc({
 				"doctype": "Casual Labour Work", "work_date": "2026-10-02", "unit": self.unit, "crop": self.crop.name,

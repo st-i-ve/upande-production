@@ -3,7 +3,7 @@
 import frappe
 
 from upande_production.api.envelope import run
-from upande_production.api.production import _can_see_pay, _need
+from upande_production.api.production import _need
 from upande_production.production.logic import analytics
 from upande_production.production.logic.weeks import iso_of
 
@@ -11,10 +11,8 @@ from upande_production.production.logic.weeks import iso_of
 @frappe.whitelist(methods=["POST"])
 @run
 def cost_trend(crop, from_date=None, to_date=None):
-	"""Weekly labour, inputs, harvest value and quantity for the crop over the range (oldest first).
-
-	Labour is None for a viewer without pay access.
-	"""
+	"""Weekly approved person-days, inputs, harvest value and quantity for the crop over the range (oldest
+	first). Labour is work (person-days), not money: production keeps no pay."""
 	_need("Production Unit")
 	frm, to = analytics._range(from_date, to_date)
 	frm = analytics._monday(frm)
@@ -25,17 +23,17 @@ def cost_trend(crop, from_date=None, to_date=None):
 
 	def put(ws, key, v):
 		ws = analytics.getdate(ws)
-		w = weeks.setdefault(ws, {"labour": 0.0, "inputs": 0.0, "revenue": 0.0, "harvest_qty": 0.0})
-		w[key] += float(v or 0)
+		w = weeks.setdefault(ws, {"person_days": 0, "inputs": 0.0, "revenue": 0.0, "harvest_qty": 0.0})
+		w[key] += v if key == "person_days" else float(v or 0)
 
 	if names:
 		for ws, v in frappe.db.sql(
-			"""select date_sub(work_date, interval weekday(work_date) day), sum(pay_value)
+			"""select date_sub(work_date, interval weekday(work_date) day), count(distinct employee, work_date)
 			from `tabCasual Labour Work` where docstatus=1 and unit in %(u)s
 			and work_date between %(f)s and %(t)s group by 1""",
 			{"u": tuple(names), "f": frm, "t": to},
 		):
-			put(ws, "labour", v)
+			put(ws, "person_days", int(v or 0))
 		for ws, q, v in frappe.db.sql(
 			"""select date_sub(harvest_date, interval weekday(harvest_date) day), sum(qty), sum(value)
 			from `tabProduction Harvest` where unit in %(u)s
@@ -54,14 +52,13 @@ def cost_trend(crop, from_date=None, to_date=None):
 		):
 			put(ws, "inputs", v)
 
-	can_pay = _can_see_pay()
 	out = []
 	for ws in sorted(weeks):
 		w = weeks[ws]
 		iso_y, iso_w = iso_of(ws)
 		out.append({
 			"week_start": str(ws), "iso_year": iso_y, "iso_week": iso_w,
-			"labour": round(w["labour"], 2) if can_pay else None,
+			"person_days": w["person_days"],
 			"inputs": round(w["inputs"], 2), "revenue": round(w["revenue"], 2),
 			"harvest_qty": w["harvest_qty"],
 		})

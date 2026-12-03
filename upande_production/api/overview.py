@@ -1,6 +1,6 @@
 """Extra figures for the Overview page: weekly trends, this week by operation,
 upcoming work, recent deviations and per-block activity. Envelope pattern as in
-api/production.py; pay figures are None unless the caller may see pay."""
+api/production.py. Labour is reported as work (person-days, quantities); production keeps no pay."""
 
 from datetime import timedelta
 
@@ -10,7 +10,6 @@ from frappe.utils import getdate, today
 from upande_production.api.envelope import run
 from upande_production.production.logic import analytics
 from upande_production.production.logic.approvals import approval_counts
-from upande_production.production.logic.settings import can_see_pay
 from upande_production.production.logic.units import retired_sql, unit_filter
 from upande_production.production.logic.weeks import iso_of
 
@@ -23,7 +22,7 @@ def _week_label(monday):
 	return f"{y}-W{w:02d}"
 
 
-def _trend(crop, names, pay):
+def _trend(crop, names):
 	"""Oldest-first weekly series for the last TREND_WEEKS ISO weeks, this one included."""
 	this_monday = analytics._monday(getdate(today()))
 	out = []
@@ -33,7 +32,7 @@ def _trend(crop, names, pay):
 		y, w = iso_of(monday)
 		tasks = analytics._week_tasks(crop, y, w)
 		done = sum(1 for k in tasks if k.status == "Done")
-		labour = sum(analytics._labour_by_unit(names, monday, sunday).values())
+		person_days = sum(analytics._labour_by_unit(names, monday, sunday).values())
 		harvest = sum(analytics._harvest_by_unit(names, monday, sunday)[0].values())
 		out.append({
 			"week": _week_label(monday),
@@ -42,7 +41,7 @@ def _trend(crop, names, pay):
 			"done": done,
 			"done_pct": round(done / len(tasks) * 100, 1) if tasks else 0,
 			"deviations": sum(1 for k in tasks if k.deviation in DEVIATION_KINDS),
-			"labour": round(labour, 2) if pay else None,
+			"person_days": person_days,
 			"harvest": round(harvest, 2),
 		})
 	return out
@@ -118,7 +117,7 @@ def _recent_deviations(crop):
 	]
 
 
-def _block_activity(names, pay):
+def _block_activity(names):
 	"""unit -> last work date and 30-day crew, own units only (not rolled up)."""
 	if not names:
 		return {}
@@ -142,11 +141,11 @@ def _block_activity(names, pay):
 	return out
 
 
-def get_extras(crop, pay):
+def get_extras(crop):
 	units = analytics.crop_units(crop)
 	names = [u.name for u in units]
 	cycles = analytics.current_cycles(crop)
-	activity = _block_activity(names, pay)
+	activity = _block_activity(names)
 	t = getdate(today())
 	blocks = []
 	for u in units:
@@ -163,7 +162,7 @@ def get_extras(crop, pay):
 	# Submissions (the cards on the Approvals page), not entries: the same count the sidebar badge shows.
 	pending = next((c["pending"] for c in approval_counts()["crops"] if c["crop"] == crop), 0)
 	return {
-		"trend": _trend(crop, names, pay),
+		"trend": _trend(crop, names),
 		"forecast_weeks": _forecast_weeks(crop),
 		"operations": _operations(crop),
 		"upcoming": [{k: (str(v) if k == "due_date" else v) for k, v in r.items()} for r in _upcoming(crop)],
@@ -177,51 +176,46 @@ def get_extras(crop, pay):
 @run
 def get_overview_extras(crop):
 	frappe.has_permission("Production Unit", "read", throw=True)
-	return get_extras(crop, can_see_pay())
+	return get_extras(crop)
 
 
-def _breakdown(crop, employee, frm, to, key, pay):
+def _breakdown(crop, employee, frm, to, key):
 	data = frappe.db.sql(
-		f"""select {key}, uom, sum(qty), sum(pay_value), count(*)
+		f"""select {key}, uom, sum(qty), count(*)
 		from `tabCasual Labour Work`
 		where docstatus = 1 and crop = %s and employee = %s and work_date between %s and %s and unit not in %s
 		group by {key}, uom order by {key}""",
 		(crop, employee, frm, to, retired_sql()),
 	)
 	grouped = {}
-	for k, uom, qty, pv, n in data:
-		g = grouped.setdefault(str(k), {"uoms": [], "pay": 0.0, "entries": 0})
+	for k, uom, qty, n in data:
+		g = grouped.setdefault(str(k), {"uoms": [], "entries": 0})
 		g["uoms"].append((uom, qty))
-		g["pay"] += float(pv or 0)
 		g["entries"] += n
 	return [
 		{
-			"key": k, "qty_by_uom": analytics.merge_uoms(g["uoms"]),
-			"pay_value": round(g["pay"], 2) if pay else None, "entries": g["entries"],
+			"key": k, "qty_by_uom": analytics.merge_uoms(g["uoms"]), "entries": g["entries"],
 		}
 		for k, g in grouped.items()
 	]
 
 
-def get_casual_labourer_detail_data(crop, employee, from_date, to_date, pay):
+def get_casual_labourer_detail_data(crop, employee, from_date, to_date):
 	frm, to = analytics._range(from_date, to_date)
 	base = unit_filter({"crop": crop, "employee": employee, "work_date": ("between", [frm, to])})
 	recent = frappe.get_all(
 		"Casual Labour Work",
 		filters={**base, "docstatus": 1},
-		fields=["work_date", "unit", "operation", "qty", "uom", "pay_value"],
+		fields=["work_date", "unit", "operation", "qty", "uom"],
 		order_by="work_date desc, creation desc",
 		limit=10,
 	)
-	for w in recent:
-		if not pay:
-			w["pay_value"] = None
 	return {
 		"employee": employee,
 		"employee_name": frappe.db.get_value("Employee", employee, "employee_name") or employee,
-		"by_day": _breakdown(crop, employee, frm, to, "work_date", pay),
-		"by_unit": _breakdown(crop, employee, frm, to, "unit", pay),
-		"by_operation": _breakdown(crop, employee, frm, to, "operation", pay),
+		"by_day": _breakdown(crop, employee, frm, to, "work_date"),
+		"by_unit": _breakdown(crop, employee, frm, to, "unit"),
+		"by_operation": _breakdown(crop, employee, frm, to, "operation"),
 		"recent": recent,
 		"pending_entries": frappe.db.count("Casual Labour Work", {**base, "docstatus": 0, "approval_status": ("in", ("Pending", "Checked"))}),
 	}
@@ -231,4 +225,4 @@ def get_casual_labourer_detail_data(crop, employee, from_date, to_date, pay):
 @run
 def casual_labourer_detail(crop, employee, from_date=None, to_date=None):
 	frappe.has_permission("Casual Labour Work", "read", throw=True)
-	return get_casual_labourer_detail_data(crop, employee, from_date, to_date, can_see_pay())
+	return get_casual_labourer_detail_data(crop, employee, from_date, to_date)

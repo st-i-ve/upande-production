@@ -1,10 +1,9 @@
 /**
  * Typed wrappers for `upande_production.api.approvals`.
  *
- * Supervisors key work in as drafts (`Pending`). A manager approves it (it then counts toward done qty,
- * pay and costs) or sends it back with a note (`Sent Back`); the supervisor fixes it and resubmits.
- * Every function resolves to an `Envelope<T>`; check `isError(r)` first. Pay fields are `null` when the
- * caller lacks pay visibility.
+ * Supervisors key work in as drafts (`Pending`). A manager approves it (it then counts toward done qty)
+ * or sends it back with a note (`Sent Back`); the supervisor fixes it and resubmits. No pay fields:
+ * Work Management prices and pays the work. Every function resolves to an `Envelope<T>`; check `isError(r)` first.
  */
 
 import { call, type Envelope } from "@/lib/frappe";
@@ -14,7 +13,6 @@ const rpc = <T>(name: string, args: Record<string, unknown> = {}): Promise<Envel
   call<T>(PREFIX + name, args);
 
 export type ApprovalStatus = "Pending" | "Approved" | "Sent Back";
-type Money = number | null;
 
 /** One keyed row (a Casual Labour Work draft or approved entry). */
 export interface ApprovalEntry {
@@ -23,12 +21,10 @@ export interface ApprovalEntry {
   employee_name: string | null;
   qty: number;
   uom: string | null;
-  rate: Money;
   target?: number | null;
   target_uom?: string | null;
   day_qty?: number;
   target_met?: boolean | null;
-  pay_value: Money;
   work_date: string;
   approval_status: ApprovalStatus;
   review_note: string | null;
@@ -74,7 +70,6 @@ export interface ApprovalGroup {
   /** Pending for at least `stale_days`. */
   stale: boolean;
   total_qty: number;
-  total_pay: Money;
   /** Worst activity-rule flag over the rows, the rules' messages and the reason the supervisor gave. */
   rule_status?: "OK" | "Warn" | "Block";
   rule_notes?: string | null;

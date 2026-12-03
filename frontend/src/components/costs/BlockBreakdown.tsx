@@ -79,7 +79,7 @@ export function BlockBreakdown({
         ) : (
           <>
             <KpiGrid cols={2}>
-              {canSeePay && <KpiCard label="Total" value={kes(data.totals.total)} hint="labour + inputs + other" goodDirection="down" />}
+              {canSeePay && <KpiCard label="Total" value={kes(data.totals.total)} hint="inputs + other" goodDirection="down" />}
               {canSeePay && <KpiCard label="Per ha" value={data.totals.per_ha != null ? kes(data.totals.per_ha) : "—"} hint="over the block's area" goodDirection="down" />}
               <KpiCard
                 label="ERP budget"
@@ -93,7 +93,7 @@ export function BlockBreakdown({
               />
             </KpiGrid>
 
-            <Section title="Labour by activity" hint="Approved work by casual workers, from their recorded pay.">
+            <Section title="Labour by activity" hint="Approved work by casual workers. Pay is kept in Work Management.">
               {data.labour.length === 0 ? (
                 <Empty>No labour in this period.</Empty>
               ) : (
@@ -103,7 +103,7 @@ export function BlockBreakdown({
                       <th className={TH}>Activity</th>
                       <th className={cn(TH, "text-right")}>Quantity</th>
                       <th className={cn(TH, "text-right")}>Workers</th>
-                      {canSeePay && <th className={cn(TH, "text-right")}>Pay</th>}
+                      <th className={cn(TH, "text-right")}>Person-days</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -112,7 +112,7 @@ export function BlockBreakdown({
                         <td className="px-2 py-2 text-[var(--sd-ink)]">{l.operation_name || l.operation}</td>
                         <td className={cn(TD, "text-right")}>{formatUoms(l.qty_by_uom) || "—"}</td>
                         <td className={cn(TD, "text-right")}>{qty(l.workers)}</td>
-                        {canSeePay && <td className={cn(TD, "text-right")}>{kes(l.pay)}</td>}
+                        <td className={cn(TD, "text-right")}>{qty(l.person_days)}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -179,7 +179,6 @@ export function BlockBreakdown({
                   <tbody>
                     {(
                       [
-                        ["Labour", data.totals.labour],
                         ["Inputs", data.totals.inputs],
                         ["Other", data.totals.other],
                       ] as const

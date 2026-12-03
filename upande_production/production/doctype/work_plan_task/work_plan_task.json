@@ -13,7 +13,6 @@
   "planned_qty",
   "times_per_week",
   "uom",
-  "rate",
   "due_date",
   "supervisor",
   "supervisor_from_plan",
@@ -87,12 +86,6 @@
    "fieldtype": "Link",
    "label": "Uom",
    "options": "UOM"
-  },
-  {
-   "fieldname": "rate",
-   "fieldtype": "Currency",
-   "label": "Rate per Unit",
-   "permlevel": 1
   },
   {
    "fieldname": "due_date",

@@ -39,9 +39,9 @@ class TestRetiredUnits(IntegrationTestCase):
 			farm_type=[{"farm_type": "Has Blocks"}])
 		cls.crop = _make("Production Section", crop_name="RT Crop", crop_key="rt-crop", unit_label="Block", yield_uom="Kg")
 		cls.op = _make("Field Operation", crop=cls.crop.name, operation_name="RT Weeding", category="Other",
-			work_uom="Kg", default_rate=5)
+			work_uom="Kg")
 		cls.cap = _make("Field Operation", crop=cls.crop.name, operation_name="RT Clearing", category="Other",
-			work_uom="Kg", default_rate=5, activity_type="Capital")
+			work_uom="Kg", activity_type="Capital")
 		cls.proto = _make("Production Protocol", protocol_name="RT Proto", version_status="Active", crop=cls.crop.name,
 			key_activities=[{"operation": cls.op.name, "week": 1}])
 		gj = json.dumps({"type": "Feature", "properties": {}, "geometry": {"type": "Polygon",
@@ -56,7 +56,7 @@ class TestRetiredUnits(IntegrationTestCase):
 		cls.y, cls.w = iso_y, iso_w
 		plan = plans.get_or_create_plan(cls.crop.name, cls.farm.name, iso_y, iso_w)
 		for u in (cls.live, cls.gone):
-			plan.append("tasks", {"unit": u, "operation": cls.op.name, "planned_qty": 4, "uom": "Kg", "rate": 5,
+			plan.append("tasks", {"unit": u, "operation": cls.op.name, "planned_qty": 4, "uom": "Kg",
 				"due_date": today(), "status": "Open"})
 		plan.save()
 		monday = _monday(today())
@@ -85,7 +85,7 @@ class TestRetiredUnits(IntegrationTestCase):
 		self.assertEqual(ov["tiles"]["active_cycles"], 1)
 		self.assertEqual(ov["tiles"]["tasks_total"], 1)
 		self.assertEqual(ov["tiles"]["harvest_qty_season"], 10)
-		ex = overview.get_extras(self.crop.name, True)
+		ex = overview.get_extras(self.crop.name)
 		self.assertEqual([b["unit"] for b in ex["blocks"]], [self.live])
 		self.assertEqual({u["unit"] for u in ex["upcoming"]}, {self.live})
 
@@ -187,7 +187,7 @@ class TestRetireClosesOpenWork(IntegrationTestCase):
 		cyc = _make("Production Crop Cycle", unit=u, crop=crop.name, start_date=add_days(today(), -3),
 			protocol=T.proto.name, status="Active")
 		plan = plans.get_or_create_plan(crop.name, farm.name, T.y, T.w)
-		plan.append("tasks", {"unit": u, "operation": T.op.name, "planned_qty": 4, "uom": "Kg", "rate": 5,
+		plan.append("tasks", {"unit": u, "operation": T.op.name, "planned_qty": 4, "uom": "Kg",
 			"due_date": today(), "status": "Open"})
 		plan.save()
 		doc = frappe.get_doc("Production Unit", u)

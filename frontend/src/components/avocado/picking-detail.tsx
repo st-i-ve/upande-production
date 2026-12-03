@@ -1,7 +1,6 @@
 import { BODY_ROW, TD, TDR, TH, THEAD_ROW, THR } from "@/components/blocks/tableStyles";
 import { ScrollTable, STICKY_HEAD } from "@/components/ScrollTable";
 import type { PickingPlan, PlanWeek } from "@/lib/avocado-api";
-import { kes } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { Chip } from "./calendar-grid";
 import { dayMonth, fmtKgTonnes, fmtNum } from "./calendar-format";
@@ -20,7 +19,7 @@ function Stat({ label, value, tone }: { label: string; value: string; tone?: str
   );
 }
 
-export function WeekDetail({ week, canSeePay }: { week: PlanWeek; canSeePay: boolean }) {
+export function WeekDetail({ week }: { week: PlanWeek }) {
   const tone =
     week.status === "short" ? "text-[var(--sd-data-red)]" : week.status === "spare" ? "text-[var(--sd-data-green)]" : undefined;
   return (
@@ -32,8 +31,6 @@ export function WeekDetail({ week, canSeePay }: { week: PlanWeek; canSeePay: boo
         <Stat label="Available" value={week.crew_available ? fmtNum(week.crew_available) : "—"} />
         <Stat label="Crew" value={statusText(week)} tone={tone} />
         <Stat label="Picker days" value={fmtNum(week.picker_days)} />
-        {canSeePay && <Stat label="Wages" value={kes(week.wage_cost)} />}
-        {canSeePay && week.cost_per_kg != null && <Stat label="Per kg" value={`KES ${week.cost_per_kg.toFixed(2)}`} />}
       </div>
       {week.pct_kg_measured != null && (
         <p className="px-5 pb-3 text-[12px] text-[var(--sd-quiet)]">

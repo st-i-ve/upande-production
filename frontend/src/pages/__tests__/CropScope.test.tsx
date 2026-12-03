@@ -55,9 +55,9 @@ const SECTION = {
   section_crops: [crop(X), crop(Y)],
 };
 
-const tiles = { active_cycles: 2, tasks_total: 4, tasks_done: 2, done_pct: 50, deviations: 0, labour_cost_mtd: 0, forecast_next4: 0, committed_next4: 0, harvest_qty_season: 0 };
+const tiles = { active_cycles: 2, tasks_total: 4, tasks_done: 2, done_pct: 50, deviations: 0, person_days_mtd: 0, forecast_next4: 0, committed_next4: 0, harvest_qty_season: 0 };
 const block = (unit: string, field_crop: string | null) => ({
-  unit, unit_type: "Block", parent: null, area_ha: 1, cycle: `CYC-${unit}`, item: null, field_crop, variety: null, tasks_open: 0, labour_cost_season: 0, harvest_qty_season: 10,
+  unit, unit_type: "Block", parent: null, area_ha: 1, cycle: `CYC-${unit}`, item: null, field_crop, variety: null, tasks_open: 0, person_days_season: 0, harvest_qty_season: 10,
 });
 const cycle = (name: string, field_crop: string | null) => ({
   name, title: name, unit: `U-${name}`, item: null, field_crop, cycle_type: "Season", start_date: "2026-02-01", expected_harvest_start: null,

@@ -6,7 +6,7 @@ from frappe.utils import now_datetime
 
 from upande_production.production.logic import settings, teams
 
-REAWAIT_FIELDS = ("unit", "cycle", "operation", "planned_qty", "rate", "uom")
+REAWAIT_FIELDS = ("unit", "cycle", "operation", "planned_qty", "uom")
 
 
 def visible_filter() -> dict:

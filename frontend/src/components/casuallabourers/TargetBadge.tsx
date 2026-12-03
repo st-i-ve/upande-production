@@ -2,7 +2,7 @@ import { cn } from "@/lib/utils";
 import { trimQty } from "@/lib/format";
 
 /** A person's day against their daily target: "42 / 60" with a met / not met colour. Targets are a
- *  yardstick only; pay is per unit of work and is never changed by them. */
+ *  yardstick only. */
 export function TargetBadge({
   target,
   actual,

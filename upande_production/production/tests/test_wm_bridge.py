@@ -2,12 +2,12 @@
 
 The whole chain runs through WM's own screen actions: plan save raises the planner, WM approves it, a tick-off
 puts the crew on an assignment and writes the actuals, WM's approval chain confirms (or returns) them and the
-result comes back onto Casual Labour Work, and so does a paid run.
+result comes back onto Casual Labour Work. Rates and pay are WM's: production sends no rate and keeps no pay.
 
 WM commits in places (adding crew), and a planner raised for a refused tick-off is committed on purpose, so the
 fixtures are committed and removed in tearDownClass. The payment step needs HR payroll (salary structure, slip)
 to happen for real; here a run is built the way WM's send leaves it and marked paid with WM's own stamping
-helpers (what its Salary Slip handler calls), then synced back.
+helpers (what its Salary Slip handler calls): production only stops watching work WM has paid.
 """
 
 import frappe
@@ -22,6 +22,7 @@ from upande_production.production.tests.labour_mode import current_labour_mode, 
 
 WM = "work_management" in frappe.get_installed_apps()
 REASON = "test: no scanner on this farm"
+PAYMENT = "Work Management Payment"
 APPROVE = {"Pending Farm Manager": "act_fm_approve", "Pending HR Head": "act_hr_approve", "Pending GM": "act_gm_approve"}
 
 
@@ -67,7 +68,7 @@ class TestWMBridge(IntegrationTestCase):
 		cls.crop = _make("Production Section", crop_name=f"WMB Crop {tag}", crop_key=f"wmb-{tag.lower()}",
 			unit_label="Block", yield_uom="Kg")
 		cls.op = _make("Field Operation", crop=cls.crop.name, operation_name=f"WMB Weeding {tag}", category="Other",
-			work_uom="Kg", default_rate=40, daily_target=10)
+			work_uom="Kg", daily_target=10)
 		cls.unit = _make("Production Unit", unit_name=f"WMB-{tag}", crop=cls.crop.name, farm=cls.farm.name,
 			unit_type="Orchard Block", company=cls.company, warehouse=cls.wh.name)
 		cls.wh2 = _make("Warehouse", warehouse_name=f"WMB Block2 {tag}", company=cls.company, custom_farm=cls.farm.name)
@@ -80,6 +81,8 @@ class TestWMBridge(IntegrationTestCase):
 			custom_farm=cls.farm.name) for i in range(3)]
 		# the activity, and the approved budget WM's planner draws on
 		cls.task = wm_bridge.task_for(cls.op.name, cls.farm.name)
+		# the rate is WM's: set on its activity the way WM's own rate screen does (production sends none)
+		frappe.db.set_value("Task", cls.task, "custom_rate", 40, update_modified=False)
 		cls.week = iso_of(today())
 		start, end = iso_week_bounds(*cls.week)
 		cls.mp = _make("Work Management Master Plan", farm=cls.farm.name, period_from=add_days(start, -7),
@@ -97,10 +100,10 @@ class TestWMBridge(IntegrationTestCase):
 		planners = frappe.get_all(wm_bridge.PLANNER, filters={"farm": cls.farm.name}, pluck="name")
 		assigners = frappe.get_all(wm_bridge.ASSIGNER, filters={"planner_request": ("in", planners or [""])}, pluck="name")
 		actuals = frappe.get_all(wm_bridge.ACTUALS, filters={"assignment": ("in", assigners or [""])}, pluck="name")
-		payments = frappe.get_all(wm_bridge.PAYMENT, filters={"farm": cls.farm.name}, pluck="name")
+		payments = frappe.get_all(PAYMENT, filters={"farm": cls.farm.name}, pluck="name")
 		_drop("Casual Labour Work", work_rows)
 		_drop("Production Work Plan", plans)
-		for dt, names in ((wm_bridge.PAYMENT, payments), (wm_bridge.ACTUALS, actuals), (wm_bridge.ASSIGNER, assigners),
+		for dt, names in ((PAYMENT, payments), (wm_bridge.ACTUALS, actuals), (wm_bridge.ASSIGNER, assigners),
 				(wm_bridge.PLANNER, planners), ("Work Management Master Plan", [cls.mp.name])):
 			_drop(dt, names)
 		_drop("Task", frappe.get_all("Task", filters={"project": cls.project.name}, pluck="name"))
@@ -121,7 +124,7 @@ class TestWMBridge(IntegrationTestCase):
 		year, wk = week or self.week
 		plan = frappe.get_doc({"doctype": "Production Work Plan", "crop": self.crop.name, "farm": self.farm.name,
 			"plan_year": year, "plan_week": wk, "tasks": [{"unit": (unit or self.unit).name,
-				"operation": self.op.name, "planned_qty": qty, "uom": "Kg", "rate": 40, "due_date": today(),
+				"operation": self.op.name, "planned_qty": qty, "uom": "Kg", "due_date": today(),
 				"status": "Open"}]})
 		plan.insert()
 		frappe.db.commit()
@@ -222,25 +225,16 @@ class TestWMBridge(IntegrationTestCase):
 		for n in res["work"]:
 			d = frappe.get_doc("Casual Labour Work", n)
 			self.assertEqual((d.docstatus, d.approval_status), (1, "Approved"))
-			self.assertEqual(d.pay_value, 320)
-			self.assertEqual(d.paid, "Unpaid")
+			self.assertFalse({"rate", "pay_value", "paid"} & set(d.as_dict()))  # pay stays in WM
 		self.assertEqual(frappe.db.get_value("Work Plan Task", row.name, "done_qty"), 16)
+		# approved but unpaid: WM may still reverse it, so production keeps watching
+		self.assertIn(actuals, wm_bridge.open_actuals())
 
-		# paid in WM -> paid in production
-		pay = self._paid_run(actuals, res["work"])
+		# paid in WM -> nothing to watch any more; the work itself is unchanged
+		self._paid_run(actuals, res["work"])
+		self.assertNotIn(actuals, wm_bridge.open_actuals())
 		for n in res["work"]:
-			self.assertEqual(frappe.db.get_value("Casual Labour Work", n, ["paid", "payroll_reference"]),
-				("Paid", pay))
-			self.assertTrue(frappe.db.get_value("Casual Labour Work", n, "paid_on"))
-
-		# payroll withdraws the slip -> back to unpaid
-		from work_management.api.payment import _revert_payment_to_unpaid
-
-		_revert_payment_to_unpaid(pay)
-		wm_bridge.defer(payments=[pay])  # what on_salary_slip queues for the slip's runs
-		wm_bridge.flush()
-		for n in res["work"]:
-			self.assertEqual(frappe.db.get_value("Casual Labour Work", n, "paid"), "Unpaid")
+			self.assertEqual(frappe.db.get_value("Casual Labour Work", n, "docstatus"), 1)
 		frappe.db.commit()
 
 	def _paid_run(self, actuals, names):
@@ -248,7 +242,7 @@ class TestWMBridge(IntegrationTestCase):
 		from work_management.api.payment import _stamp_actuals_paid_for_payment
 
 		rows = frappe.get_all("Work Actuals Employee", filters={"parent": actuals}, fields=["name", "employee", "amount"])
-		pay = frappe.get_doc({"doctype": wm_bridge.PAYMENT, "run_title": "WMB test", "farm": self.farm.name,
+		pay = frappe.get_doc({"doctype": PAYMENT, "run_title": "WMB test", "farm": self.farm.name,
 			"company": self.company, "payroll_date": today(), "period_from": today(), "period_to": today(),
 			"workflow_state": "Unpaid", "amount": sum(r.amount for r in rows),
 			"lines": [{"actuals": actuals, "employee": r.employee, "amount": r.amount} for r in rows]})
@@ -256,12 +250,9 @@ class TestWMBridge(IntegrationTestCase):
 		pay.insert()
 		for r in rows:
 			frappe.db.set_value("Work Actuals Employee", r.name, "payment_ref", pay.name, update_modified=False)
-		frappe.db.set_value(wm_bridge.PAYMENT, pay.name, {"workflow_state": "Paid", "accounts_approval_date": today()},
+		frappe.db.set_value(PAYMENT, pay.name, {"workflow_state": "Paid", "accounts_approval_date": today()},
 			update_modified=False)
 		_stamp_actuals_paid_for_payment(pay.name)
-		# the document event fires on the run, and the sync waits for the commit
-		wm_bridge.on_wm_payment(pay)
-		self.assertIn(wm_bridge.flush, frappe.db.before_commit._functions)
 		frappe.db.commit()
 		return pay.name
 
@@ -285,11 +276,11 @@ class TestWMBridge(IntegrationTestCase):
 			self._drop_plan(plan)
 			frappe.db.commit()
 
-	def test_builtin_pay_runs_refused(self):
-		for fn, args in ((labourpay.new_pay_run, {}), (labourpay.approve_pay_run, {"name": "x"}),
-				(labourpay.mark_pay_run_paid, {"name": "x"}), (labourpay.refresh_pay_run, {"name": "x"})):
-			out = fn(**args)
-			self.assertIn("Work Management", out.get("error") or "", fn.__name__)
+	def test_activity_carries_no_rate_from_production(self):
+		self.assertEqual(wm_bridge.task_terms(self.op.name), {"custom_daily_target": 10, "custom_uom": "Kg"})
+		# a rate WM set on its activity is left alone when production syncs the activity again
+		wm_bridge.task_for(self.op.name, self.farm.name)
+		self.assertEqual(frappe.db.get_value("Task", self.task, "custom_rate"), 40)
 
 	def test_status(self):
 		st = labourpay.wm_bridge_status()

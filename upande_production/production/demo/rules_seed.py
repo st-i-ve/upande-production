@@ -15,7 +15,7 @@ ONLY_IN = "Only in stage"
 
 DEMO = {
 	# extra operations the rules need (crop, name, uom, rate, category)
-	"operations": [("Fruits & Vegetables", "Earthing Up", "Bed", 30, "Other")],
+	"operations": [("Fruits & Vegetables", "Earthing Up", "Bed", "Other")],
 	"rules": [
 		# pre-harvest intervals for spraying
 		{"crop": "Avocado", "category": "Spraying", "type": BEFORE, "days": 21, "enforcement": "Block",
@@ -52,12 +52,12 @@ DEMO = {
 
 
 def _ensure_operations():
-	for crop, name, uom, rate, cat in DEMO["operations"]:
+	for crop, name, uom, cat in DEMO["operations"]:
 		if not frappe.db.exists("Production Section", crop):
 			continue
 		if not frappe.db.exists("Field Operation", {"crop": crop, "operation_name": name}):
 			frappe.get_doc({"doctype": "Field Operation", "crop": crop, "operation_name": name,
-				"category": cat, "work_uom": uom, "default_rate": rate, "is_harvest": 0}).insert(ignore_permissions=True)
+				"category": cat, "work_uom": uom, "is_harvest": 0}).insert(ignore_permissions=True)
 
 
 def _varieties(crop, product):

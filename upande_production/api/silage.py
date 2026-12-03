@@ -9,7 +9,7 @@ Consumers:
   "cycles": [cycle with cost by kind, ensiled_kg, cost_per_kg], "totals": {cost, ensiled_kg, cost_per_kg, cycles}}
 
 A cycle: {name, title, crop, production_crop, production_unit, crop_cycle, status, docstatus, start_date,
-closed_on, pit_warehouse, silage_item, ensiled_kg, cost: {inputs, diesel, labour, casual_labour, total},
+closed_on, pit_warehouse, silage_item, ensiled_kg, cost: {inputs, diesel, labour, total},
 by_kind: [{kind, label, amount, share_pct}], cost_per_kg, diesel_litres, machine_hours, receipt_stock_entry,
 activities}.
 """
@@ -24,7 +24,7 @@ from upande_production.production.logic.settings import can_see_pay
 
 DT = silage.DT
 EDITABLE = ("title", "crop", "production_crop", "production_unit", "crop_cycle", "status", "start_date",
-	"pit_warehouse", "silage_item", "ensiled_kg", "include_casual_labour", "notes")
+	"pit_warehouse", "silage_item", "ensiled_kg", "notes")
 
 
 def _need(doctype=DT, ptype="read"):
@@ -100,7 +100,6 @@ def _options() -> dict:
 			order_by="name asc"),
 		"input_warehouse": silage.setting("silage_input_warehouse"),
 		"pit_warehouse": silage.setting("silage_pit_warehouse"),
-		"day_rate": silage.day_rate_default() if can_see_pay() else None,
 	}
 
 
@@ -151,8 +150,8 @@ def save_silage_cycle(data):
 
 @frappe.whitelist(methods=["POST"])
 @run
-def add_silage_activity(cycle, date, activity, workers=None, day_rate=None, labour_cost=None, notes=None):
-	"""Append one activity row to a draft cycle. Labour is workers x day rate (rate defaults from settings)."""
+def add_silage_activity(cycle, date, activity, workers=None, labour_cost=None, notes=None):
+	"""Append one activity row to a draft cycle: who worked (head count) and, when known, its labour cost."""
 	_need(ptype="write")
 	doc = frappe.get_doc(DT, cycle)
 	if doc.docstatus != 0:
@@ -160,8 +159,7 @@ def add_silage_activity(cycle, date, activity, workers=None, day_rate=None, labo
 	pay = can_see_pay()
 	doc.append("activities", {
 		"date": date, "activity": activity, "workers": int(flt(workers)) if workers not in (None, "") else None,
-		# a user who cannot see pay cannot set it either: the settings rate applies
-		"day_rate": flt(day_rate) if pay and day_rate not in (None, "") else None,
+		# a user who cannot see labour cost cannot set it either
 		"labour_cost": flt(labour_cost) if pay and labour_cost not in (None, "") else None,
 		"notes": notes,
 	})

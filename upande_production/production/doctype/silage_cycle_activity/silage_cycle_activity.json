@@ -31,15 +31,7 @@
    "label": "Workers",
    "in_list_view": 1,
    "columns": 1,
-   "description": "People on the job that day. With a day rate, labour is workers x day rate."
-  },
-  {
-   "fieldname": "day_rate",
-   "fieldtype": "Currency",
-   "label": "Day Rate",
-   "in_list_view": 1,
-   "columns": 1,
-   "description": "Defaults to the Silage Labour Day Rate in Upande Production Settings."
+   "description": "People on the job that day."
   },
   {
    "fieldname": "labour_cost",
@@ -47,7 +39,7 @@
    "label": "Labour Cost",
    "in_list_view": 1,
    "columns": 2,
-   "description": "Workers x day rate, or the amount paid when there is no head count."
+   "description": "Labour cost of the activity, when known."
   },
   {
    "fieldname": "notes",
@@ -62,7 +54,6 @@
   "date",
   "activity",
   "workers",
-  "day_rate",
   "labour_cost",
   "notes"
  ],

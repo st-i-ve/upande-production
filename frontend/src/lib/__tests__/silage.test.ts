@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  activityLabour,
   closeProblems,
   costPerKg,
   inputPayload,
@@ -13,19 +12,6 @@ import {
   statusTone,
 } from "@/lib/silage";
 import type { InputRow, PitStockRow } from "@/lib/silage-api";
-
-describe("activityLabour", () => {
-  it("is workers x day rate when both are given", () => {
-    expect(activityLabour(6, 400, 999)).toBe(2400);
-    expect(activityLabour("3", "350.5", "")).toBe(1051.5);
-  });
-  it("falls back to the typed amount", () => {
-    expect(activityLabour("", 400, 1500)).toBe(1500);
-    expect(activityLabour(5, null, "700")).toBe(700);
-    expect(activityLabour(null, null, -10)).toBe(0);
-    expect(activityLabour(null, null, "abc")).toBe(0);
-  });
-});
 
 describe("costPerKg / perKgLabel", () => {
   it("divides only when kilos are ensiled", () => {
