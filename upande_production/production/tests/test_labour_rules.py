@@ -192,6 +192,9 @@ class TestLabourRules(IntegrationTestCase):
 
 	def test_connected_labour_entry_steps_aside(self):
 		"""Connected: unplanned work, work rows and attendance are refused with the pointer (WM faked as present)."""
+		# the API envelope below rolls back on its refusal; settle earlier tests' clean-up first so the rollback
+		# cannot bring back a row they deleted
+		frappe.db.commit()
 		before = frappe.db.count("Casual Labour Work", {"employee": self.emps[0].name, "work_date": today()})
 		_set(labour_mode="Work Management")
 		self.addCleanup(_set, labour_mode="Built-in")
