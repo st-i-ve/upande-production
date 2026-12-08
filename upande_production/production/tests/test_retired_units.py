@@ -134,42 +134,59 @@ class TestRetiredUnits(IntegrationTestCase):
 		counts = self._call(mobile.productionListWeekPlans, args)["plans"]
 		self.assertEqual(next(p for p in counts if p["plan_week"] == self.w)["tasks_total"], 1)
 
+	def _as_model_section(self):
+		"""RT Crop carries the tree yield model's settings, so load_model(RT Crop) answers (rolled back)."""
+		from upande_production.api.avocado_model import REQUIRED_CROP_FIELDS
+
+		frappe.db.set_value("Production Section", self.crop.name, {f: 1 for f, _l in REQUIRED_CROP_FIELDS})
+
 	def test_avocado_blocks_of_a_retired_unit_are_hidden(self):
 		from upande_production.api import avocadoapi
 
-		code = "RTAVO1"
-		frappe.db.set_value("Production Unit", self.gone, "avocado_block_code", code)
-		_make("Avocado Yield Block", block_code=code, farm="RT Farm", variety="Hass", status="Active", area_ha=2,
-			total_trees=100, live_trees=100, bearing_trees=100, planting_year=2018)
-		self.assertIn(code, avocadoapi.retired_codes())
-		rows, _src = avocadoapi._read_blocks()
-		self.assertNotIn(code, {r["name"] for r in rows})
-		self.assertNotIn(code, {b["name"] for b in avocadoapi.get_blocks()})
+		self._as_model_section()
+		frappe.db.set_value("Production Unit", self.gone, {"avocado_block_code": "RTAVO1", "plant_count": 100})
+		blocks, _unsized = avocadoapi._unit_blocks(self.crop.name)
+		self.assertNotIn("RTAVO1", {b["name"] for b in blocks})
+		self.assertNotIn(self.gone, [u.name for u in avocadoapi.section_units(self.crop.name)])
 		frappe.db.set_value("Production Unit", self.gone, "status", "Active")
-		rows, _src = avocadoapi._read_blocks()
-		self.assertIn(code, {r["name"] for r in rows})
-		frappe.db.set_value("Production Unit", self.gone, "status", "Retired")
+		try:
+			blocks, _unsized = avocadoapi._unit_blocks(self.crop.name)
+			self.assertIn("RTAVO1", {b["name"] for b in blocks})
+		finally:
+			frappe.db.set_value("Production Unit", self.gone, "status", "Retired")
 
-	def test_live_unit_whose_code_has_no_block_row_is_reported(self):
-		# Regression (Mutara, 2026-12): the block master held only the retired units' codes; the live units had
-		# new codes, so the tree model answered with no blocks and said nothing.
+	def test_live_unit_is_sized_from_its_cycles_then_unit_then_master(self):
+		# Regression (Mutara, 2026-12): the block master held only the retired units' codes, so the tree model
+		# answered with no blocks. It now sizes the live units from their cycles and plant counts.
 		from upande_production.api import avocadoapi
 
+		self._as_model_section()
 		frappe.db.set_value("Production Unit", self.gone, "avocado_block_code", "RTOLD1")
-		frappe.db.set_value("Production Unit", self.live, "avocado_block_code", "RTNEW1")
+		frappe.db.set_value("Production Unit", self.live, {"avocado_block_code": "RTNEW1", "plant_count": 0})
 		_make("Avocado Yield Block", block_code="RTOLD1", farm="RT Farm", variety="Hass", status="Active", area_ha=2,
 			total_trees=100, live_trees=100, bearing_trees=100, planting_year=2018)
-		rows, src = avocadoapi._read_blocks()
-		names = {r["name"] for r in rows}
-		self.assertNotIn("RTOLD1", names)  # the retired block stays hidden
-		units = avocadoapi.section_units(self.crop.name)
-		self.assertEqual([u.name for u in units], [self.live])
-		issues = avocadoapi.block_coverage(units, names, src)
-		self.assertEqual([(i["unit"], i["block"], i["issue"]) for i in issues], [(self.live, "RTNEW1", "no block master row")])
+		cycle = frappe.db.get_value("Production Crop Cycle", {"unit": self.live})
+		frappe.db.set_value("Production Crop Cycle", cycle, "plant_count", 0)
+
+		def sized():
+			blocks, unsized = avocadoapi._unit_blocks(self.crop.name)
+			return {b["unit"]: b for b in blocks}, [(u["unit"], u["block"], u["issue"]) for u in unsized]
+
+		by, unsized = sized()
+		self.assertNotIn(self.gone, by)  # the retired unit's master row stays hidden
+		self.assertEqual(unsized, [(self.live, "RTNEW1", "no tree count")])
 		_make("Avocado Yield Block", block_code="RTNEW1", farm="RT Farm", variety="Hass", status="Active", area_ha=2,
-			total_trees=100, live_trees=100, bearing_trees=100, planting_year=2018)
-		rows, src = avocadoapi._read_blocks()
-		self.assertEqual(avocadoapi.block_coverage(units, {r["name"] for r in rows}, src), [])
+			total_trees=80, live_trees=80, bearing_trees=75, planting_year=2018)
+		by, unsized = sized()
+		self.assertEqual((by[self.live]["source"], by[self.live]["live_trees"], unsized), ("Avocado Yield Block", 80, []))
+		frappe.db.set_value("Production Unit", self.live, "plant_count", 90)
+		by, _ = sized()
+		self.assertEqual((by[self.live]["source"], by[self.live]["live_trees"], by[self.live]["planting_year"]),
+			("unit", 90, 2018))
+		frappe.db.set_value("Production Crop Cycle", cycle, {"plant_count": 120, "planting_date": "2017-03-01"})
+		by, _ = sized()
+		self.assertEqual((by[self.live]["source"], by[self.live]["live_trees"], by[self.live]["planting_year"],
+			by[self.live]["area_ha"]), ("cycles", 120, 2017, 2))
 
 
 class TestRetireClosesOpenWork(IntegrationTestCase):

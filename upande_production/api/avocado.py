@@ -120,9 +120,8 @@ def _round(v, n=0):
 
 
 def _all_farms():
-	source = avocadoapi._block_source()
-	rows = avocadoapi._live(frappe.get_all(source, fields=["name", "farm"], limit_page_length=0), "name")
-	return sorted({r.farm for r in rows if r.farm})
+	rows = avocadoapi._read_blocks()[0]
+	return sorted({r.get("farm") for r in rows if r.get("farm")})
 
 
 def _monday(d=None):
@@ -612,10 +611,7 @@ def _timeline(ctx, season, cohorts, minimum):
 
 def _map(ctx):
 	"""Surveyed block boundaries, joined to the forecast. Boundaries are optional."""
-	source = avocadoapi._block_source()
-	meta = frappe.get_all(source, fields=["name", "block_code", "farm", "area_ha", "centroid_lat",
-										  "centroid_lon", "mapped_area_m2", "geojson"],
-						  limit_page_length=0)
+	meta = avocadoapi.block_outlines()
 	blocks, missing = [], 0
 	for b in meta:
 		if b["name"] not in ctx.names:
@@ -1226,7 +1222,7 @@ def save_manual_forecast(orchard_block, expected_kg, season=None, crop="Whole Se
 	kg = _num(expected_kg)
 	if not orchard_block or kg is None or kg < 0:
 		frappe.throw("Give the block and the expected kilograms.")
-	if not frappe.db.exists(avocadoapi._block_source(), orchard_block):
+	if not avocadoapi.block_row(orchard_block):
 		frappe.throw(f"There is no block {orchard_block}.")
 	season = cint(season) or getdate(nowdate()).year
 	crop = crop if crop in ("Whole Season", "Early", "Late") else "Whole Season"

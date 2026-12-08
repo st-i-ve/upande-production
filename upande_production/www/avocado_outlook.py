@@ -1,7 +1,7 @@
 import frappe
 
 from upande_production.api import avocado_model
-from upande_production.api.avocadoapi import _block_source, is_on_year, primary_variety
+from upande_production.api.avocadoapi import _read_blocks, is_on_year, primary_variety
 
 
 def get_context(context):
@@ -34,8 +34,7 @@ def get_years(section=None):
 	years are on.
 	"""
 	model = avocado_model.load_model()
-	primary = primary_variety(frappe.get_all(_block_source(), fields=["variety", "bearing_trees"],
-											 limit_page_length=0), model)
+	primary = primary_variety(_read_blocks()[0], model)
 	rows = frappe.db.sql(
 		"""select year, sum(kg_harvested) as kg, count(distinct block_code) as blocks
 		   from `tabAvocado Yield History`

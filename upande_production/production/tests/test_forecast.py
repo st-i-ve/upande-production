@@ -186,6 +186,58 @@ class TestPlanCycle(unittest.TestCase):
 		self.assertEqual((rows[0]["override_qty"], rows[0]["note"], rows[0]["generated_qty"]), (5, "hail", 12))
 
 
+class TestTreeModelBlocks(unittest.TestCase):
+	"""The tree model's blocks from Production Units and cycles (avocadoapi.blocks_from_units), pure."""
+
+	MODEL = {"varieties": {"Hass": {"name": "Hass", "curve": [(0, 2, 0.0), (3, 99, 40.0)], "off_factor": None,
+		"on_years_even": False, "late_share": None, "dm_min": 24}, "Fuerte": {"name": "Fuerte",
+		"curve": [(0, 3, 0.0), (4, 99, 30.0)], "off_factor": None, "on_years_even": False, "late_share": None,
+		"dm_min": 24}}}
+
+	def test_units_and_cycles_size_the_blocks(self):
+		from upande_production.api.avocadoapi import blocks_from_units
+
+		units = [
+			{"name": "U1", "avocado_block_code": "C1", "farm": "F", "area_ha": 2, "plant_count": 999},
+			{"name": "U2", "avocado_block_code": None, "farm": "F", "area_ha": 1, "plant_count": 50},
+			{"name": "U3", "avocado_block_code": "OLD3", "farm": "F", "area_ha": 1, "plant_count": 0},
+			{"name": "U4", "avocado_block_code": "C4", "farm": "F", "area_ha": 1, "plant_count": 0},
+			{"name": "U5", "avocado_block_code": "C5", "farm": "F", "area_ha": 1, "plant_count": 0},
+		]
+		cycles = [
+			{"name": "H1", "unit": "U1", "variety": "Hass", "plant_count": 100, "planting_date": None},
+			{"name": "F1", "unit": "U1", "variety": "Fuerte", "plant_count": 20, "planting_date": "2023-03-01"},
+			{"name": "H5", "unit": "U5", "variety": "Hass", "plant_count": 40, "planting_date": "2025-04-01"},
+		]
+		masters = {"U2": {"name": "U2", "variety": "Hass", "planting_year": 2019},
+			"OLD3": {"name": "OLD3", "variety": "Hass", "planting_year": 2015, "live_trees": 70, "bearing_trees": 66}}
+		blocks, unsized = blocks_from_units(units, cycles, masters, self.MODEL, "2026-06-01", "Avocado Yield Block")
+		by = {b["unit"]: b for b in blocks}
+		u1 = by["U1"]
+		# the cycles' trees, not the unit's own figure; Hass shares its sibling's planting date (2023: age 3 bears,
+		# Fuerte at 3 does not yet)
+		self.assertEqual((u1["name"], u1["live_trees"], u1["bearing_trees"], u1["variety"], u1["planting_year"],
+			u1["source"]), ("C1", 100 + 20, 100, "Hass, Fuerte", 2023, "cycles"))
+		self.assertEqual(u1["trees_per_ha"], 60)
+		# a unit with a plant count and no cycle: the master only fills what the unit lacks
+		self.assertEqual((by["U2"]["name"], by["U2"]["live_trees"], by["U2"]["bearing_trees"], by["U2"]["source"]),
+			("U2", 50, 50, "unit"))
+		# no cycle plants and no plant count: the old master row stands in
+		self.assertEqual((by["U3"]["source"], by["U3"]["bearing_trees"]), ("Avocado Yield Block", 66))
+		# planted 2025: no bearing trees in 2026
+		self.assertEqual(by["U5"]["bearing_trees"], 0)
+		self.assertEqual([(u["unit"], u["issue"]) for u in unsized], [("U4", "no tree count")])
+		blocks, _ = blocks_from_units(units[4:], cycles, {}, self.MODEL, "2028-06-01")
+		self.assertEqual(blocks[0]["bearing_trees"], 40)  # 3 years old in 2028: bearing
+
+	def test_yield_sample_per_tree(self):
+		from upande_production.api.avocadoapi import yield_sample_per_tree
+
+		self.assertEqual(yield_sample_per_tree({"sample_basis": "Trees", "sample_size": 10, "sampled_yield": 300, "uom": "Kg"}), 30)
+		self.assertIsNone(yield_sample_per_tree({"sample_basis": "Square Metres", "sample_size": 10, "sampled_yield": 300}))
+		self.assertIsNone(yield_sample_per_tree({"sample_basis": "Plants", "sample_size": 10, "sampled_yield": 300, "uom": "Stems"}))
+
+
 class TestGenerate(IntegrationTestCase):
 	"""Writes real forecasts; the class rolls back."""
 

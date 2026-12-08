@@ -111,10 +111,10 @@ def save_readings(readings, orchard_block=None, planting_area=None, week_number=
 	minimum = model["dm_min"]
 	if orchard_block:
 		try:
-			from upande_production.api.avocadoapi import _block_source
+			from upande_production.api.avocadoapi import block_row
 
-			planting_year, variety = frappe.db.get_value(_block_source(), orchard_block,
-														 ["planting_year", "variety"])
+			b = block_row(orchard_block) or {}
+			planting_year, variety = b.get("planting_year"), b.get("variety")
 			minimum = avocado_model.dm_min_for(model, variety)
 		except Exception:
 			planting_year = None

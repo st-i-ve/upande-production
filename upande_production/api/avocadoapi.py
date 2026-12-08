@@ -27,6 +27,8 @@
 #      forecast apart and reported apart, because adding a forecast to a crop that
 #      has already been delivered prints a season nobody will pick.
 
+import json
+
 import frappe
 import requests
 from frappe.utils import flt, cint, getdate, nowdate
@@ -378,6 +380,88 @@ def block_coverage(units, block_names, source=None):
 						"detail": f"unit {u['name']} is live but {source} has no live row {code}, "
 								  f"so the tree model cannot size it"})
 	return out
+
+
+def bearing_age(model, variety):
+	"""The first age (years) at which the variety's yield-by-age table gives fruit; None when it never does."""
+	v = variety_for(model, variety) if model else None
+	for lo, _hi, kg in (v or {}).get("curve") or []:
+		if flt(kg) > 0:
+			return lo
+	return None
+
+
+def bearing_trees(model, variety, planting_year, trees, on_date=None):
+	"""Trees that bear in `on_date`'s year: all of them once they are as old as the variety's first crop, else none.
+	Unknown age or variety bears nothing (data_quality says why)."""
+	age = _age(planting_year, on_date)
+	first = bearing_age(model, variety)
+	if age is None or first is None:
+		return 0.0
+	return flt(trees) if age >= first else 0.0
+
+
+def blocks_from_units(units, cycles, masters=None, model=None, on_date=None, source=None):
+	"""(blocks, unsized): one block per live unit, sized from the Production Units and their running cycles.
+
+	Trees are each running cycle's plant count (a block running Hass and Fuerte adds both), else the unit's own
+	plant count. Variety and planting date come from the cycles, area from the unit. A row of the block master
+	(`masters` {code: row}, the old Avocado Yield Block) stands in only for a unit with no cycle plants and no
+	plant count, and fills a planting year or variety the unit's records lack. Bearing trees are derived from
+	the trees' age and the variety's yield-by-age table. A unit with no trees anywhere is returned in `unsized`.
+	Pure over dicts: units [{name, avocado_block_code, farm, area_ha, plant_count}], cycles [{name, unit,
+	variety, plant_count, planting_date}].
+	"""
+	masters = masters or {}
+	source = source or LOCAL_BLOCK_DOCTYPE
+	by_unit = {}
+	for c in cycles or []:
+		by_unit.setdefault(c["unit"], []).append(c)
+	blocks, unsized = [], []
+	for u in units or []:
+		code = u.get("avocado_block_code") or u["name"]
+		master = masters.get(code) or {}
+		cyc = sorted(by_unit.get(u["name"], []), key=lambda c: (-cint(c.get("plant_count")), str(c.get("name"))))
+		dated = [c for c in cyc if c.get("planting_date")]
+		# the unit's trees: a cycle without its own planting date shares the unit's (its sibling's, else the master's)
+		unit_year = getdate(dated[0]["planting_date"]).year if dated else (cint(master.get("planting_year")) or None)
+		parts = []
+		for c in cyc:
+			n = cint(c.get("plant_count"))
+			if not n:
+				continue
+			year = getdate(c["planting_date"]).year if c.get("planting_date") else unit_year
+			parts.append({"cycle": c["name"], "variety": c.get("variety"), "plants": n, "planting_year": year,
+						  "planting_date": str(c["planting_date"]) if c.get("planting_date") else None,
+						  "bearing": bearing_trees(model, c.get("variety"), year, n, on_date)})
+		if not parts and not cint(u.get("plant_count")) and master:
+			blocks.append({**master, "name": code, "block_code": code, "unit": u["name"], "source": source,
+						   "cycles": []})
+			continue
+		if parts:
+			live = sum(p["plants"] for p in parts)
+			bearing = sum(p["bearing"] for p in parts)
+			variety = ", ".join(dict.fromkeys(p["variety"] for p in parts if p["variety"])) or master.get("variety")
+			year, how = parts[0]["planting_year"], "cycles"
+		elif cint(u.get("plant_count")):
+			live = cint(u["plant_count"])
+			variety = master.get("variety") or next((c.get("variety") for c in cyc if c.get("variety")), None)
+			year, how = unit_year, "unit"
+			bearing = bearing_trees(model, variety, year, live, on_date)
+		else:
+			unsized.append({"block": code, "unit": u["name"], "issue": "no tree count",
+							"detail": f"unit {u['name']} has no running cycle with a plant count, no plant count of "
+									  f"its own and no {source} row {code}, so the tree model cannot size it"})
+			continue
+		area = flt(u.get("area_ha")) or flt(master.get("area_ha"))
+		blocks.append({
+			"name": code, "block_code": code, "unit": u["name"], "farm": u.get("farm") or master.get("farm"),
+			"variety": variety, "status": "Active", "area_ha": area, "spacing": master.get("spacing"),
+			"trees_per_ha": round(live / area) if area else 0, "total_trees": live, "live_trees": live,
+			"sick_trees": cint(master.get("sick_trees")), "to_infill": cint(master.get("to_infill")),
+			"bearing_trees": bearing, "planting_year": year, "source": how, "cycles": parts,
+		})
+	return blocks, unsized
 
 
 def _implied_density(spacing):
@@ -797,8 +881,9 @@ def late_crop_estimate(blocks, history, model, harvests=None, counts=None, price
 					and age_weeks is not None and age_weeks <= model["stale_sample_weeks"]):
 				per_tree = flt(counted["est_kg_per_tree"]) * cal["factor"] * keep
 				kg = per_tree * bearing
-				basis = f"counted {counted.get('count_date')} — a count on this crop"
-				evidence = "fruit count"
+				evidence = counted.get("source") or "fruit count"
+				basis = (f"sampled {counted.get('count_date')} — a yield sample on this crop"
+						 if evidence == "yield sample" else f"counted {counted.get('count_date')} — a count on this crop")
 			elif prev_kg > 0:
 				# Delivered kilograms need neither calibration nor a drop deduction:
 				# the weighbridge already applied both. All that is missing is which
@@ -937,8 +1022,94 @@ def section_units(section, farm=None):
 	filters = {"crop": section, "is_group": 0, "status": ("not in", ["Retired", "Fallow"])}
 	if farm:
 		filters["farm"] = farm
-	return frappe.get_all("Production Unit", filters=filters, fields=["name", "avocado_block_code"],
-						  order_by="name asc", limit_page_length=0)
+	return frappe.get_all("Production Unit", filters=filters, fields=UNIT_FIELDS, order_by="name asc",
+						  limit_page_length=0)
+
+
+UNIT_FIELDS = ["name", "avocado_block_code", "farm", "area_ha", "plant_count"]
+# the cycles whose trees are on the ground now (a Planned cycle's are not counted as a unit's trees)
+RUNNING_CYCLES = ("Active", "Harvesting")
+UNIT_SOURCE = "Production Unit"
+
+
+def _master_source():
+	"""The old block master doctype when this site has one, else None (it is only a fallback now)."""
+	for dt in (BLOCK_DOCTYPE, LOCAL_BLOCK_DOCTYPE):
+		if frappe.db.exists("DocType", dt):
+			return dt
+	return None
+
+
+def _unit_blocks(section, farm=None, extra=None, on_date=None):
+	"""(blocks, unsized) of the section's live units (see blocks_from_units)."""
+	units = section_units(section, farm)
+	names = [u.name for u in units]
+	cycles = frappe.get_all("Production Crop Cycle",
+							filters={"unit": ("in", names or [""]), "status": ("in", RUNNING_CYCLES)},
+							fields=["name", "unit", "variety", "plant_count", "planting_date"],
+							limit_page_length=0)
+	master_dt = _master_source()
+	codes = [u.avocado_block_code or u.name for u in units]
+	masters = ({m["name"]: m for m in frappe.get_all(master_dt, filters={"name": ("in", codes or [""])},
+												   fields=BLOCK_FIELDS + (extra or []), limit_page_length=0)}
+			   if master_dt else {})
+	model = avocado_model.load_model(section)
+	return blocks_from_units(units, cycles, masters, model, on_date, master_dt)
+
+
+def _read_blocks(extra=None, farm=None, with_unsized=False):
+	"""(blocks, source) the tree model sizes: the live Production Units of the model's section, sized from their
+	cycles (source "Production Unit"); only a site with no such units reads the old block master as before.
+	`with_unsized` adds the units that could not be sized as a third item."""
+	section = avocado_model.crop_name()
+	if section and section_units(section):
+		blocks, unsized = _unit_blocks(section, farm, extra)
+		return (blocks, UNIT_SOURCE, unsized) if with_unsized else (blocks, UNIT_SOURCE)
+	fields = BLOCK_FIELDS + (extra or [])
+	source = _block_source()
+	filters = {"farm": farm} if farm else None
+	rows = _live(frappe.get_all(source, fields=fields, filters=filters, limit_page_length=0), "name")
+	return (rows, source, []) if with_unsized else (rows, source)
+
+
+def block_row(code):
+	"""The tree model's block for a code (or unit name), or None."""
+	return next((b for b in _read_blocks()[0] if b["name"] == code or b.get("unit") == code), None)
+
+
+def _centroid(geo):
+	g = (geo or {}).get("geometry") or geo or {}
+	coords = g.get("coordinates") or []
+	try:
+		ring = (coords[0][0] if g.get("type") == "MultiPolygon" else coords[0]) if coords else []
+		return (round(sum(p[1] for p in ring) / len(ring), 6), round(sum(p[0] for p in ring) / len(ring), 6)) \
+			if ring else (None, None)
+	except (TypeError, IndexError, ZeroDivisionError):
+		return None, None
+
+
+def block_outlines():
+	"""[{name, block_code, farm, area_ha, centroid_lat, centroid_lon, mapped_area_m2, geojson}] for the map: a
+	unit-sized block's outline is its Production Unit's, a master row's its own."""
+	blocks, source = _read_blocks()
+	if source != UNIT_SOURCE:
+		return frappe.get_all(source, fields=["name", "block_code", "farm", "area_ha", "centroid_lat",
+											   "centroid_lon", "mapped_area_m2", "geojson"], limit_page_length=0)
+	geo = dict(frappe.get_all("Production Unit", filters={"name": ("in", [b["unit"] for b in blocks] or [""])},
+							  fields=["name", "geojson"], as_list=True, limit_page_length=0))
+	out = []
+	for b in blocks:
+		raw = geo.get(b["unit"]) or b.get("geojson")
+		lat, lon = b.get("centroid_lat"), b.get("centroid_lon")
+		if raw and not lat:
+			try:
+				lat, lon = _centroid(json.loads(raw) if isinstance(raw, str) else raw)
+			except ValueError:
+				pass
+		out.append({"name": b["name"], "block_code": b["block_code"], "farm": b.get("farm"),
+					"area_ha": b.get("area_ha"), "centroid_lat": lat, "centroid_lon": lon,
+					"mapped_area_m2": b.get("mapped_area_m2"), "geojson": raw})
+	return out
 
 
 def _live(rows, *fields):
@@ -949,33 +1120,55 @@ def _live(rows, *fields):
 	return [r for r in rows if next((r.get(f) for f in fields if r.get(f)), None) not in gone]
 
 
-def _read_blocks(extra=None, farm=None):
-	fields = BLOCK_FIELDS + (extra or [])
-	source = _block_source()
-	if source == LOCAL_BLOCK_DOCTYPE:
-		# The local master has no dedicated `to_infill` equivalent to worry about —
-		# it carries the same fieldnames deliberately, so nothing downstream cares
-		# which of the two answered.
-		pass
-	filters = {"farm": farm} if farm else None
-	return _live(frappe.get_all(source, fields=fields, filters=filters, limit_page_length=0), "name"), source
-
-
 def _latest_counts():
-	"""{block: latest fruit count} — the newest count per block wins."""
+	"""{block: newest per-tree evidence}: an Avocado Fruit Count on a block code that is a live block, or a Yield
+	Sample on the block's Production Unit (kg per sampled tree), whichever is newer. `source` says which."""
 	rows = _live(frappe.get_all(
 		COUNT_DOCTYPE,
 		fields=["orchard_block", "count_date", "fruit_per_tree", "est_kg_per_tree",
 				"trees_counted", "weight_basis", "drop_pct"],
 		order_by="count_date asc", limit_page_length=0,
-	), "orchard_block")
-	return {r.orchard_block: {"count_date": str(r.count_date),
-							  "fruit_per_tree": flt(r.fruit_per_tree),
-							  "est_kg_per_tree": undo_count_drop(r.est_kg_per_tree, r.drop_pct),
-							  "count_drop_pct": flt(r.drop_pct),
-							  "trees_counted": r.trees_counted,
-							  "weight_basis": r.weight_basis}
-			for r in rows if r.orchard_block}
+	), "orchard_block") if frappe.db.exists("DocType", COUNT_DOCTYPE) else []
+	out = {r.orchard_block: {"count_date": str(r.count_date),
+							 "fruit_per_tree": flt(r.fruit_per_tree),
+							 "est_kg_per_tree": undo_count_drop(r.est_kg_per_tree, r.drop_pct),
+							 "count_drop_pct": flt(r.drop_pct),
+							 "trees_counted": r.trees_counted,
+							 "weight_basis": r.weight_basis,
+							 "source": "fruit count"}
+		   for r in rows if r.orchard_block}
+	for code, s in _unit_samples().items():
+		if code not in out or getdate(s["count_date"]) >= getdate(out[code]["count_date"]):
+			out[code] = s
+	return out
+
+
+def yield_sample_per_tree(sample):
+	"""Kg per tree from a Yield Sample counted on trees (sampled kg / trees sampled), else None."""
+	if str(sample.get("sample_basis") or "") not in ("Trees", "Plants"):
+		return None
+	if str(sample.get("uom") or "Kg").lower() not in ("kg", "kgs"):
+		return None
+	size, kg = flt(sample.get("sample_size")), flt(sample.get("sampled_yield"))
+	return kg / size if size and kg > 0 else None
+
+
+def _unit_samples():
+	"""{block: newest yield sample on its unit, as per-tree evidence} for the model's section."""
+	section = avocado_model.crop_name()
+	units = section_units(section) if section else []
+	if not units:
+		return {}
+	code = {u.name: u.avocado_block_code or u.name for u in units}
+	out = {}
+	for s in frappe.get_all("Yield Sample", filters={"unit": ("in", list(code))},
+							fields=["unit", "cycle", "sample_date", "sample_basis", "sample_size", "sampled_yield", "uom"],
+							order_by="sample_date asc, creation asc", limit_page_length=0):
+		per = yield_sample_per_tree(s)
+		if per:
+			out[code[s.unit]] = {"count_date": str(s.sample_date), "est_kg_per_tree": per,
+								 "trees_counted": flt(s.sample_size), "cycle": s.cycle, "source": "yield sample"}
+	return out
 
 
 @frappe.whitelist()
@@ -1124,10 +1317,9 @@ def _cohort_samples(model):
 		agg["n"] += 1
 
 	blocks_by_year = {}
-	source, _ = _block_source(), None
-	for b in _live(frappe.get_all(source, fields=["name", "planting_year"], limit_page_length=0), "name"):
-		if b.planting_year:
-			blocks_by_year.setdefault(cint(b.planting_year), []).append(b.name)
+	for b in _read_blocks()[0]:
+		if b.get("planting_year"):
+			blocks_by_year.setdefault(cint(b["planting_year"]), []).append(b["name"])
 
 	out = list(direct)
 	for (year, date), agg in sorted(by_cohort.items(), key=lambda kv: kv[0][1]):
@@ -1274,7 +1466,7 @@ def _harvest_rows(names=None):
 @avocado_model.scoped
 def get_late_forecast(price_per_kg=0, drop_pct=DEFAULT_DROP_PCT, farm=None, section=None):
 	"""The crop still on the trees, per block, and which evidence sized each one."""
-	blocks, source = _read_blocks(["to_infill"], farm=farm)
+	blocks, source, unsized = _read_blocks(["to_infill"], farm=farm, with_unsized=True)
 	names = {b["name"] for b in blocks}
 	harvests = _harvest_rows(names if farm else None)
 	history = _history()
@@ -1287,7 +1479,8 @@ def get_late_forecast(price_per_kg=0, drop_pct=DEFAULT_DROP_PCT, farm=None, sect
 							 price_per_kg=flt(price_per_kg), drop_pct=flt(drop_pct), seasons=seasons)
 	out["block_source"] = source
 	# live units of the model's section that no block row answers for: said, never silently dropped
-	unsized = block_coverage(section_units(model.get("crop"), farm), names, source)
+	if source != UNIT_SOURCE:  # sized off the old master: live units it has no row for
+		unsized = block_coverage(section_units(model.get("crop"), farm), names, source)
 	out["unsized_units"] = unsized
 	out["issues"] = out["issues"] + unsized
 	out["losses"] = lost_potential(blocks, out["curves"], model, price_per_kg=flt(price_per_kg))
