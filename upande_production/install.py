@@ -32,6 +32,7 @@ import frappe
 INSTALL_PATCHES = (
 	"upande_production.patches.take_over_from_upande_agriculture",
 	"upande_production.patches.remove_unowned_crop_scripts",
+	"upande_production.patches.cycle_type_season",  # a no-op on a fresh site (nothing to set); kept for the contract
 )
 
 

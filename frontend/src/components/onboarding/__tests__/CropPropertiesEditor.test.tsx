@@ -50,7 +50,6 @@ describe("CropPropertiesEditor", () => {
     expect(await screen.findByLabelText("Average kg per crate")).toBeInTheDocument();
     // the other properties' settings stay hidden
     expect(screen.queryByTestId("table-cut_stages")).toBeNull();
-    expect(screen.queryByText("Default cycle type")).toBeNull();
     fireEvent.click(screen.getByRole("switch", { name: "Has cut stages" }));
     expect(await screen.findByTestId("table-cut_stages")).toBeInTheDocument();
   });

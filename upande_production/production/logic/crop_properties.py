@@ -20,7 +20,7 @@ VARIETY = "Production Variety"
 BEDS_LAUNCHER = "Crop Production desk"
 
 PROPERTIES = [
-	{"key": "uses_crop_cycles", "label": "Uses crop cycles", "settings": ["default_cycle_type"]},
+	{"key": "uses_crop_cycles", "label": "Uses crop cycles", "settings": []},
 	{"key": "has_flowering", "label": "Has flowering / buds", "settings": ["bud_stages", "weeks_to_first_flowering"]},
 	{"key": "has_stem_lengths", "label": "Stem length grading", "settings": ["stem_lengths"]},
 	{"key": "has_cut_stages", "label": "Has cut stages", "settings": ["cut_stages"]},

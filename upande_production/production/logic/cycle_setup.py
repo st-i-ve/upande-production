@@ -22,7 +22,6 @@ from upande_production.production.logic import field_crops, stages
 CYCLE_DT = "Production Crop Cycle"
 RUNNING = ("Active", "Harvesting")
 STATUSES = ("Planned", "Active", "Harvesting", "Closed")
-CYCLE_TYPES = ("Season", "Planting")
 
 TEMPLATE_COLUMNS = [
 	"block", "variety", "planting_date", "trees", "area_ha", "current_stage", "last_season_kg",

@@ -3,7 +3,7 @@ import type { OnboardingData } from "@/lib/onboarding-api";
 
 /** Invented records only: no client sections, crops or varieties. */
 export const CATALOG: PropertyDef[] = [
-  { key: "uses_crop_cycles", label: "Uses crop cycles", settings: ["default_cycle_type"] },
+  { key: "uses_crop_cycles", label: "Uses crop cycles", settings: [] },
   { key: "has_cut_stages", label: "Has cut stages", settings: ["cut_stages"] },
   { key: "harvested_in_crates", label: "Harvested in crates", settings: ["avg_kg_per_crate"] },
   { key: "grown_for_silage", label: "Grown for silage", settings: [] },
@@ -19,7 +19,7 @@ export function cropProps(over: Partial<CropProperties> = {}): CropProperties {
         key: "uses_crop_cycles",
         label: "Uses crop cycles",
         value: 0,
-        settings: [{ fieldname: "default_cycle_type", label: "Default cycle type", fieldtype: "Select", options: "\nSeason\nPlanting", value: null }],
+        settings: [],
         tables: [],
       },
       {

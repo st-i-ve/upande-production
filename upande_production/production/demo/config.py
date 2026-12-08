@@ -6,8 +6,8 @@ DEMO = {
 	"seed": 2026,
 	"customers": ["Twiga Foods", "Kakuzi Export"],
 	"crops": [
-		{"name": "Avocado", "key": "avocado", "accent": "#3f7d3a", "icon": "avocado", "parent": "", "unit": "Block", "sub": "Row", "uom": "Kg", "sort": 1, "cycle_type": "Season"},
-		{"name": "Fruits & Vegetables", "key": "fruits-vegetables", "accent": "#c0662b", "icon": "vegetables", "parent": "Pivot", "unit": "Block", "sub": "Bed", "uom": "Kg", "sort": 2, "cycle_type": "Planting"},
+		{"name": "Avocado", "key": "avocado", "accent": "#3f7d3a", "icon": "avocado", "parent": "", "unit": "Block", "sub": "Row", "uom": "Kg", "sort": 1},
+		{"name": "Fruits & Vegetables", "key": "fruits-vegetables", "accent": "#c0662b", "icon": "vegetables", "parent": "Pivot", "unit": "Block", "sub": "Bed", "uom": "Kg", "sort": 2},
 	],
 	"uoms": ["Kg", "Hectare", "Tree", "Crate", "Bed", "Plant"],
 	"items": ["Hass Avocado", "Fuerte Avocado", "Potatoes", "Cabbage", "Onion", "Passion Fruit", "Maize"],

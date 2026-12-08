@@ -77,7 +77,7 @@ def seed_core():
 		_ensure("Production Section", {"crop_name": crop["name"]}, {
 			"crop_key": crop["key"], "accent_color": crop["accent"], "icon_key": crop["icon"],
 			"parent_unit_label": crop["parent"], "unit_label": crop["unit"], "sub_unit_label": crop["sub"],
-			"yield_uom": crop["uom"], "default_cycle_type": crop["cycle_type"], "enabled": 1, "sort_order": crop["sort"],
+			"yield_uom": crop["uom"], "enabled": 1, "sort_order": crop["sort"],
 			"uses_crop_cycles": crop.get("cycles", 1)})
 		frappe.db.set_value("Production Section", {"crop_name": crop["name"]}, "uses_crop_cycles", crop.get("cycles", 1))
 
@@ -196,7 +196,7 @@ def seed_units_and_cycles():
 				"farm": farm, "company": company, "status": "Active", **kw})
 		return name
 
-	def cycle(u, crop, ctype, item, start_ago, status, protocol, harvest_off=None, plant_count=None, prev=None):
+	def cycle(u, crop, item, start_ago, status, protocol, harvest_off=None, plant_count=None, prev=None):
 		start = add_days(td, -start_ago)
 		# keyed on the unit and the kind of cycle, not the start date: the date is relative to today,
 		# so a date key would add a second, shifted cycle on every later day
@@ -204,7 +204,7 @@ def seed_units_and_cycles():
 			else {"unit": u, "status": ("in", ["Active", "Harvesting"])})
 		if name:
 			return name
-		vals = {"doctype": "Production Crop Cycle", "unit": u, "cycle_type": ctype, "item": item, "start_date": start,
+		vals = {"doctype": "Production Crop Cycle", "unit": u, "cycle_type": "Season", "item": item, "start_date": start,
 			"status": status, "protocol": protocol, "plant_count": plant_count, "previous_cycle": prev}
 		if harvest_off is not None:
 			vals["expected_harvest_start"] = add_days(start, harvest_off)
@@ -226,7 +226,7 @@ def seed_units_and_cycles():
 		if not frappe.db.exists("Avocado Yield Block", b["code"]):
 			_insert({"doctype": "Avocado Yield Block", "block_code": b["code"], **vals})
 		if b["active"]:
-			cycle(u, "Avocado", "Season", b["item"], DEMO["avocado"]["start_ago"], "Harvesting", "Avocado Season",
+			cycle(u, "Avocado", b["item"], DEMO["avocado"]["start_ago"], "Harvesting", "Avocado Season",
 				plant_count=b["trees"], harvest_off=80)
 	frappe.db.commit()
 
@@ -243,8 +243,8 @@ def seed_units_and_cycles():
 			frappe.db.set_value("Production Unit", bname, "plant_count", plants, update_modified=False)
 		prev = None
 		if prev_item:
-			prev = cycle(bname, "Fruits & Vegetables", "Planting", prev_item, ago + 260, "Closed", None, plant_count=None)
-		cycle(bname, "Fruits & Vegetables", "Season" if proto == "Passion" else "Planting", proto_item[proto], ago,
+			prev = cycle(bname, "Fruits & Vegetables", prev_item, ago + 260, "Closed", None, plant_count=None)
+		cycle(bname, "Fruits & Vegetables", proto_item[proto], ago,
 			status, proto, harvest_off=harvest_off[proto], plant_count=plants, prev=prev)
 	frappe.db.commit()
 

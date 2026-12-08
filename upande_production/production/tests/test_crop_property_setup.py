@@ -85,12 +85,12 @@ class TestCropPropertySetup(IntegrationTestCase):
 		cls.cycle_crop = _crop("Test Crop C", cls.group)
 
 		cls.tree = _make("Production Section", crop_name="Test Section Tree", crop_key="test-section-tree", unit_label="Block",
-			yield_uom="Kg", enabled=1, uses_crop_cycles=1, default_cycle_type="Season", harvests_in_crates=1,
+			yield_uom="Kg", enabled=1, uses_crop_cycles=1, harvests_in_crates=1,
 			avg_kg_per_crate=18, dry_matter_testing=1, dry_matter_on="Fruit", dry_matter_target_pct=21,
 			dry_matter_max_pct=30, price_per_kg=150, harvest_days_per_week=5,
 			count_sizes=[{"count": 16, "min_g": 242, "max_g": 275}, {"count": 18, "min_g": 216, "max_g": 242}]).name
 		cls.pivot = _make("Production Section", crop_name="Test Section Pivot", crop_key="test-section-pivot", unit_label="Block",
-			yield_uom="Kg", enabled=1, uses_crop_cycles=1, default_cycle_type="Planting", harvests_in_crates=1,
+			yield_uom="Kg", enabled=1, uses_crop_cycles=1, harvests_in_crates=1,
 			avg_kg_per_crate=20, irrigation_mm_week=25,
 			grades=[{"grade": "G1", "rank": 1, "is_top_grade": 1}, {"grade": "G2", "rank": 2}]).name
 		cls.beds = _make("Production Section", crop_name="Test Section Beds", crop_key="test-section-beds", unit_label="Block",
@@ -135,12 +135,12 @@ class TestCropPropertySetup(IntegrationTestCase):
 	def test_copy_fills_properties_and_settings(self):
 		setup.run()
 		t = self._row(self.tree_crop, "uses_crop_cycles", "tree_yield_model", "dry_matter_testing", "harvested_in_crates",
-			"has_count_sizes", "has_irrigation", "default_cycle_type", "avg_kg_per_crate", "dry_matter_target_pct",
+			"has_count_sizes", "has_irrigation", "avg_kg_per_crate", "dry_matter_target_pct",
 			"dry_matter_max_pct", "price_per_kg", "dry_matter_method", "properties_set")
 		self.assertEqual((t.uses_crop_cycles, t.tree_yield_model, t.dry_matter_testing, t.harvested_in_crates,
 			t.has_count_sizes, t.has_irrigation), (1, 1, 1, 1, 1, 0))
-		self.assertEqual((t.default_cycle_type, t.avg_kg_per_crate, t.dry_matter_target_pct, t.dry_matter_max_pct,
-			t.price_per_kg), ("Season", 18, 21, 30, 150))
+		self.assertEqual((t.avg_kg_per_crate, t.dry_matter_target_pct, t.dry_matter_max_pct, t.price_per_kg),
+			(18, 21, 30, 150))
 		self.assertEqual(t.dry_matter_method, "Tagged fruit")
 		self.assertEqual(t.properties_set, 1)
 		self.assertEqual(len(crop_settings.rows(self.tree, "count_sizes", self.tree_crop)), 2)

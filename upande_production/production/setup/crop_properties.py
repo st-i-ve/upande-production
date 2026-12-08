@@ -31,7 +31,6 @@ QUALITY_SETTINGS = "Production Settings"  # upande_quality's single doctype
 
 # property -> section fields copied onto the crop when it has the property (same fieldnames on both)
 COPY_FROM_SECTION = {
-	"uses_crop_cycles": ("default_cycle_type",),
 	"harvested_in_crates": ("avg_kg_per_crate",),
 	"dry_matter_testing": ("dry_matter_on", "dry_matter_target_pct", "dry_matter_max_pct", "dm_gain_per_week"),
 	"has_irrigation": ("irrigation_mm_week",),
