@@ -135,6 +135,8 @@ after_migrate = [
 # Name of the app being uninstalled is passed as an argument
 
 # before_app_uninstall = "upande_production.utils.before_app_uninstall"
+# Uninstalling upande_summer_flowers / upande_agriculture deletes everything in their modules: take over first.
+before_app_uninstall = ["upande_production.install.before_app_uninstall"]
 # after_app_uninstall = "upande_production.utils.after_app_uninstall"
 
 # Build
