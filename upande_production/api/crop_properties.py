@@ -105,12 +105,9 @@ def get_properties(field_crop, sub_crop=None):
 	return {"properties": {k: cint(v) for k, v in cp.properties_of(field_crop, sub_crop or None).items()}}
 
 
-@frappe.whitelist(methods=["POST"])
-@run
-def get_crop_properties(field_crop):
-	"""The crop's ticks, each with the settings and tables it unlocks, and its sub-crops' overrides."""
-	_need_read(FIELD_CROP)
-	doc = frappe.get_doc(FIELD_CROP, field_crop)
+def describe_properties(doc) -> list:
+	"""[{key, label, value, settings, tables}] for every property of a crop document (a new, unsaved one gives the
+	blank form with the doctype's defaults: the crop setup wizard)."""
 	meta = frappe.get_meta(FIELD_CROP)
 	props = []
 	for p in cp.PROPERTIES:
@@ -125,6 +122,16 @@ def get_crop_properties(field_crop):
 				settings.append(_setting(df, doc))
 		props.append({"key": p["key"], "label": p["label"], "value": cint(doc.get(p["key"])),
 			"settings": settings, "tables": tables})
+	return props
+
+
+@frappe.whitelist(methods=["POST"])
+@run
+def get_crop_properties(field_crop):
+	"""The crop's ticks, each with the settings and tables it unlocks, and its sub-crops' overrides."""
+	_need_read(FIELD_CROP)
+	doc = frappe.get_doc(FIELD_CROP, field_crop)
+	props = describe_properties(doc)
 	sub_meta = frappe.get_meta(SUB_CROP)
 	keys = [k for k in cp.PROPERTY_KEYS if sub_meta.has_field(k)]
 	subs = frappe.get_all(SUB_CROP, filters={"field_crop": doc.name, "enabled": 1}, fields=["name", "sub_crop_name"] + keys,
