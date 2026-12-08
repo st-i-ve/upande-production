@@ -11,7 +11,7 @@ from frappe import _
 from frappe.utils import cint, flt
 
 from upande_production.api.envelope import as_dict, run
-from upande_production.production.logic import crop_properties as cp
+from upande_production.production.logic import containers, crop_properties as cp
 from upande_production.production.logic.settings import is_manager
 
 FIELD_CROP = "Production Field Crop"
@@ -48,11 +48,21 @@ def _columns(child_doctype):
 		for c in frappe.get_meta(child_doctype).fields if c.fieldtype in EDITABLE_TYPES]
 
 
+# settings offered as a fixed list (a Link would otherwise be typed): {fieldname: (choices(current), clear label)}
+CHOICES = {"harvest_container": (containers.choices, "None (weighed)")}
+
+
 def _setting(df, doc):
 	v = doc.get(df.fieldname)
-	return {"fieldname": df.fieldname, "label": df.label or df.fieldname, "fieldtype": df.fieldtype,
+	out = {"fieldname": df.fieldname, "label": df.label or df.fieldname, "fieldtype": df.fieldtype,
 		"options": df.options if df.fieldtype in ("Select", "Link") else None, "description": df.description or None,
 		"value": cint(v) if df.fieldtype == "Check" else (flt(v) if df.fieldtype in DECIMAL | {"Int"} and v is not None else v)}
+	if df.fieldname in CHOICES:
+		fn, clear = CHOICES[df.fieldname]
+		out.update({"choices": fn(v), "clear_label": clear})
+	if df.fieldname == "content_per_container" and doc.get("harvest_uom"):
+		out["unit"] = doc.harvest_uom
+	return out
 
 
 def _table(df, doc):
@@ -177,6 +187,8 @@ def save_crop_properties(field_crop, data):
 		doc.set(k, 1 if cint(v) else 0)
 	for k, v in values.items():
 		doc.set(k, _cast(scalars[k], v))
+	if values.get("harvest_container"):
+		containers.ensure_uom(values["harvest_container"])
 	for k, v in rows.items():
 		doc.set(k, [])
 		for r in _clean_rows(tables[k].options, v if isinstance(v, list) else []):

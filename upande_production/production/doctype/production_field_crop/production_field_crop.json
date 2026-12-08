@@ -18,10 +18,9 @@
   "has_flowering",
   "has_stem_lengths",
   "has_cut_stages",
-  "harvested_in_buckets",
   "properties_col1",
   "has_head_size",
-  "harvested_in_crates",
+  "harvested_in_containers",
   "has_count_sizes",
   "has_flushes",
   "dry_matter_testing",
@@ -34,10 +33,10 @@
   "property_settings_section",
   "default_cycle_type",
   "weeks_to_first_flowering",
-  "stems_per_bucket",
+  "harvest_container",
+  "content_per_container",
   "default_head_size",
   "head_size_mandatory",
-  "avg_kg_per_crate",
   "weeks_between_cuts",
   "flushes_per_planting",
   "irrigation_mm_week",
@@ -149,12 +148,6 @@
    "default": "0"
   },
   {
-   "fieldname": "harvested_in_buckets",
-   "fieldtype": "Check",
-   "label": "Harvested in buckets",
-   "default": "0"
-  },
-  {
    "fieldname": "properties_col1",
    "fieldtype": "Column Break"
   },
@@ -165,9 +158,9 @@
    "default": "0"
   },
   {
-   "fieldname": "harvested_in_crates",
+   "fieldname": "harvested_in_containers",
    "fieldtype": "Check",
-   "label": "Harvested in crates",
+   "label": "Harvested in containers",
    "default": "0"
   },
   {
@@ -247,11 +240,19 @@
    "depends_on": "eval:doc.has_flowering"
   },
   {
-   "fieldname": "stems_per_bucket",
-   "fieldtype": "Int",
-   "label": "Stems per Bucket",
-   "depends_on": "eval:doc.harvested_in_buckets",
-   "description": "Bucket quality checks are configured afterwards."
+   "fieldname": "harvest_container",
+   "fieldtype": "Link",
+   "options": "UOM",
+   "label": "Harvest Container",
+   "depends_on": "eval:doc.harvested_in_containers",
+   "description": "Crate, Bucket, Bunch, Bag... Blank: weighed, no container."
+  },
+  {
+   "fieldname": "content_per_container",
+   "fieldtype": "Float",
+   "label": "Content per Container",
+   "depends_on": "eval:doc.harvested_in_containers && doc.harvest_container",
+   "description": "How much one container holds, in the crop's harvest unit (kg, stems, bunches...)."
   },
   {
    "fieldname": "default_head_size",
@@ -264,12 +265,6 @@
    "fieldtype": "Check",
    "label": "Head Size Mandatory",
    "depends_on": "eval:doc.has_head_size"
-  },
-  {
-   "fieldname": "avg_kg_per_crate",
-   "fieldtype": "Float",
-   "label": "Avg Kg per Crate",
-   "depends_on": "eval:doc.harvested_in_crates"
   },
   {
    "fieldname": "weeks_between_cuts",
@@ -449,7 +444,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-08 12:00:00.000000",
+ "modified": "2026-12-08 09:00:00.000000",
  "modified_by": "Administrator",
  "module": "Production",
  "name": "Production Field Crop",

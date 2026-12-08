@@ -12,10 +12,10 @@ def tagged_or_samples(props):
 
 class TestMergeDefaults(unittest.TestCase):
 	def test_a_property_on_in_any_section_is_on(self):
-		a = {"uses_crop_cycles": 1, "harvested_in_crates": 0, "has_irrigation": 0}
-		b = {"uses_crop_cycles": 0, "harvested_in_crates": 1, "has_irrigation": 0}
+		a = {"uses_crop_cycles": 1, "harvested_in_containers": 0, "has_irrigation": 0}
+		b = {"uses_crop_cycles": 0, "harvested_in_containers": 1, "has_irrigation": 0}
 		self.assertEqual(setup.merge_defaults([a, b]),
-			{"uses_crop_cycles": 1, "harvested_in_crates": 1, "has_irrigation": 0})
+			{"uses_crop_cycles": 1, "harvested_in_containers": 1, "has_irrigation": 0})
 
 	def test_keys_given_are_all_present(self):
 		self.assertEqual(setup.merge_defaults([{"x": 1}], keys=("x", "y")), {"x": 1, "y": 0})
@@ -24,27 +24,27 @@ class TestMergeDefaults(unittest.TestCase):
 
 
 class TestPickSettings(unittest.TestCase):
-	SECTION_A = ({"harvested_in_crates": 1, "has_irrigation": 0}, {"avg_kg_per_crate": 18.0, "irrigation_mm_week": 25.0})
-	SECTION_B = ({"harvested_in_crates": 1, "has_irrigation": 1}, {"avg_kg_per_crate": 20.0, "irrigation_mm_week": 30.0})
+	SECTION_A = ({"harvested_in_containers": 1, "has_irrigation": 0}, {"content_per_container": 18.0, "irrigation_mm_week": 25.0})
+	SECTION_B = ({"harvested_in_containers": 1, "has_irrigation": 1}, {"content_per_container": 20.0, "irrigation_mm_week": 30.0})
 
 	def test_copies_from_the_first_section_that_owns_the_property(self):
-		props = {"harvested_in_crates": 1, "has_irrigation": 1}
+		props = {"harvested_in_containers": 1, "has_irrigation": 1}
 		out = setup.pick_settings(props, [self.SECTION_A, self.SECTION_B], {})
 		# kg per crate from A (first with the property); irrigation from B (A does not give the crop irrigation)
-		self.assertEqual(out, {"avg_kg_per_crate": 18.0, "irrigation_mm_week": 30.0})
+		self.assertEqual(out, {"content_per_container": 18.0, "irrigation_mm_week": 30.0})
 
 	def test_never_overwrites_a_value_the_crop_has(self):
-		props = {"harvested_in_crates": 1, "has_irrigation": 1}
-		out = setup.pick_settings(props, [self.SECTION_B], {"avg_kg_per_crate": 12.5})
+		props = {"harvested_in_containers": 1, "has_irrigation": 1}
+		out = setup.pick_settings(props, [self.SECTION_B], {"content_per_container": 12.5})
 		self.assertEqual(out, {"irrigation_mm_week": 30.0})
 
 	def test_nothing_for_a_property_the_crop_lacks(self):
-		self.assertEqual(setup.pick_settings({"harvested_in_crates": 0}, [self.SECTION_A], {}), {})
+		self.assertEqual(setup.pick_settings({"harvested_in_containers": 0}, [self.SECTION_A], {}), {})
 
 	def test_unset_section_value_is_skipped_for_the_next_section(self):
-		a = ({"harvested_in_crates": 1}, {"avg_kg_per_crate": 0})
-		b = ({"harvested_in_crates": 1}, {"avg_kg_per_crate": 22})
-		self.assertEqual(setup.pick_settings({"harvested_in_crates": 1}, [a, b], {}), {"avg_kg_per_crate": 22})
+		a = ({"harvested_in_containers": 1}, {"content_per_container": 0})
+		b = ({"harvested_in_containers": 1}, {"content_per_container": 22})
+		self.assertEqual(setup.pick_settings({"harvested_in_containers": 1}, [a, b], {}), {"content_per_container": 22})
 
 	def test_tables_copy_only_when_the_crop_has_no_rows(self):
 		grades = [{"grade": "G1", "rank": 1, "is_top_grade": 1}, {"grade": "G2", "rank": 2, "is_top_grade": 0}]
@@ -94,7 +94,7 @@ class TestStemLengths(unittest.TestCase):
 
 class TestDerivedFlags(unittest.TestCase):
 	def test_only_properties_still_off(self):
-		signals = {"has_stem_lengths": True, "has_cut_stages": True, "harvested_in_buckets": False, "has_head_size": True}
+		signals = {"has_stem_lengths": True, "has_cut_stages": True, "harvested_in_containers": False, "has_head_size": True}
 		self.assertEqual(setup.derived_flags({"has_cut_stages": 1}, signals), {"has_stem_lengths": 1, "has_head_size": 1})
 		self.assertEqual(setup.derived_flags({}, {}), {})
 

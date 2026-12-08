@@ -107,11 +107,11 @@
   "dt": "Stock Entry Detail",
   "fieldname": "production_crates",
   "fieldtype": "Int",
-  "label": "Crates",
+  "label": "Containers",
   "insert_after": "production_unit",
   "module": "Production",
   "name": "Stock Entry Detail-production_crates",
-  "modified": "2026-10-28 18:00:00.000000",
+  "modified": "2026-12-08 09:00:00.000000",
   "read_only": 1,
   "no_copy": 1
  },
@@ -120,12 +120,12 @@
   "dt": "Item",
   "fieldname": "production_avg_kg_per_crate",
   "fieldtype": "Float",
-  "label": "Avg Kg per Crate",
+  "label": "Content per Harvest Container",
   "insert_after": "stock_uom",
   "module": "Production",
   "name": "Item-production_avg_kg_per_crate",
-  "modified": "2026-10-28 18:00:00.000000",
-  "description": "Estimated weight of a full harvest crate of this item; falls back to the crop's figure.",
+  "modified": "2026-12-08 09:00:00.000000",
+  "description": "How much one harvest container (crate, bucket, bunch...) of this item holds, in the crop's harvest unit; falls back to the crop's figure.",
   "default": "0"
  }
 ]

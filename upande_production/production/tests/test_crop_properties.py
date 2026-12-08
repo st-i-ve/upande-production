@@ -146,12 +146,12 @@ class TestCropProperties(IntegrationTestCase):
 		self.crop("Test Crop X", has_stem_lengths=1, has_flowering=1)
 		self.crop("Test Crop Y", has_count_sizes=1)
 		# Test Crop X counts as its sub-crops: one switches flowering off, the other leaves it as the crop
-		self.sub("Test Sub X1", "Test Crop X", has_flowering="No", harvested_in_buckets="Yes")
+		self.sub("Test Sub X1", "Test Crop X", has_flowering="No", harvested_in_containers="Yes")
 		self.sub("Test Sub X2", "Test Crop X", has_stem_lengths="No")
 		self.place(s.name, "Test Crop X", "Test Crop Y")
 		props = cp.section_properties(s.name)
 		self.assertEqual(props["has_flowering"], 1)  # X2 inherits it
-		self.assertEqual(props["harvested_in_buckets"], 1)  # X1 overrides it on
+		self.assertEqual(props["harvested_in_containers"], 1)  # X1 overrides it on
 		self.assertEqual(props["has_stem_lengths"], 1)  # X1 inherits it
 		self.assertEqual(props["has_count_sizes"], 1)  # Y itself
 		self.assertEqual(props["tree_yield_model"], 0)
@@ -182,7 +182,7 @@ class TestCropProperties(IntegrationTestCase):
 		self.assertEqual(d["has_irrigation"], 1)
 		self.assertEqual(d["harvest_grading"], 1)
 		self.assertEqual(d["has_count_sizes"], 1)
-		self.assertEqual(d["harvested_in_crates"], 1)
+		self.assertEqual(d["harvested_in_containers"], 1)
 		self.assertEqual(d["grown_for_silage"], 1)
 		self.assertEqual(d["uses_crop_cycles"], 0)
 		self.assertEqual(d["has_cut_stages"], 0)
@@ -219,7 +219,7 @@ class TestCropProperties(IntegrationTestCase):
 		s = self.section("Test Section A")
 		self.crop("Test Crop X", dry_matter_testing=1, tree_yield_model=1)
 		self.crop("Test Crop Y", has_cut_stages=1)
-		self.sub("Test Sub Y1", "Test Crop Y", harvested_in_buckets="Yes")
+		self.sub("Test Sub Y1", "Test Crop Y", harvested_in_containers="Yes")
 		self.place(s.name, "Test Crop X", "Test Crop Y")
 		p = cp.section_payload(s.name)
 		self.assertEqual(set(p), {"layout", "properties", "dry_matter_method", "section_crops"})
@@ -228,15 +228,16 @@ class TestCropProperties(IntegrationTestCase):
 		self.assertEqual(p["dry_matter_method"], "Tagged fruit")
 		x, y = p["section_crops"]
 		self.assertEqual(x["name"], "Test Crop X")
-		self.assertEqual(set(x), {"name", "crop_name", "crop_group", "color", "harvest_uom", "properties", "dry_matter_method", "sub_crops"})
+		self.assertEqual(set(x), {"name", "crop_name", "crop_group", "color", "harvest_uom", "properties", "dry_matter_method", "sub_crops",
+			"harvest_container", "content_per_container"})
 		self.assertEqual(x["dry_matter_method"], "Tagged fruit")
 		self.assertEqual(x["sub_crops"], [])
 		self.assertEqual(y["dry_matter_method"], "Samples")
-		self.assertEqual(y["properties"]["harvested_in_buckets"], 0)
+		self.assertEqual(y["properties"]["harvested_in_containers"], 0)
 		self.assertEqual(y["sub_crops"][0]["name"], "Test Sub Y1")
-		self.assertEqual(y["sub_crops"][0]["properties"]["harvested_in_buckets"], 1)
+		self.assertEqual(y["sub_crops"][0]["properties"]["harvested_in_containers"], 1)
 		self.assertEqual(y["sub_crops"][0]["properties"]["has_cut_stages"], 1)
-		self.assertEqual(p["properties"]["harvested_in_buckets"], 1)
+		self.assertEqual(p["properties"]["harvested_in_containers"], 1)
 
 	def test_explicit_dry_matter_method(self):
 		s = self.section("Test Section A")

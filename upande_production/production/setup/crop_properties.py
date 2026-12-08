@@ -11,7 +11,7 @@ b. A crop not yet set up (properties_set = 0) that sits in at least one section 
    own are copied from the first such section that holds a value. Then properties_set = 1.
 c. For crops of "beds" sections that b just set up, the site's own data from other apps (Kaitet-style)
    adds what section flags cannot say: Stem Length records give stem length grading, Cut Stage records cut
-   stages, Bucket QR Code records harvesting in buckets, head-size rules head size. Every doctype and
+   stages, Bucket QR Code records harvesting in containers (a Bucket), head-size rules head size. Every doctype and
    field is guarded, so a site without those apps runs the same code.
 
 Writes go straight to the database (db set_value and child db_insert) so validations on unrelated fields
@@ -29,9 +29,10 @@ SECTION_CROP = "Production Section Crop"
 OPTION = "Production Crop Option"
 QUALITY_SETTINGS = "Production Settings"  # upande_quality's single doctype
 
-# property -> section fields copied onto the crop when it has the property (same fieldnames on both)
+# property -> section fields copied onto the crop when it has the property (same fieldnames on both; the
+# container fields are read off the section's crate flag and kg per crate, see _section_values)
 COPY_FROM_SECTION = {
-	"harvested_in_crates": ("avg_kg_per_crate",),
+	"harvested_in_containers": ("harvest_container", "content_per_container"),
 	"dry_matter_testing": ("dry_matter_on", "dry_matter_target_pct", "dry_matter_max_pct", "dm_gain_per_week"),
 	"has_irrigation": ("irrigation_mm_week",),
 	"tree_yield_model": ("price_per_kg", "harvest_days_per_week", "min_trees_to_override_curve",
@@ -114,7 +115,7 @@ def order_stem_lengths(names) -> list:
 def derived_flags(props, signals) -> dict:
 	"""{key: 1} for the Kaitet-style properties the site's data implies and the crop does not have yet."""
 	out = {}
-	for key in ("has_stem_lengths", "has_cut_stages", "harvested_in_buckets", "has_head_size"):
+	for key in ("has_stem_lengths", "has_cut_stages", "harvested_in_containers", "has_head_size"):
 		if signals.get(key) and not cint((props or {}).get(key)):
 			out[key] = 1
 	return out
@@ -195,10 +196,19 @@ def crop_sections() -> dict:
 	return out
 
 
+def section_container(values) -> dict:
+	"""{harvest_container, content_per_container} a section's legacy crate flag and kg per crate stand for. Pure."""
+	if not cint((values or {}).get("harvests_in_crates")):
+		return {}
+	return {"harvest_container": "Crate", "content_per_container": flt((values or {}).get("avg_kg_per_crate")) or None}
+
+
 def _section_values(section) -> dict:
 	meta = frappe.get_meta(SECTION)
 	fields = [f for fs in COPY_FROM_SECTION.values() for f in fs if meta.has_field(f)]
+	fields += [f for f in ("harvests_in_crates", "avg_kg_per_crate") if meta.has_field(f)]
 	vals = dict(frappe.db.get_value(SECTION, section, fields, as_dict=True) or {}) if fields else {}
+	vals.update(section_container(vals))
 	for t in COPY_TABLES.values():
 		vals[t] = [dict(r) for r in _child_rows(SECTION, section, t, TABLE_COLUMNS[t])]
 	return vals
@@ -296,7 +306,7 @@ def site_signals() -> dict:
 	head_on = cint(_quality("enable_head_size_mandatory"))
 	return {
 		"stem_every": every, "stem_by_crop": by_crop,
-		"cut_stages": cut, "harvested_in_buckets": buckets,
+		"cut_stages": cut, "harvested_in_buckets": buckets,  # bucket QR codes: a Bucket container
 		"has_head_size": bool(head_rows or head_on),
 		"default_head_size": _quality("default_head_size") or None,
 		"head_size_mandatory": head_on,
@@ -306,7 +316,7 @@ def site_signals() -> dict:
 def _signals_for(crop, site) -> dict:
 	stems = site["stem_by_crop"].get(crop, site["stem_every"]) if site["stem_every"] is not None else []
 	return {"has_stem_lengths": bool(stems), "stems": stems or [],
-		"has_cut_stages": bool(site["cut_stages"]), "harvested_in_buckets": site["harvested_in_buckets"],
+		"has_cut_stages": bool(site["cut_stages"]), "harvested_in_containers": site["harvested_in_buckets"],
 		"has_head_size": site["has_head_size"]}
 
 
@@ -327,6 +337,9 @@ def init_crop(crop, sections, beds_sections, site, cp) -> bool:
 		props.update(derived_flags(props, sig))
 		if props.get("has_stem_lengths") and sig["stems"] and not current.get("stem_lengths"):
 			tables["stem_lengths"] = [{"value": v} for v in sig["stems"]]
+		if sig["harvested_in_containers"] and props.get("harvested_in_containers") \
+				and is_unset(current.get("harvest_container")) and "harvest_container" not in settings:
+			settings["harvest_container"] = "Bucket"
 		if props.get("has_cut_stages") and site["cut_stages"] and not current.get("cut_stages"):
 			tables["cut_stages"] = [{"value": v} for v in site["cut_stages"]]
 		if props.get("has_head_size"):
@@ -339,6 +352,10 @@ def init_crop(crop, sections, beds_sections, site, cp) -> bool:
 	if method and meta.has_field("dry_matter_method"):
 		settings["dry_matter_method"] = method
 
+	if settings.get("harvest_container"):
+		from upande_production.production.logic import containers
+
+		containers.ensure_uom(settings["harvest_container"])
 	updates = {k: 1 for k in cp.PROPERTY_KEYS if props.get(k) and not cint(current.get(k)) and meta.has_field(k)}
 	for f, v in settings.items():
 		if isinstance(v, list):

@@ -58,8 +58,8 @@ class TestCropPropertiesApi(IntegrationTestCase):
 
 	def test_round_trip(self):
 		r = api.save_crop_properties(self.crop, {
-			"properties": {"harvested_in_crates": 1, "has_count_sizes": 1, "has_cut_stages": 1},
-			"values": {"avg_kg_per_crate": "17.5"},
+			"properties": {"harvested_in_containers": 1, "has_count_sizes": 1, "has_cut_stages": 1},
+			"values": {"harvest_container": "Crate", "content_per_container": "17.5"},
 			"tables": {"count_sizes": [{"count": 16, "min_g": 242, "max_g": 275}],
 				"cut_stages": [{"value": "Test Stage A"}, {"value": "Test Stage B"}, {"value": ""}]},
 		})
@@ -68,14 +68,17 @@ class TestCropPropertiesApi(IntegrationTestCase):
 		got = api.get_crop_properties(self.crop)
 		self.assertTrue(got["can_edit"])
 		by_key = {p["key"]: p for p in got["properties"]}
-		self.assertEqual(by_key["harvested_in_crates"]["value"], 1)
+		self.assertEqual(by_key["harvested_in_containers"]["value"], 1)
 		self.assertEqual(by_key["has_flowering"]["value"], 0)
-		self.assertEqual({s["fieldname"]: s["value"] for s in by_key["harvested_in_crates"]["settings"]},
-			{"avg_kg_per_crate": 17.5})
+		self.assertEqual({s["fieldname"]: s["value"] for s in by_key["harvested_in_containers"]["settings"]},
+			{"harvest_container": "Crate", "content_per_container": 17.5})
+		box = {s["fieldname"]: s for s in by_key["harvested_in_containers"]["settings"]}["harvest_container"]
+		self.assertEqual(box["choices"][:4], ["Crate", "Bucket", "Bunch", "Bag"])
+		self.assertEqual(box["clear_label"], "None (weighed)")
 		cut = {t["fieldname"]: t for t in by_key["has_cut_stages"]["tables"]}["cut_stages"]
 		self.assertEqual([r["value"] for r in cut["rows"]], ["Test Stage A", "Test Stage B"])  # the blank row dropped
 		self.assertEqual([s["name"] for s in got["sub_crops"]], [self.sub])
-		self.assertEqual(api.get_properties(self.crop)["properties"]["harvested_in_crates"], 1)
+		self.assertEqual(api.get_properties(self.crop)["properties"]["harvested_in_containers"], 1)
 
 	def test_sub_crop_override(self):
 		api.save_crop_properties(self.crop, {"properties": {"has_flowering": 1}})

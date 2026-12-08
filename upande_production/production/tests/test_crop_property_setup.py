@@ -134,13 +134,14 @@ class TestCropPropertySetup(IntegrationTestCase):
 
 	def test_copy_fills_properties_and_settings(self):
 		setup.run()
-		t = self._row(self.tree_crop, "uses_crop_cycles", "tree_yield_model", "dry_matter_testing", "harvested_in_crates",
-			"has_count_sizes", "has_irrigation", "avg_kg_per_crate", "dry_matter_target_pct",
+		t = self._row(self.tree_crop, "uses_crop_cycles", "tree_yield_model", "dry_matter_testing", "harvested_in_containers",
+			"has_count_sizes", "has_irrigation", "harvest_container", "content_per_container", "dry_matter_target_pct",
 			"dry_matter_max_pct", "price_per_kg", "dry_matter_method", "properties_set")
-		self.assertEqual((t.uses_crop_cycles, t.tree_yield_model, t.dry_matter_testing, t.harvested_in_crates,
+		self.assertEqual((t.uses_crop_cycles, t.tree_yield_model, t.dry_matter_testing, t.harvested_in_containers,
 			t.has_count_sizes, t.has_irrigation), (1, 1, 1, 1, 1, 0))
-		self.assertEqual((t.avg_kg_per_crate, t.dry_matter_target_pct, t.dry_matter_max_pct, t.price_per_kg),
-			(18, 21, 30, 150))
+		# the section's crate flag and kg per crate become the crop's container and content
+		self.assertEqual((t.harvest_container, t.content_per_container, t.dry_matter_target_pct, t.dry_matter_max_pct,
+			t.price_per_kg), ("Crate", 18, 21, 30, 150))
 		self.assertEqual(t.dry_matter_method, "Tagged fruit")
 		self.assertEqual(t.properties_set, 1)
 		self.assertEqual(len(crop_settings.rows(self.tree, "count_sizes", self.tree_crop)), 2)
@@ -162,10 +163,10 @@ class TestCropPropertySetup(IntegrationTestCase):
 		self.assertEqual(before, after)
 
 	def test_a_crop_already_set_up_is_untouched(self):
-		frappe.db.set_value(FC, self.veg_y, {"properties_set": 1, "has_irrigation": 0, "harvested_in_crates": 0})
+		frappe.db.set_value(FC, self.veg_y, {"properties_set": 1, "has_irrigation": 0, "harvested_in_containers": 0})
 		setup.run()
-		y = self._row(self.veg_y, "has_irrigation", "harvested_in_crates", "irrigation_mm_week")
-		self.assertEqual((y.has_irrigation, y.harvested_in_crates, y.irrigation_mm_week or 0), (0, 0, 0))
+		y = self._row(self.veg_y, "has_irrigation", "harvested_in_containers", "irrigation_mm_week")
+		self.assertEqual((y.has_irrigation, y.harvested_in_containers, y.irrigation_mm_week or 0), (0, 0, 0))
 
 	def test_beds_section_gets_cut_stages(self):
 		setup.run()
@@ -197,17 +198,18 @@ class TestCropPropertySetup(IntegrationTestCase):
 
 		with mock.patch.object(frappe.db, "exists", side_effect=no_kaitet):
 			setup.run()
-		b = self._row(self.bed_crop, "has_stem_lengths", "harvested_in_buckets", "has_head_size", "properties_set")
-		self.assertEqual((b.has_stem_lengths, b.harvested_in_buckets, b.has_head_size, b.properties_set), (0, 0, 0, 1))
+		b = self._row(self.bed_crop, "has_stem_lengths", "harvested_in_containers", "has_head_size", "properties_set")
+		self.assertEqual((b.has_stem_lengths, b.harvested_in_containers, b.has_head_size, b.properties_set), (0, 0, 0, 1))
 
 	def test_crop_settings_prefers_the_crop(self):
 		setup.run()
-		self.assertEqual(crop_settings.value(self.pivot, "avg_kg_per_crate", self.veg_x), 20)
-		frappe.db.set_value(FC, self.veg_x, "avg_kg_per_crate", 23)
-		self.assertEqual(crop_settings.value(self.pivot, "avg_kg_per_crate", self.veg_x), 23)
-		self.assertEqual(crop_settings.value(self.pivot, "avg_kg_per_crate"), 20)  # no crop: the section
-		frappe.db.set_value(FC, self.veg_x, "harvested_in_crates", 0)  # property off: the section again
-		self.assertEqual(crop_settings.value(self.pivot, "avg_kg_per_crate", self.veg_x), 20)
+		self.assertEqual(crop_settings.value(self.pivot, "content_per_container", self.veg_x), 20)
+		frappe.db.set_value(FC, self.veg_x, "content_per_container", 23)
+		self.assertEqual(crop_settings.value(self.pivot, "content_per_container", self.veg_x), 23)
+		# no crop: the section's legacy kg per crate
+		self.assertEqual(crop_settings.value(self.pivot, "content_per_container"), 20)
+		frappe.db.set_value(FC, self.veg_x, "harvested_in_containers", 0)  # property off: the section again
+		self.assertEqual(crop_settings.value(self.pivot, "content_per_container", self.veg_x), 20)
 		self.assertIsNone(crop_settings.value(self.pivot, "no_such_field", self.veg_x))
 
 	def test_count_sizes_ignore_same_named_crop_rows(self):

@@ -13,6 +13,8 @@ from upande_production.production.logic import crop_properties as cp
 FIELD_CROP = "Production Field Crop"
 SECTION = "Production Section"
 NUMERIC = {"Int", "Float", "Currency", "Percent", "Check"}
+# a crop setting whose section fallback has another name (the section's legacy crate weight)
+SECTION_FIELD = {"content_per_container": "avg_kg_per_crate"}
 
 
 def owner_of(fieldname):
@@ -70,12 +72,12 @@ def value(section, fieldname, field_crop=None, sub_crop=None):
 				return v
 	if not section:
 		return None
-	sdf = frappe.get_meta(SECTION).get_field(fieldname)
+	sdf = frappe.get_meta(SECTION).get_field(SECTION_FIELD.get(fieldname, fieldname))
 	if not sdf:
 		return None
 	if sdf.fieldtype == "Table":
 		return _table_rows(SECTION, section, sdf)
-	return frappe.db.get_value(SECTION, section, fieldname)
+	return frappe.db.get_value(SECTION, section, sdf.fieldname)
 
 
 def rows(section, table_fieldname, field_crop=None, sub_crop=None) -> list:

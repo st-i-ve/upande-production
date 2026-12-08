@@ -5,8 +5,8 @@ import unittest
 from upande_production.production.logic import crop_properties as cp
 
 ORDER = (
-	"uses_crop_cycles", "has_flowering", "has_stem_lengths", "has_cut_stages", "harvested_in_buckets", "has_head_size",
-	"harvested_in_crates", "has_count_sizes", "has_flushes", "dry_matter_testing", "grown_for_silage", "has_irrigation",
+	"uses_crop_cycles", "has_flowering", "has_stem_lengths", "has_cut_stages", "has_head_size",
+	"harvested_in_containers", "has_count_sizes", "has_flushes", "dry_matter_testing", "grown_for_silage", "has_irrigation",
 	"harvest_grading", "tree_yield_model",
 )
 

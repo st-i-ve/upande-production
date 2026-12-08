@@ -1,4 +1,4 @@
-"""Crop properties: what a crop does (cycles, flowering, stem lengths, buckets, crates, dry matter ...).
+"""Crop properties: what a crop does (cycles, flowering, stem lengths, harvest containers, dry matter ...).
 
 A crop (Production Field Crop) carries one checkbox per property; a sub-crop may override any of them with
 Yes / No (blank inherits). A farm section (Production Section) is a grouping of crops through its "Crops in this
@@ -24,9 +24,9 @@ PROPERTIES = [
 	{"key": "has_flowering", "label": "Has flowering / buds", "settings": ["bud_stages", "weeks_to_first_flowering"]},
 	{"key": "has_stem_lengths", "label": "Stem length grading", "settings": ["stem_lengths"]},
 	{"key": "has_cut_stages", "label": "Has cut stages", "settings": ["cut_stages"]},
-	{"key": "harvested_in_buckets", "label": "Harvested in buckets", "settings": ["stems_per_bucket"]},
 	{"key": "has_head_size", "label": "Head size", "settings": ["default_head_size", "head_size_mandatory"]},
-	{"key": "harvested_in_crates", "label": "Harvested in crates", "settings": ["avg_kg_per_crate"]},
+	{"key": "harvested_in_containers", "label": "Harvested in containers", "settings": [
+		"harvest_container", "content_per_container"]},
 	{"key": "has_count_sizes", "label": "Count sizes", "settings": ["count_sizes"]},
 	{"key": "has_flushes", "label": "Flushes (perennial cuts)", "settings": ["weeks_between_cuts", "flushes_per_planting"]},
 	{"key": "dry_matter_testing", "label": "Dry matter testing", "settings": [
@@ -185,7 +185,7 @@ def section_defaults(section: str, field_crop: str | None = None) -> dict[str, i
 	ucc = s.get("uses_crop_cycles")
 	out["uses_crop_cycles"] = 1 if ucc is None else _flag(ucc)
 	out["grown_for_silage"] = _flag(s.get("grown_for_silage"))
-	out["harvested_in_crates"] = _flag(s.get("harvests_in_crates"))
+	out["harvested_in_containers"] = _flag(s.get("harvests_in_crates"))
 	out["has_irrigation"] = 1 if flt(s.get("irrigation_mm_week")) > 0 else 0
 	out["has_count_sizes"] = int(_has_child_rows("Production Crop Count Size", SECTION, [section], "count_sizes"))
 	out["harvest_grading"] = int(_has_child_rows("Production Grade", SECTION, [section], "grades"))
@@ -257,7 +257,8 @@ def section_payload(section: str) -> dict:
 	info = {}
 	if crops:
 		info = {r.name: r for r in frappe.get_all(FIELD_CROP, filters={"name": ("in", crops)},
-			fields=["name", "crop_name", "crop_group", "color", "harvest_uom"], limit_page_length=0)}
+			fields=["name", "crop_name", "crop_group", "color", "harvest_uom",
+				*_fields_present(FIELD_CROP, ["harvest_container", "content_per_container"])], limit_page_length=0)}
 	section_crops = []
 	cand_props = []
 	cand_methods = []
@@ -277,6 +278,8 @@ def section_payload(section: str) -> dict:
 			cand_methods.append(method)
 		section_crops.append({"name": fc, "crop_name": r.get("crop_name") or fc, "crop_group": r.get("crop_group"),
 			"color": r.get("color"), "harvest_uom": r.get("harvest_uom"), "properties": own, "dry_matter_method": method,
+			"harvest_container": r.get("harvest_container") if own.get("harvested_in_containers") else None,
+			"content_per_container": r.get("content_per_container") if own.get("harvested_in_containers") else None,
 			"sub_crops": subs})
 	if cand_props:
 		properties = _or(cand_props)

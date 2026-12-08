@@ -1,3 +1,5 @@
+import unittest
+
 import frappe
 from frappe.tests import IntegrationTestCase
 from frappe.utils import flt, today
@@ -29,7 +31,7 @@ class TestHarvest(IntegrationTestCase):
 		if not frappe.db.get_value("Production Section", avocado, "avg_kg_per_crate"):
 			frappe.db.set_value("Production Section", avocado, {"avg_kg_per_crate": 10, "harvests_in_crates": 1})
 		cls.company = frappe.defaults.get_global_default("company") or frappe.db.get_value("Company", {}, "name")
-		for uom in ("Kg", "Crate"):
+		for uom in ("Kg", "Crate", "Bucket", "Bunch", "Stems"):  # made here, outside any test's savepoint
 			if not frappe.db.exists("UOM", uom):
 				_make("UOM", uom_name=uom)
 		if not frappe.db.exists("Farm Type", "Has Blocks"):
@@ -280,7 +282,7 @@ class TestHarvest(IntegrationTestCase):
 		cid = self.crates(1)[0]
 		self.assertIn("required", api.scan_crate(crate_id=cid)["error"])
 		self.assertIn("not found", api.scan_crate(crate_id=cid, team_id="no-such-team")["error"])
-		self.assertIn("not harvested in crates", api.scan_crate(crate_id=cid, team_id="HV-T1", block=self.flat.name)["error"])
+		self.assertIn("not harvested in containers", api.scan_crate(crate_id=cid, team_id="HV-T1", block=self.flat.name)["error"])
 		frappe.db.set_value("Harvest Crate", cid, "status", "Damaged")
 		self.assertEqual(api.scan_crate(crate_id=cid, team_id="HV-T1", block=self.unit.name)["error"], "Crate is Damaged")
 
@@ -292,7 +294,16 @@ class TestHarvest(IntegrationTestCase):
 		self.assertIn("no current cycle", res["error"])
 
 	# -- avocado mirror
+	def _tree_crop(self):
+		"""The block's cycle grows a crop with the tree yield model: only such a batch writes the tree-model log."""
+		self._undo_after()
+		name = frappe.db.get_value("Production Field Crop", {"crop_name": "HV Tree"}) or _make("Production Field Crop",
+			crop_name="HV Tree", crop_group="Vegetable Crops", product=self.item.name, harvest_uom="Kg", tree_yield_model=1).name
+		frappe.db.set_value("Production Crop Cycle", {"unit": self.unit.name}, "field_crop", name)
+		return name
+
 	def test_avocado_block_writes_log_without_double_counting(self):
+		self._tree_crop()
 		code = "HVA"
 		if not frappe.db.exists("Avocado Yield Block", code):
 			_make("Avocado Yield Block", block_code=code, area_ha=1, farm=self.farm.name, status="Active")
@@ -316,6 +327,7 @@ class TestHarvest(IntegrationTestCase):
 		# it counts in the season and never shows up among the refused records.
 		from upande_production.api.avocadolabour import is_plausible, picker_rates
 		from upande_production.tests.avocado_model_fixture import MODEL
+		self._tree_crop()
 		code = "HVA"
 		if not frappe.db.exists("Avocado Yield Block", code):
 			_make("Avocado Yield Block", block_code=code, area_ha=1, farm=self.farm.name, status="Active")
@@ -357,7 +369,8 @@ class TestHarvest(IntegrationTestCase):
 		self.assertEqual((res["team_number"], res["block"], len(res["crates_marked"])), ("HV-T2", self.unit4.name, 2))
 		state = api.get_harvesting_state(block=self.unit4.name)
 		self.assertEqual(state["totals"]["batches"], 1)
-		self.assertEqual(set(state["batches"][0]), {"batch_id", "delivery_note", "status", "team_id", "creation", "stock_entry", "crates", "estimated_kg", "field_crop", "sub_crop", "uom"})
+		self.assertEqual(set(state["batches"][0]), {"batch_id", "delivery_note", "status", "team_id", "creation", "stock_entry", "crates", "estimated_kg", "field_crop", "sub_crop", "uom",
+			"container", "containers", "estimated_qty"})
 		today_ = api.get_team_harvest_today(team_id="HV-T2")
 		self.assertEqual(set(today_), {"team_id", "total", "filling", "full", "ready", "in_transit", "received"})
 		self.assertEqual((today_["total"], today_["ready"], today_["filling"]), (2, 2, 0))
@@ -490,3 +503,118 @@ class TestHarvest(IntegrationTestCase):
 		self.assertIn("block warehouse", res["error"])
 		self.assertEqual(self.close()["crate_count"], 1)  # the crate is still open and closes into a real store
 
+
+	# -- containers: the crop's container (Crate, Bucket, Bunch) or a weighed harvest drives batch, stock and work units
+
+	def _undo_after(self):
+		"""Changes to the shared class fixtures (a cycle's crop) are rolled back after the test."""
+		if getattr(self, "_undo_set", False):
+			return
+		self._undo_set = True
+		frappe.db.savepoint("hv_containers")
+		self.addCleanup(frappe.db.rollback, save_point="hv_containers")
+		self.addCleanup(setattr, self, "_undo_set", False)
+
+	def _crop_on_block(self, name, container, content, uom, unit=None):
+		self._undo_after()
+		for u in ([uom] + ([container] if container else [])):
+			if not frappe.db.exists("UOM", u):
+				_make("UOM", uom_name=u)
+		fc = frappe.db.get_value("Production Field Crop", {"crop_name": name}) or _make("Production Field Crop",
+			crop_name=name, crop_group="Vegetable Crops", product=self.item.name, harvest_uom=uom,
+			harvested_in_containers=1, harvest_container=container, content_per_container=content).name
+		frappe.db.set_value("Production Crop Cycle", {"unit": (unit or self.unit).name}, "field_crop", fc)
+		return fc
+
+	def _boxed(self, name, container, content, uom, n=3):
+		self._crop_on_block(name, container, content, uom)
+		self.scan(n - 1, harvestor=self.p1.name)
+		self.scan(1, harvestor=self.p2.name)
+		res = self.close()
+		self.assertNotIn("error", res)
+		return res, frappe.get_doc("Harvest Batch", res["batch"])
+
+	def _work(self, batch):
+		return frappe.get_all("Casual Labour Work", filters={"harvest_batch": batch}, fields=["employee", "qty", "uom"])
+
+	def test_crate_crop(self):
+		res, batch = self._boxed("HV Crated", "Crate", 15, "Kg")
+		self.assertEqual((batch.container, batch.crate_count, batch.avg_kg_per_crate, batch.estimated_kg, batch.uom),
+			("Crate", 3, 15, 45, "Kg"))
+		self.assertEqual((res["container"], res["containers"], res["content_per_container"], res["estimated_qty"]), ("Crate", 3, 15, 45))
+		self.assertEqual({w.employee: (w.qty, w.uom) for w in self._work(batch.name)}, {self.p1.name: (2, "Crate"), self.p2.name: (1, "Crate")})
+
+	def test_bucket_crop_posts_stems(self):
+		res, batch = self._boxed("HV Stems", "Bucket", 100, "Stems")
+		self.assertEqual((batch.container, batch.estimated_kg, batch.uom), ("Bucket", 300, "Stems"))
+		se = frappe.get_doc("Stock Entry", batch.stock_entry)
+		self.assertEqual((se.items[0].qty, se.items[0].uom, se.items[0].production_crates), (300, "Stems", 3))
+		self.assertIn("3 buckets", se.remarks)
+		self.assertEqual(frappe.db.get_value("Production Harvest", batch.production_harvest, ["qty", "uom"]), (300, "Stems"))
+		work = self._work(batch.name)
+		self.assertEqual({w.uom for w in work}, {"Bucket"})
+		op = frappe.db.get_value("Casual Labour Work", {"harvest_batch": batch.name}, "operation")
+		self.assertEqual(frappe.db.get_value("Field Operation", op, "work_uom"), "Bucket")
+		self.assertFalse(batch.avocado_harvest_log)  # no tree yield model: no tree-model log
+
+	def test_bunch_crop_and_item_override(self):
+		self._undo_after()
+		frappe.db.set_value("Item", self.item.name, "production_avg_kg_per_crate", 12)
+		res, batch = self._boxed("HV Herbs", "Bunch", 10, "Bunch", n=2)
+		# the item's content wins over the crop's
+		self.assertEqual((batch.container, batch.avg_kg_per_crate, batch.estimated_kg, batch.uom), ("Bunch", 12, 24, "Bunch"))
+		self.assertEqual({w.uom for w in self._work(batch.name)}, {"Bunch"})
+
+	def test_weighed_crop(self):
+		self._crop_on_block("HV Weighed", None, 0, "Kg")
+		blocks = {b["name"]: b for b in api.get_blocks(farm="HV Farm")}
+		self.assertEqual((blocks[self.unit.name]["container"], blocks[self.unit.name]["weighed"]), (None, True))
+		# scans make no sense for a weighed crop
+		self.scan(1)
+		self.assertIn("weighed", self.close()["error"])
+		frappe.db.delete("Harvest Crate Scan", {"crate_id": ("like", "HVC-%")})
+		res = api.record_weighed_harvest(block=self.unit.name, team_id="HV-T1",
+			rows=frappe.as_json([{"harvestor": self.p1.name, "qty": 30.5}, {"harvestor": self.p2.name, "qty": 12}]))
+		self.assertNotIn("error", res)
+		batch = frappe.get_doc("Harvest Batch", res["batch"])
+		self.assertEqual((batch.container, batch.crate_count, batch.weighed_qty, batch.estimated_kg), (None, 0, 42.5, 42.5))
+		self.assertEqual((res["containers"], res["weighed_qty"], res["estimated_qty"]), (0, 42.5, 42.5))
+		self.assertEqual(frappe.get_doc("Stock Entry", batch.stock_entry).items[0].qty, 42.5)
+		self.assertEqual({w.employee: (w.qty, w.uom) for w in self._work(batch.name)},
+			{self.p1.name: (30.5, "Kg"), self.p2.name: (12, "Kg")})
+		# one quantity, no picker: shared like an unassigned container
+		res = api.record_weighed_harvest(block=self.unit.name, team_id="HV-T1", qty=20)
+		self.assertEqual(frappe.db.get_value("Harvest Batch", res["batch"], "weighed_qty"), 20)
+		self.assertIn("error", api.record_weighed_harvest(block=self.unit.name, team_id="HV-T1"))
+		frappe.get_doc("Harvest Batch", res["batch"]).cancel()
+		self.assertFalse(frappe.db.exists("Production Harvest", {"harvest_batch": res["batch"]}))
+
+	def test_aliases_and_mobile_keys(self):
+		self.assertIs(H.harvests_in_crates, H.harvests_in_containers)
+		self.assertIs(H.crate_crops, H.container_crops)
+		self.assertIn(self.crop.name, H.crate_crops())
+		self.assertNotIn(self.flat_crop.name, H.crate_crops())
+		self._crop_on_block("HV Stems", "Bucket", 100, "Stems")
+		block = next(b for b in api.get_blocks(farm="HV Farm") if b["name"] == self.unit.name)
+		self.assertEqual((block["container"], block["container_label"], block["content_per_container"], block["harvest_uom"]),
+			("Bucket", "buckets", 100, "Stems"))
+		crops = {c["name"]: c for c in api.get_crops()}
+		self.assertIn("container", crops[self.crop.name])
+		# the app's crate endpoints work unchanged for buckets
+		res = api.scan_crates_bulk(crate_ids=self.crates(2), team_id="HV-T1", block=self.unit.name)
+		self.assertEqual(res["ok_count"], 2)
+		res = api.mark_ready_for_collection(block=self.unit.name, team_id="HV-T1")
+		self.assertEqual((res["crate_count"], res["estimated_kg"], res["avg_kg_per_crate"], res["container"]), (2, 200, 100, "Bucket"))
+
+
+class TestContainersPure(unittest.TestCase):
+	def test_resolve_and_totals(self):
+		from upande_production.production.logic import containers as C
+
+		self.assertEqual(C.resolve(True, "Bunch", 10, True, 18), {"harvested": True, "container": "Bunch", "content": 10})
+		self.assertEqual(C.resolve(True, None, 0, False, 0), {"harvested": True, "container": None, "content": None})
+		self.assertEqual(C.resolve(False, None, None, True, 18), {"harvested": True, "container": "Crate", "content": 18})
+		self.assertFalse(C.resolve(False, None, None, False, 0)["harvested"])
+		self.assertEqual(C.total_qty(3, 12.5), 37.5)
+		self.assertEqual(C.total_qty(0, 0, 41.25), 41.25)
+		self.assertEqual((C.label("Bunch"), C.label("Crate"), C.label("Bag", 1), C.label(None)), ("bunches", "crates", "bag", "weighed"))

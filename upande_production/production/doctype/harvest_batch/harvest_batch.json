@@ -19,9 +19,11 @@
   "status",
   "section_weight",
   "item",
+  "container",
   "crate_count",
   "avg_kg_per_crate",
   "estimated_kg",
+  "weighed_qty",
   "uom",
   "column_break_2",
   "warehouse",
@@ -129,7 +131,7 @@
   {
    "fieldname": "section_weight",
    "fieldtype": "Section Break",
-   "label": "Estimated weight"
+   "label": "Estimated quantity"
   },
   {
    "fieldname": "item",
@@ -140,24 +142,39 @@
    "in_list_view": 1
   },
   {
+   "fieldname": "container",
+   "fieldtype": "Link",
+   "options": "UOM",
+   "label": "Container",
+   "read_only": 1,
+   "description": "Blank: a weighed harvest (no containers)."
+  },
+  {
    "fieldname": "crate_count",
    "fieldtype": "Int",
-   "label": "Crates",
+   "label": "Containers",
    "read_only": 1,
    "in_list_view": 1
   },
   {
    "fieldname": "avg_kg_per_crate",
    "fieldtype": "Float",
-   "label": "Avg Kg per Crate",
+   "label": "Content per Container",
    "read_only": 1
   },
   {
    "fieldname": "estimated_kg",
    "fieldtype": "Float",
-   "label": "Estimated Kg",
+   "label": "Estimated Qty",
    "read_only": 1,
    "in_list_view": 1
+  },
+  {
+   "fieldname": "weighed_qty",
+   "fieldtype": "Float",
+   "label": "Weighed Qty",
+   "read_only": 1,
+   "depends_on": "eval:!doc.container"
   },
   {
    "fieldname": "uom",
@@ -187,7 +204,7 @@
   {
    "fieldname": "valuation_rate",
    "fieldtype": "Currency",
-   "label": "Valuation Rate per Kg",
+   "label": "Valuation Rate per Unit",
    "read_only": 1
   },
   {
@@ -227,12 +244,12 @@
   {
    "fieldname": "section_crates",
    "fieldtype": "Section Break",
-   "label": "Crates"
+   "label": "Containers"
   },
   {
    "fieldname": "crates",
    "fieldtype": "Table",
-   "label": "Crates",
+   "label": "Containers",
    "options": "Harvest Batch Crate"
   },
   {
@@ -247,7 +264,7 @@
  ],
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-11-27 12:00:00.000000",
+ "modified": "2026-12-08 09:00:00.000000",
  "modified_by": "Administrator",
  "module": "Production",
  "name": "Harvest Batch",
