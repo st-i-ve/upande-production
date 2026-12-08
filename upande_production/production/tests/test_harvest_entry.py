@@ -173,13 +173,15 @@ class TestHarvestEntry(IntegrationTestCase):
 			"bulk_create_crates": {"count": 2},
 		}
 		self.assertEqual(set(calls), set(post_harvest.SCAN_ENDPOINTS))
+		# crates another test made with a post-harvest app may already exist: refused calls add none
+		crates_before = frappe.db.count("Harvest Crate", {"farm": self.farm.name})
 		for name, kw in calls.items():
 			res = getattr(api, name)(**kw)
 			self.assertEqual(res["error"], post_harvest.NEEDS_POST_HARVEST, name)
 			self.assertTrue(res["needs_post_harvest"], name)
 		with self.assertRaises(post_harvest.ScanningNeedsPostHarvest):
 			H.close_batch(self.team.name, self.unit.name)
-		self.assertFalse(frappe.db.exists("Harvest Crate", {"farm": self.farm.name}))
+		self.assertEqual(frappe.db.count("Harvest Crate", {"farm": self.farm.name}), crates_before)
 		info = api.get_session_info()
 		self.assertEqual((info["harvest_mode"], info["scanning"]), ("entry", False))
 
