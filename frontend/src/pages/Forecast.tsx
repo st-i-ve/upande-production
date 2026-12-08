@@ -57,6 +57,9 @@ export function Forecast() {
   const [q, setQ] = useState("");
   const [offOnly, setOffOnly] = useState(false);
   const [variety, setVariety] = useState("");
+  // Farm and block narrow the forecast and harvest figures (server side); commitments stay crop-wide.
+  const [farm, setFarm] = useState("");
+  const [block, setBlock] = useState("");
   const vf = useVarietyFilter(crop.name);
   const [data, setData] = useState<ForecastSummary | null>(null);
   const [loading, setLoading] = useState(true);
@@ -64,7 +67,7 @@ export function Forecast() {
 
   const load = useCallback(async () => {
     setLoading(true);
-    const r = await forecastSummary(crop.name, range.from, range.to);
+    const r = await forecastSummary(crop.name, range.from, range.to, farm, block);
     setLoading(false);
     if (isError(r)) {
       setFailure(r.error);
@@ -74,12 +77,18 @@ export function Forecast() {
     }
     setFailure(null);
     setData({ ...r, weeks: r.weeks ?? [], units: r.units ?? [], totals: r.totals ?? EMPTY_TOTALS, seasons: r.seasons ?? [] });
-  }, [crop.name, crop.yield_uom, range.from, range.to, toast]);
+  }, [crop.name, crop.yield_uom, range.from, range.to, farm, block, toast]);
 
   useEffect(() => {
     setData(null);
     void load();
   }, [load]);
+
+  // Another crop has other farms and blocks: start it unfiltered.
+  useEffect(() => {
+    setFarm("");
+    setBlock("");
+  }, [crop.name]);
 
   useEffect(() => {
     let live = true;
@@ -119,6 +128,10 @@ export function Forecast() {
     return { forecast, forecast_to_date: toDate, actual, committed, error_pct: toDate > 0 ? Math.round(((actual - toDate) / toDate) * 1000) / 10 : null };
   }, [data, variety, scope, varietyUnits, byCropRows]);
   const first = firstLoad(loading, !!data);
+  // Filter options: the farms the crop's blocks sit on, and the blocks of the chosen farm.
+  const farms = useMemo(() => [...new Set((data?.blocks ?? []).map((b) => b.farm).filter((f): f is string => !!f))], [data]);
+  const blockOptions = useMemo(() => (data?.blocks ?? []).filter((b) => !farm || b.farm === farm).map((b) => b.unit), [data, farm]);
+  const placeScoped = !!farm || !!block;
   const lim = errorLimits(data?.bands);
 
   const series = useMemo(() => {
@@ -153,12 +166,14 @@ export function Forecast() {
     [varietyUnits, q, offOnly],
   );
 
-  const dirty = range.from !== defaultRange().from || range.to !== defaultRange().to || !!q || offOnly || !!variety;
+  const dirty = range.from !== defaultRange().from || range.to !== defaultRange().to || !!q || offOnly || !!variety || placeScoped;
   const clear = () => {
     setRange(defaultRange());
     setQ("");
     setOffOnly(false);
     setVariety("");
+    setFarm("");
+    setBlock("");
   };
 
   return (
@@ -190,6 +205,8 @@ export function Forecast() {
           ...(vf.options.length
             ? [{ key: "variety", tabs: ["overview", "accuracy"], node: <FilterSelect label="Variety" value={variety} onChange={setVariety} options={vf.options} allLabel="All varieties" /> }]
             : []),
+          { key: "farm", tabs: ["overview", "accuracy"], node: <FilterSelect label="Farm" value={farm} onChange={(v) => { setFarm(v); setBlock(""); }} options={farms} allLabel="All farms" /> },
+          { key: "block", tabs: ["overview", "accuracy"], node: <FilterSelect label={unitLabel} value={block} onChange={setBlock} options={blockOptions} allLabel={`All ${unitLabel.toLowerCase()}s`} /> },
           { key: "range", tabs: ["overview", "accuracy"], node: <DateRangePicker label="Period" value={range} onChange={setRange} /> },
         ]}
         actions={
@@ -226,7 +243,7 @@ export function Forecast() {
           {!byCrop && (<><div className="grid grid-cols-2 gap-4 xl:grid-cols-3">
             <KpiCard loading={first} label="Forecast" value={data ? `${qty(totals.forecast)} ${uom}` : "—"} hint="in this period" series={series.forecast} />
             <KpiCard loading={first} label="Actual" value={data ? `${qty(totals.actual)} ${uom}` : "—"} hint="harvested" series={series.actual} goodDirection="up" />
-            <KpiCard loading={first} label="Committed" value={data ? `${qty(totals.committed)} ${uom}` : "—"} hint="to buyers" series={series.committed} goodDirection="up" />
+            <KpiCard loading={first} label="Committed" value={data ? `${qty(totals.committed)} ${uom}` : "—"} hint={placeScoped ? "to buyers, whole crop" : "to buyers"} series={series.committed} goodDirection="up" />
             <KpiCard
               loading={first}
               label="Actual vs forecast to date"
@@ -241,7 +258,7 @@ export function Forecast() {
               loading={first}
               label="Buyer cover"
               value={cover == null ? "—" : `${cover.toFixed(0)}%`}
-              hint="committed as a share of forecast"
+              hint={placeScoped ? "whole-crop commitments against this forecast" : "committed as a share of forecast"}
               series={series.cover}
               goodDirection="up"
             />

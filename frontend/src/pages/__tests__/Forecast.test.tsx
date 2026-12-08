@@ -101,4 +101,23 @@ describe("Forecast", () => {
     await screen.findByText(/No weekly forecast/i);
     expect(document.querySelector('a[href^="/avocado-"]')).toBeNull();
   });
+
+  it("filters by farm and block: the server is asked, and the block list follows the farm", async () => {
+    fc.mockResolvedValue({
+      uom: "Kg", weeks: [], units: [], totals: { forecast: 0, forecast_to_date: 0, actual: 0, committed: 0, error_pct: null }, seasons: [], bands: BANDS,
+      blocks: [{ unit: "North B1", farm: "North" }, { unit: "North B2", farm: "North" }, { unit: "South B1", farm: "South" }],
+    });
+    renderPage(<Forecast />);
+    await screen.findByText(/No weekly forecast/i);
+    expect(fc).toHaveBeenLastCalledWith("Test Crop", expect.any(String), expect.any(String), "", "");
+    fireEvent.click(screen.getByRole("combobox", { name: "Farm" }));
+    fireEvent.click(await screen.findByRole("option", { name: "South" }));
+    await waitFor(() => expect(fc).toHaveBeenLastCalledWith("Test Crop", expect.any(String), expect.any(String), "South", ""));
+    fireEvent.click(screen.getByRole("combobox", { name: "Block" }));
+    expect(await screen.findByRole("option", { name: "South B1" })).toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: "North B1" })).toBeNull();
+    fireEvent.click(screen.getByRole("option", { name: "South B1" }));
+    await waitFor(() => expect(fc).toHaveBeenLastCalledWith("Test Crop", expect.any(String), expect.any(String), "South", "South B1"));
+    expect(await screen.findByText("to buyers, whole crop")).toBeInTheDocument();
+  });
 });

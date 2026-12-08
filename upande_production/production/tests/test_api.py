@@ -217,6 +217,35 @@ class TestApi(IntegrationTestCase):
 		self.assertEqual(t["forecast"] - t["forecast_to_date"], 500)
 		self.assertEqual(t["error_pct"], -20.0)
 
+	def test_forecast_farm_and_block_filters(self):
+		other = _make("Farm", farm_name="API Farm Two", company=self.company, abbreviation="APF2",
+			farm_type=[{"farm_type": "Has Blocks"}])
+		here, there = self._unit("API FcHere"), self._unit("API FcThere")
+		frappe.db.set_value("Production Unit", there.name, "farm", other.name)
+		monday = _monday(add_days(today(), -7))
+		for unit, fq, hq in ((here, 100, 80), (there, 50, 40)):
+			_make("Crop Forecast", unit=unit.name, crop=self.crop.name, uom="Kg", source="Manual",
+				weeks=[{"week_start": monday, "expected_qty": fq}])
+			_make("Production Harvest", harvest_date=add_days(monday, 1), unit=unit.name, crop=self.crop.name, qty=hq, uom="Kg")
+
+		def fc(**kw):
+			res = api.forecast_summary(self.crop.name, monday, today(), **kw)
+			mine = [u for u in res["units"] if u["unit"] in (here.name, there.name)]
+			return res, {u["unit"] for u in mine}
+
+		res, units = fc()
+		self.assertEqual(units, {here.name, there.name})
+		self.assertIn({"unit": there.name, "farm": other.name}, [dict(b) for b in res["blocks"]])
+		res, units = fc(farm=other.name)
+		self.assertEqual(units, {there.name})
+		self.assertEqual((res["totals"]["forecast"], res["totals"]["actual"]), (50, 40))
+		self.assertEqual({s["year"] for s in res["seasons"]}, {getdate(add_days(monday, 1)).year})
+		res, units = fc(block=here.name)
+		self.assertEqual(units, {here.name})
+		self.assertEqual(res["totals"]["actual"], 80)
+		res, units = fc(farm=other.name, block=here.name)  # a block off the chosen farm: nothing
+		self.assertEqual((units, res["totals"]["forecast"]), (set(), 0))
+
 
 class TestInsights(IntegrationTestCase):
 	def test_cost_trend_empty_crop(self):

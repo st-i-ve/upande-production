@@ -12,7 +12,7 @@ from frappe.utils import add_days, getdate, today
 
 from upande_production.production.logic import field_crops, rules, schedule, unit_words, wm_bridge, wm_pay
 from upande_production.production.logic.cycles import crop_uses_cycles
-from upande_production.production.logic.units import retired_sql, unit_filter
+from upande_production.production.logic.units import retired_sql, subtree, unit_filter
 from upande_production.production.logic.weeks import iso_of
 
 
@@ -543,23 +543,52 @@ def _pct(actual, forecast):
 	return round((actual - forecast) / forecast * 100, 1) if forecast and forecast > 0 else None
 
 
-def forecast_summary(crop, from_date, to_date):
+def forecast_blocks(crop):
+	"""[{unit, farm}]: the crop's leaf units that are not retired, for the page's Farm and Block filters."""
+	return frappe.get_all("Production Unit", filters={"crop": crop, "status": ("!=", "Retired"), "is_group": 0},
+		fields=["name as unit", "farm"], order_by="name asc", limit_page_length=0)
+
+
+def _scope_units(crop, farm=None, block=None):
+	"""None when no farm or block is chosen (the whole crop); else the units in scope, never empty for SQL.
+	A block brings its subtree; a farm brings the crop's units on that farm."""
+	if not farm and not block:
+		return None
+	names = set(subtree(block)) if block else None
+	if farm:
+		on_farm = set(frappe.get_all("Production Unit", filters={"crop": crop, "farm": farm}, pluck="name",
+			limit_page_length=0))
+		names = on_farm if names is None else names & on_farm
+	return tuple(sorted(names)) or ("",)
+
+
+def _in_scope(units, col="unit"):
+	"""(sql, params) narrowing `col` to the scoped units; nothing when the whole crop is shown."""
+	return ("", ()) if units is None else (f" and {col} in %s", (units,))
+
+
+def forecast_summary(crop, from_date, to_date, farm=None, block=None):
+	"""Weekly and per-unit forecast against harvest and buyer commitments. A farm or block narrows the forecast
+	and harvest figures to its units; buyer commitments are per crop (they carry no farm) and stay crop-wide."""
 	frm, to = _range(from_date, to_date)
 	frm = _monday(frm)
 	uom = frappe.db.get_value("Production Section", crop, "yield_uom")
+	scoped = _scope_units(crop, farm, block)
+	f_sql, f_args = _in_scope(scoped, "f.unit")
+	h_sql, h_args = _in_scope(scoped)
 
 	fc = frappe.db.sql(
 		"""select w.week_start, f.unit, sum(w.expected_qty)
 		from `tabCrop Forecast Week` w join `tabCrop Forecast` f on f.name = w.parent
-		where f.crop = %s and w.week_start between %s and %s and f.unit not in %s
+		where f.crop = %s and w.week_start between %s and %s and f.unit not in %s""" + f_sql + """
 		group by w.week_start, f.unit""",
-		(crop, frm, to, retired_sql()),
+		(crop, frm, to, retired_sql(), *f_args),
 	)
 	ac = frappe.db.sql(
 		"""select date_sub(harvest_date, interval weekday(harvest_date) day), unit, sum(qty)
-		from `tabProduction Harvest` where crop = %s and harvest_date between %s and %s and unit not in %s
+		from `tabProduction Harvest` where crop = %s and harvest_date between %s and %s and unit not in %s""" + h_sql + """
 		group by 1, 2""",
-		(crop, frm, to, retired_sql()),
+		(crop, frm, to, retired_sql(), *h_args),
 	)
 	cm = frappe.db.sql(
 		"""select week_start, sum(committed_qty) from `tabBuyer Commitment`
@@ -601,19 +630,22 @@ def forecast_summary(crop, from_date, to_date):
 		"committed": sum(wc.values()), "error_pct": _pct(actual_total, fc_to_date),
 	}
 	seasons = frappe.db.sql(
-		"select year(harvest_date), sum(qty) from `tabProduction Harvest` where crop = %s and unit not in %s group by 1 order by 1",
-		(crop, retired_sql()),
+		"select year(harvest_date), sum(qty) from `tabProduction Harvest` where crop = %s and unit not in %s" + h_sql
+		+ " group by 1 order by 1",
+		(crop, retired_sql(), *h_args),
 	)
 	return {
 		"uom": uom, "weeks": weeks, "units": units, "totals": totals,
 		"seasons": [{"year": int(y), "actual": float(q or 0)} for y, q in seasons],
-		"by_crop": forecast_by_crop(crop, frm, to, this_monday),
+		"by_crop": forecast_by_crop(crop, frm, to, this_monday, units=scoped),
+		"blocks": forecast_blocks(crop), "farm": farm or None, "block": block or None,
 	}
 
 
-def forecast_by_crop(crop, frm, to, this_monday=None):
+def forecast_by_crop(crop, frm, to, this_monday=None, units=None):
 	"""[{field_crop, uom, forecast, forecast_to_date, actual, committed, error_pct}], one line per Field Crop and
-	unit. Empty for a section without Field Crops, so the page keeps its single total."""
+	unit. Empty for a section without Field Crops, so the page keeps its single total. `units` (from
+	_scope_units) narrows forecast and harvest; commitments stay crop-wide."""
 	if not field_crops.has_field_crops(crop):
 		return []
 	this_monday = this_monday or _monday(today())
@@ -625,8 +657,9 @@ def forecast_by_crop(crop, frm, to, this_monday=None):
 	for fc, uom, ws, q in frappe.db.sql(
 		"""select ifnull(f.field_crop, ''), ifnull(f.uom, ''), w.week_start, sum(w.expected_qty)
 		from `tabCrop Forecast Week` w join `tabCrop Forecast` f on f.name = w.parent
-		where f.crop = %s and w.week_start between %s and %s and f.unit not in %s group by 1, 2, 3""",
-		(crop, frm, to, retired_sql()),
+		where f.crop = %s and w.week_start between %s and %s and f.unit not in %s""" + _in_scope(units, "f.unit")[0]
+		+ """ group by 1, 2, 3""",
+		(crop, frm, to, retired_sql(), *_in_scope(units, "f.unit")[1]),
 	):
 		r = line(fc, uom)
 		r["forecast"] += float(q or 0)
@@ -634,8 +667,8 @@ def forecast_by_crop(crop, frm, to, this_monday=None):
 			r["forecast_to_date"] += float(q or 0)
 	for fc, uom, q in frappe.db.sql(
 		"""select ifnull(field_crop, ''), ifnull(uom, ''), sum(qty) from `tabProduction Harvest`
-		where crop = %s and harvest_date between %s and %s and unit not in %s group by 1, 2""",
-		(crop, frm, to, retired_sql()),
+		where crop = %s and harvest_date between %s and %s and unit not in %s""" + _in_scope(units)[0] + """ group by 1, 2""",
+		(crop, frm, to, retired_sql(), *_in_scope(units)[1]),
 	):
 		line(fc, uom)["actual"] += float(q or 0)
 	for fc, uom, q in frappe.db.sql(

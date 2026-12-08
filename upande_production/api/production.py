@@ -635,9 +635,10 @@ def deviations(crop, from_date=None, to_date=None):
 
 @frappe.whitelist(methods=["POST"])
 @run
-def forecast_summary(crop, from_date=None, to_date=None):
+def forecast_summary(crop, from_date=None, to_date=None, farm=None, block=None):
+	"""Forecast against harvest and commitments; `farm` and `block` narrow the forecast and harvest figures."""
 	_need("Crop Forecast")
-	return {**analytics.forecast_summary(crop, from_date, to_date), "bands": bands.get_bands()}
+	return {**analytics.forecast_summary(crop, from_date, to_date, farm or None, block or None), "bands": bands.get_bands()}
 
 
 @frappe.whitelist()

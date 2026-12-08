@@ -723,6 +723,8 @@ export interface ForecastSummary {
   bands: Bands;
   /** Per Field Crop and unit; empty for a section without field crops. */
   by_crop?: ForecastCrop[];
+  /** The crop's blocks (leaf units, not retired) with their farm: the Farm and Block filter options. */
+  blocks?: Array<{ unit: string; farm: string | null }>;
 }
 
 export interface ForecastCrop {
@@ -736,8 +738,8 @@ export interface ForecastCrop {
   error_pct: number | null;
 }
 
-export const forecastSummary = (crop: string, fromDate: string, toDate: string) =>
-  rpc<ForecastSummary>("forecast_summary", { crop, from_date: fromDate, to_date: toDate });
+export const forecastSummary = (crop: string, fromDate: string, toDate: string, farm = "", block = "") =>
+  rpc<ForecastSummary>("forecast_summary", { crop, from_date: fromDate, to_date: toDate, farm: farm || null, block: block || null });
 
 // -- Records: each returns {rows} or {name} ----------------------------------
 
