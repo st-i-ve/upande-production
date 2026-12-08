@@ -34,6 +34,8 @@ INSTALL_PATCHES = (
 	"upande_production.patches.remove_unowned_crop_scripts",
 	"upande_production.patches.cycle_type_season",  # a no-op on a fresh site (nothing to set); kept for the contract
 	"upande_production.patches.harvest_containers",  # a no-op on a fresh site (no crate / bucket crops yet)
+	"upande_production.patches.forecast_method_defaults",  # a no-op on a fresh site (no crops yet)
+	"upande_production.patches.lock_manual_forecasts",  # a no-op on a fresh site (no forecasts yet)
 )
 
 

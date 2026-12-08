@@ -9,3 +9,5 @@ upande_production.patches.take_over_from_upande_agriculture
 upande_production.patches.remove_unowned_crop_scripts
 upande_production.patches.cycle_type_season
 upande_production.patches.harvest_containers
+upande_production.patches.forecast_method_defaults
+upande_production.patches.lock_manual_forecasts
