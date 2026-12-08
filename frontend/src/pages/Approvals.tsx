@@ -79,8 +79,7 @@ export function Approvals() {
   const crop = useCurrentCrop();
   const toast = useToast();
   // Two-step approval: an assistant manager checks (a "check" queue); a manager approves (Pending + Checked).
-  const assistant = !!crop.boot.is_assistant_manager && !!crop.boot.assistant_step;
-  // A manager always works the "approve" queue so Checked cards stay visible when the step is switched off.
+  const assistant = !!crop.boot.is_assistant_manager;
   const queue = assistant ? "check" : crop.boot.is_manager ? "approve" : null;
   const [tab, setTab] = useState<Tab>(assistant ? "check" : "pending");
   const [range, setRange] = useState<DateRange>(EMPTY_RANGE);
@@ -308,7 +307,7 @@ export function Approvals() {
             {(
               [
                 ...(assistant ? ([["check", "To check", c?.queue ?? c?.Pending]] as const) : []),
-                ...(assistant ? [] : ([["pending", crop.boot.assistant_step ? "To approve" : "Pending", c?.queue ?? c?.Pending]] as const)),
+                ...(assistant ? [] : ([["pending", "To approve", c?.queue ?? c?.Pending]] as const)),
                 ...(assistant ? [] : ([["stale", "Stale", c?.stale]] as const)),
                 ["sent", "Sent back", c?.["Sent Back"]],
                 ["approved", "Approved", c?.Approved],

@@ -25,12 +25,6 @@ def _user(email, *roles):
 	return email
 
 
-def set_step(on):
-	frappe.db.set_single_value("Upande Production Settings", "assistant_manager_step", 1 if on else 0)
-	frappe.clear_document_cache("Upande Production Settings", "Upande Production Settings")
-	frappe.db.commit()
-
-
 class TestMobileApprovals(IntegrationTestCase):
 	@classmethod
 	def setUpClass(cls):
@@ -61,7 +55,6 @@ class TestMobileApprovals(IntegrationTestCase):
 	def tearDownClass(cls):
 		frappe.set_user("Administrator")
 		frappe.db.rollback()
-		set_step(False)
 		cls._wipe()
 		for dt, name in (("Production Unit", cls.u1.name), ("Field Operation", cls.op.name),
 				("Production Section", cls.crop.name), ("Farm", cls.farm.name)):
@@ -81,13 +74,11 @@ class TestMobileApprovals(IntegrationTestCase):
 
 	def setUp(self):
 		frappe.set_user("Administrator")
-		set_step(True)
 		self.addCleanup(self._clean)
 
 	def _clean(self):
 		frappe.set_user("Administrator")
 		frappe.db.rollback()
-		set_step(False)
 		self._wipe()
 
 	# -- helpers -------------------------------------------------------------------

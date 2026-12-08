@@ -10,26 +10,17 @@ REAWAIT_FIELDS = ("unit", "cycle", "operation", "planned_qty", "uom")
 
 
 def visible_filter() -> dict:
-	"""Filter for task queries: supervisors do not see awaiting tasks while the step is on."""
-	if settings.assistant_step_on() and not settings.is_manager() and not settings.is_assistant_manager():
+	"""Filter for task queries: supervisors do not see awaiting tasks."""
+	if not settings.is_manager() and not settings.is_assistant_manager():
 		return {"awaiting_approval": 0}
 	return {}
-
-
-def mask_awaiting(rows):
-	"""With the step off nothing awaits: whatever the rows say, report awaiting_approval 0 (desk and phone badges follow)."""
-	if not settings.assistant_step_on():
-		for r in rows:
-			if "awaiting_approval" in r:
-				r["awaiting_approval"] = 0
-	return rows
 
 
 def refuse_if_awaiting(row, status=None):
 	"""A manager may still close an awaiting task off by marking it Skipped."""
 	if status == "Skipped" and settings.is_manager():
 		return
-	if settings.assistant_step_on() and row.get("awaiting_approval"):
+	if row.get("awaiting_approval"):
 		frappe.throw(_("This task is waiting for a manager's approval."), frappe.ValidationError)
 
 

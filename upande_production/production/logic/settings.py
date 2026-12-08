@@ -46,11 +46,6 @@ def is_manager_user(user) -> bool:
 	return user == "Administrator" or bool(MANAGE_ROLES & set(frappe.get_roles(user)))
 
 
-def assistant_step_on() -> bool:
-	"""Always on (the setting was dropped 2026-11-26); kept so callers stay valid."""
-	return True
-
-
 def is_assistant_manager(user=None) -> bool:
 	"""Holds the assistant manager role, is enabled, and is not a manager."""
 	user = user or frappe.session.user

@@ -59,7 +59,7 @@ class ProductionWorkPlan(Document):
 		fresh = [r for r in self.tasks if not r.assigned_by and (not r.name or r.name not in old)]
 		if not fresh:
 			return
-		awaiting = int(settings.assistant_step_on() and settings.is_assistant_manager())
+		awaiting = int(settings.is_assistant_manager())
 		for r in fresh:
 			r.assigned_by = frappe.session.user
 			if awaiting:

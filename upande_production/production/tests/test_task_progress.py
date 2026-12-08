@@ -27,12 +27,6 @@ def _user(email, *roles):
 	return email
 
 
-def set_step(on):
-	frappe.db.set_single_value("Upande Production Settings", "assistant_manager_step", 1 if on else 0)
-	frappe.clear_document_cache("Upande Production Settings", "Upande Production Settings")
-	frappe.db.commit()
-
-
 class TestTaskProgress(IntegrationTestCase):
 	@classmethod
 	def setUpClass(cls):
@@ -71,7 +65,6 @@ class TestTaskProgress(IntegrationTestCase):
 	def tearDownClass(cls):
 		frappe.set_user("Administrator")
 		frappe.db.rollback()
-		set_step(False)
 		for p in frappe.get_all("Production Work Plan", filters={"crop": cls.crop.name}, pluck="name"):
 			frappe.delete_doc("Production Work Plan", p, force=True)
 		for c in frappe.get_all("Production Crop Cycle", filters={"unit": cls.u1.name}, pluck="name"):
@@ -91,13 +84,11 @@ class TestTaskProgress(IntegrationTestCase):
 
 	def setUp(self):
 		frappe.set_user("Administrator")
-		set_step(False)
 		self.addCleanup(self._clean)
 
 	def _clean(self):
 		frappe.set_user("Administrator")
 		frappe.db.rollback()
-		set_step(False)
 		frappe.db.delete("Casual Labour Work", {"employee": ("in", (self.emp, self.emp2))})
 		frappe.db.delete("Task Progress Log", {"crop": self.crop.name})
 		frappe.db.delete("File", {"file_name": ("like", "tpl-%")})
@@ -110,8 +101,7 @@ class TestTaskProgress(IntegrationTestCase):
 
 	MSG = "Your progress for today has been logged. Wait for tomorrow to make another log."
 
-	def add_task(self, user="Administrator", step=False):
-		set_step(step)
+	def add_task(self, user="Administrator"):
 		frappe.set_user(user)
 		res = desk.save_plan_tasks(self.crop.name, self.farm.name, self.year, self.week,
 			[{"unit": self.u1.name, "operation": self.op.name, "planned_qty": 5, "due_date": self.start}])
@@ -215,7 +205,7 @@ class TestTaskProgress(IntegrationTestCase):
 		self.assertEqual(len(desk.list_task_progress(plan, task)), 1)
 
 	def test_log_on_awaiting_refused_for_supervisor(self):
-		plan, task = self.add_task(self.asst, step=True)
+		plan, task = self.add_task(self.asst)
 		frappe.set_user(self.sup)
 		res = desk.log_task_progress(plan, task, notes="sneaky")
 		self.assertIn("error", res)

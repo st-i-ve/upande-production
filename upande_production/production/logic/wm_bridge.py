@@ -254,9 +254,8 @@ def on_plan_update(doc, method=None):
 	before = doc.get_doc_before_save()
 	old = {r.name: r for r in (before.tasks if before else [])}
 	forced = doc.flags.get("wm_force_sync") or ()
-	step = settings.assistant_step_on()
 	todo = [r for r in doc.tasks
-		if not (step and r.get("awaiting_approval"))  # the manager's forward sends it
+		if not r.get("awaiting_approval")  # the manager's forward sends it
 		and needs_delivery(old.get(r.name), r, r.name in forced)]
 	if todo:
 		deliver(doc, todo)
@@ -279,9 +278,8 @@ def send_plan(plan_name) -> dict:
 	if not active():
 		frappe.throw(_("Labour is not connected to Work Management."), frappe.ValidationError)
 	doc = frappe.get_doc("Production Work Plan", plan_name)
-	step = settings.assistant_step_on()
 	# a row compared with itself is unchanged: only rows not sent yet, or whose sending failed, go
-	todo = [r for r in doc.tasks if not (step and r.get("awaiting_approval")) and needs_delivery(r, r)]
+	todo = [r for r in doc.tasks if not r.get("awaiting_approval") and needs_delivery(r, r)]
 	results = deliver(doc, todo) if todo else []
 	return {"sent": len(todo), "results": results}
 

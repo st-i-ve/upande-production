@@ -55,7 +55,7 @@ export function TickOffDialog({
   onSaved: (task: PlanTask) => void;
   /** A progress log was added; the page refreshes the row's "Last log". */
   onLogged?: () => void;
-  /** False for viewers and for a task awaiting a manager while the assistant step is on. */
+  /** False for viewers and for a task awaiting a manager. */
   canLog?: boolean;
   /** Labour is recorded in Work Management: no crew entry here; status, note and progress logs stay. */
   labourInWm?: boolean;

@@ -149,9 +149,6 @@ class TestManagerTeams(IntegrationTestCase):
 		teams.clear_cache()
 		self.assertIsNone(teams.manager_of(self.lone))
 
-	def test_step_is_always_on(self):
-		self.assertTrue(settings.assistant_step_on())
-
 	def test_awaiting_tasks_follow_the_team(self):
 		_, ta = self._task(self.a)
 		_, tb = self._task(self.b)

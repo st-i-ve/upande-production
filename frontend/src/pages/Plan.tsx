@@ -588,7 +588,7 @@ export function Plan() {
           onSaved={applySaved}
           onLogged={() => void load(true)}
           labourInWm={inWm}
-          canLog={boot.can_log_progress !== false && !(boot.assistant_step && !!selected.awaiting_approval)}
+          canLog={boot.can_log_progress !== false && !selected.awaiting_approval}
         />
       )}
       {adding && (

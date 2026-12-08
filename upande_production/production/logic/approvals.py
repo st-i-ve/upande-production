@@ -13,7 +13,7 @@ from frappe.utils import add_days, cint, now_datetime, today
 from upande_production.production.logic import cycle_requests as _cycle_requests, labour, labourers, teams, wm_bridge, work
 from upande_production.production.logic.units import retired_sql
 from upande_production.production.logic.settings import (
-	assistant_step_on, get_stale_days, is_assistant_manager, is_manager, is_supervisor,
+	get_stale_days, is_assistant_manager, is_manager, is_supervisor,
 )
 
 STATUSES = ("Pending", "Checked", "Approved", "Sent Back")
@@ -79,8 +79,8 @@ def _assigner(plan_task):
 
 
 def needs_check(doc) -> bool:
-	"""The step is on and the entry's task was assigned by an assistant manager (who is still one)."""
-	if not assistant_step_on() or not doc.plan_task or doc.get("wm_actuals"):
+	"""The entry's task was assigned by an assistant manager (who is still one)."""
+	if not doc.plan_task or doc.get("wm_actuals"):
 		return False  # the two-step check is built-in labour only; Work Management has its own chain
 	by = _assigner(doc.plan_task)
 	return bool(by) and is_assistant_manager(by)
@@ -89,8 +89,6 @@ def needs_check(doc) -> bool:
 def check(names) -> dict:
 	"""The assistant manager who assigned the task vouches for the entries; a manager approves them next."""
 	docs = _docs(_names(names), "Pending")
-	if not assistant_step_on():
-		frappe.throw(_("The assistant manager step is off; work no longer needs a check."), frappe.ValidationError)
 	_decided_in_wm(docs)
 	for d in docs:
 		if not d.plan_task or _assigner(d.plan_task) != frappe.session.user or not is_assistant_manager():
@@ -246,12 +244,12 @@ def list_approvals(
 			fields=["name", "plan_year", "plan_week"],
 		)
 	}
-	me = frappe.session.user if assistant_step_on() and is_assistant_manager() else None
+	me = frappe.session.user if is_assistant_manager() else None
 	narrow = teams.scoped(all_teams=cint(all_teams))  # a manager's approve queue: their team plus unowned work
 	assistants = {}
 
 	def _needs(task):
-		if not assistant_step_on() or not task or not task.assigned_by:
+		if not task or not task.assigned_by:
 			return False
 		if task.assigned_by not in assistants:
 			assistants[task.assigned_by] = is_assistant_manager(task.assigned_by)
@@ -361,13 +359,13 @@ def approval_counts(all_teams=0) -> dict:
 		group by crop, plan_task, unit, operation, work_date, submitted_by, approval_status""",
 		{"retired": retired_sql()}, as_dict=True,
 	)
-	me = frappe.session.user if assistant_step_on() and is_assistant_manager() else None  # only assistants have a check queue
+	me = frappe.session.user if is_assistant_manager() else None  # only assistants have a check queue
 	assigners = dict(frappe.get_all(
 		"Work Plan Task", filters={"name": ("in", list({r.plan_task for r in rows if r.plan_task}) or [""])},
 		fields=["name", "assigned_by"], as_list=True,
 	))
 	teams_me = frappe.session.user
-	step, is_asst, to_check = assistant_step_on(), {}, 0
+	is_asst, to_check = {}, 0
 	seen, per = set(), {}
 	narrow = teams.scoped(all_teams=cint(all_teams))
 	team_total = 0
@@ -379,7 +377,7 @@ def approval_counts(all_teams=0) -> dict:
 		by = assigners.get(r.plan_task)
 		if r.approval_status == "Pending" and not r.wm:  # Work Management work has no check step
 			to_check += 1 if me and by == me else 0
-			if step and by:
+			if by:
 				if by not in is_asst:
 					is_asst[by] = is_assistant_manager(by)
 				if is_asst[by]:

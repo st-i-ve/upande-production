@@ -239,7 +239,6 @@ def productionGetWeekPlan():
 			tasks = frappe.get_all("Work Plan Task", filters=task_filters, fields=TASK_FIELDS, order_by="due_date asc, idx asc")
 			if mine:
 				tasks = _only_mine(tasks, emp, crop, year, week, farm)
-			task_approval.mask_awaiting(tasks)
 			labourers.attach_operation_targets(tasks)
 			field_crops.annotate_cycles(tasks)
 			last_log = progress.latest_by_task(name)
@@ -741,7 +740,6 @@ def productionGetPlanDetail():
 			order_by="due_date asc, idx asc")
 		if mine:  # the logged-in supervisor's own and shared tasks (nothing when the user has no Employee link)
 			tasks = _only_mine(tasks, emp, crop, year, week, farm or out["farm"])
-		task_approval.mask_awaiting(tasks)
 		crew = _task_entries(name)
 		last_log = progress.latest_by_task(name)
 		sup = [t.supervisor for t in tasks if t.supervisor]

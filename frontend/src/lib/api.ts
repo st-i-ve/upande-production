@@ -98,8 +98,6 @@ export interface Boot {
   is_manager?: boolean;
   /** Assistant manager: plans tasks that wait for a manager, and checks work before it is approved. */
   is_assistant_manager?: boolean;
-  /** The two-step work approval is switched on in settings. */
-  assistant_step?: boolean;
   /** May read cycle change requests (hidden Approvals tab otherwise). */
   can_read_cycle_requests?: boolean;
   /** The farm's word for its casual workers (Upande Production Settings > Labour Term). */

@@ -22,12 +22,6 @@ def _user(email, *roles):
 
 
 # The assistant_manager_step setting was dropped 2026-11-26 (the chain is always on); step-off scenarios were removed.
-def set_step(on):
-	frappe.db.set_single_value("Upande Production Settings", "assistant_manager_step", 1 if on else 0)
-	frappe.clear_document_cache("Upande Production Settings", "Upande Production Settings")
-	frappe.db.commit()
-
-
 class TestApprovalChain(IntegrationTestCase):
 	@classmethod
 	def setUpClass(cls):
@@ -64,7 +58,6 @@ class TestApprovalChain(IntegrationTestCase):
 	def tearDownClass(cls):
 		frappe.set_user("Administrator")
 		frappe.db.rollback()
-		set_step(False)
 		for p in frappe.get_all("Production Work Plan", filters={"crop": cls.crop.name}, pluck="name"):
 			frappe.delete_doc("Production Work Plan", p, force=True)
 		for c in frappe.get_all("Production Crop Cycle", filters={"unit": cls.u1.name}, pluck="name"):
@@ -82,13 +75,11 @@ class TestApprovalChain(IntegrationTestCase):
 
 	def setUp(self):
 		frappe.set_user("Administrator")
-		set_step(False)
 		self.addCleanup(self._clean)
 
 	def _clean(self):
 		frappe.set_user("Administrator")
 		frappe.db.rollback()
-		set_step(False)
 		frappe.db.delete("Casual Labour Work", {"employee": self.emp})
 		frappe.clear_cache(user=self.asst)  # a test may have dropped the role in an uncommitted change
 		for p in frappe.get_all("Production Work Plan", filters={"crop": self.crop.name}, pluck="name"):
@@ -107,7 +98,6 @@ class TestApprovalChain(IntegrationTestCase):
 			fields=["assigned_by", "awaiting_approval"])[0]
 
 	def test_bootstrap_flags(self):
-		set_step(True)
 		for user, asst in ((self.asst, True), (self.mgr, False), (self.sup, False)):
 			frappe.set_user(user)
 			b = desk.get_bootstrap()
@@ -115,19 +105,16 @@ class TestApprovalChain(IntegrationTestCase):
 			self.assertTrue(b["assistant_step"])
 
 	def test_assigned_by_stamped_for_any_creator(self):
-		set_step(True)
 		row = self.add_task(self.mgr)
 		self.assertEqual(row.assigned_by, self.mgr)
 		self.assertEqual(row.awaiting_approval, 0)
 
 	def test_assistant_task_awaits_when_step_on(self):
-		set_step(True)
 		row = self.add_task(self.asst)
 		self.assertEqual(row.assigned_by, self.asst)
 		self.assertEqual(row.awaiting_approval, 1)
 
 	def test_generated_tasks_stamped(self):
-		set_step(True)
 		cycle = cycle_setup.create_cycle({"unit": self.u1.name, "item": self.item, "existing": 1,
 			"planting_date": today(), "protocol": self.protocol})["name"]
 		self.assertTrue(cycle)
@@ -157,8 +144,7 @@ class TestApprovalChain(IntegrationTestCase):
 
 	# -- Task 2: awaiting tasks ---------------------------------------------------
 
-	def _plan_with(self, user, step=True, unit=None):
-		set_step(step)
+	def _plan_with(self, user, unit=None):
 		self.add_task(user, unit)
 		frappe.set_user("Administrator")
 		frappe.db.commit()
@@ -212,7 +198,6 @@ class TestApprovalChain(IntegrationTestCase):
 		self.assertIn("This task is waiting for a manager's approval.", res["error"])
 
 	def test_forward_all_and_one(self):
-		set_step(True)
 		frappe.set_user(self.asst)
 		res = desk.save_plan_tasks(self.crop.name, self.farm.name, self.year, self.week, [
 			{"unit": self.u1.name, "operation": self.op.name, "planned_qty": 5, "due_date": self.start},
@@ -286,9 +271,9 @@ class TestApprovalChain(IntegrationTestCase):
 
 	# -- Task 3: two-step work approval --------------------------------------------
 
-	def _worked(self, assigner, step=True, qty=4, unit=None):
+	def _worked(self, assigner, qty=4, unit=None):
 		"""A forwarded task assigned by `assigner` with one supervisor-keyed entry; (plan, task, entry)."""
-		plan = self._plan_with(assigner, step=step, unit=unit)
+		plan = self._plan_with(assigner, unit=unit)
 		task_approval.forward(plan)
 		frappe.db.commit()
 		task = self._task(plan, unit)
@@ -367,12 +352,6 @@ class TestApprovalChain(IntegrationTestCase):
 		u.remove_roles(settings.ASSISTANT_ROLE)
 		frappe.clear_cache(user=self.asst)
 		self.assertFalse(approvals.needs_check(frappe.get_doc("Casual Labour Work", e)))
-		self.assertEqual(self._as(self.mgr, approvals.approve, [e]), {"approved": [e]})
-
-	def test_step_off_checked_approvable(self):
-		_, _, e = self._worked(self.asst)
-		self._as(self.asst, approvals.check, [e])
-		set_step(False)
 		self.assertEqual(self._as(self.mgr, approvals.approve, [e]), {"approved": [e]})
 
 	def test_send_back_from_checked_and_resubmit_clears_check(self):
@@ -552,15 +531,6 @@ class TestApprovalChain(IntegrationTestCase):
 		g = [g for g in approvals.list_approvals(queue="approve")["groups"] if e in g["names"]][0]
 		self.assertFalse(g["needs_check"])
 		self.assertEqual(self._mine(), 1)  # not held back for a check
-		frappe.set_user("Administrator")
-
-	def test_approve_queue_with_step_off_keeps_checked(self):
-		_, _, e = self._worked(self.asst)
-		self._as(self.asst, approvals.check, [e])
-		set_step(False)
-		frappe.set_user(self.mgr)
-		names = [n for g in approvals.list_approvals(queue="approve")["groups"] for n in g["names"]]
-		self.assertIn(e, names)
 		frappe.set_user("Administrator")
 
 	def test_plan_check_capability_follows_assistant_manager(self):
