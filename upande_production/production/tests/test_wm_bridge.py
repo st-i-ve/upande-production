@@ -361,6 +361,9 @@ class TestConnectedRealWM(_Fixtures, IntegrationTestCase):
 		if not WM or not labour.inbound_available():
 			raise __import__("unittest").SkipTest("Work Management with work_management.inbound is not installed")
 		frappe.set_user("Administrator")
+		# registered first so it runs last: restoring the labour mode re-saves Work Management Settings,
+		# which would write the test's WM Farm row back after tearDownClass removed it
+		cls.addClassCleanup(cls._drop_wm_farm_rows)
 		cls.addClassCleanup(restore_labour_mode, current_labour_mode())
 		cls.make_fixtures("WMR")
 		cls.project = _make("Project", project_name=f"WMR Project {cls.tag}", company=cls.company)
@@ -389,10 +392,21 @@ class TestConnectedRealWM(_Fixtures, IntegrationTestCase):
 			frappe.delete_doc(wm_bridge.PLANNER, p, force=True, ignore_permissions=True)
 		frappe.db.set_value("Work Management Master Plan", cls.mp.name, "docstatus", 0, update_modified=False)
 		frappe.delete_doc("Work Management Master Plan", cls.mp.name, force=True, ignore_permissions=True)
-		frappe.db.delete("WM Farm", {"name": cls.wm_farm_row.name})
+		# by farm, not by row name: saving Work Management Settings renames its child rows, and a
+		# left-behind row (farm and project deleted below) breaks WM's after_migrate on the next migrate
+		frappe.db.delete("WM Farm", {"parent": "Work Management Settings", "farm": cls.farm.name})
 		frappe.clear_document_cache("Work Management Settings", "Work Management Settings")
 		cls.drop_fixtures(extra=(cls.activity, cls.project))
 		super().tearDownClass()
+
+	@classmethod
+	def _drop_wm_farm_rows(cls):
+		farm = getattr(getattr(cls, "farm", None), "name", None)
+		if not farm:
+			return
+		frappe.db.delete("WM Farm", {"parent": "Work Management Settings", "farm": farm})
+		frappe.clear_document_cache("Work Management Settings", "Work Management Settings")
+		frappe.db.commit()
 
 	def test_send_tag_resend_refuse_read_back_drop(self):
 		plan = self._plan((0.5, None), (0.25, None))
