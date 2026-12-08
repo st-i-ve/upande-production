@@ -296,7 +296,8 @@ def _cycle_varieties():
 	from upande_production.production.demo import real_blocks
 	from upande_production.production.demo.config import DEMO as BASE
 
-	out = {b["name"]: b["variety"] for b in real_blocks.active_avocado()}
+	# a block the tree model already sizes from its cycles keeps the varieties its cycles carry
+	out = {b["name"]: b["variety"] for b in real_blocks.active_avocado() if not b["sized"]}
 	out.update({unit: spec[4] for unit, spec in BASE["fv_cycles"].items()})
 	return out
 

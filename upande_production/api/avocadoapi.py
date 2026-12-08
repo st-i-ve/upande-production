@@ -1491,15 +1491,28 @@ def season_part(flowering_season):
 	return "Late" if avocado_model.LATE_SEASON_WORD in v.lower() else "Early"
 
 
-def history_from_harvests(rows):
+def mis_keyed(r, plausible_rate) -> bool:
+	"""A typed pick whose kilograms per picker are not one day's picking (several days keyed as one row): the
+	labour maths refuses it, and it is not a delivery either. A period total, a Harvest Batch's harvest (scanned
+	crates) and a pick with no picker count are never judged. Pure."""
+	if not plausible_rate or r.get("harvest_to") or r.get("harvest_batch") or not flt(r.get("pickers")):
+		return False
+	lo, hi = plausible_rate
+	return not (lo <= flt(r.get("qty")) / flt(r["pickers"]) <= hi)
+
+
+def history_from_harvests(rows, plausible_rate=None):
 	"""Delivered kilograms per block, year and crop, from harvest rows. Pure.
 
-	`rows` [{block, harvest_date, harvest_to, qty, plants_harvested, flowering_season}]: every pick and every period
-	total (a row with harvest_to). One row out per (block, year, crop) with the window the harvests span and the
-	trees of its period total (None when it has only picks)."""
+	`rows` [{block, harvest_date, harvest_to, qty, plants_harvested, flowering_season, pickers, harvest_batch}]: every
+	pick and every period total (a row with harvest_to). One row out per (block, year, crop) with the window the
+	harvests span and the trees of its period total (None when it has only picks). With `plausible_rate` (lo, hi kg
+	per picker-day) a mis-keyed pick is left out (see mis_keyed)."""
 	out = {}
 	for r in rows:
 		if not (r.get("block") and r.get("harvest_date") and flt(r.get("qty")) > 0):
+			continue
+		if mis_keyed(r, plausible_rate):
 			continue
 		start = getdate(r["harvest_date"])
 		end = getdate(r.get("harvest_to") or r["harvest_date"])
@@ -1540,7 +1553,8 @@ def _section_harvests(section=None):
 def _history():
 	"""Delivered kilograms per block per crop: the section's Production Harvests (see history_from_harvests)."""
 	rows, codes = _section_harvests()
-	return _live(history_from_harvests([dict(r, block=codes[r.unit]) for r in rows]), "block_code")
+	rate = avocado_model.load_model().get("plausible_rate")
+	return _live(history_from_harvests([dict(r, block=codes[r.unit]) for r in rows], rate), "block_code")
 
 
 def _calibration_seasons(history):

@@ -53,12 +53,14 @@ from upande_production.production.demo.config import DEMO as BASE  # noqa: E402
 def _load():
 	"""Derive the per-block figures from the real blocks and BASE["avocado"] (deterministic per block)."""
 	cfg = BASE["avocado"]
-	blocks = {b["code"]: b for b in real_blocks.avocado_blocks()}
+	every = real_blocks.avocado_blocks()
+	# the blocks the pages show: those the tree model sizes from their cycles or plant counts
+	blocks = {b["code"]: b for b in ([b for b in every if b["sized"]] or every)}
 	active = [b for b in blocks.values() if b["active"]]
 	DEMO["blocks"] = {c: {"variety": b["variety"], "area_ha": b["area"], "planting_year": b["planting_year"],
 		"total_trees": b["trees"], "live_trees": b["live"], "sick_trees": b["sick"], "to_infill": b["infill"],
 		"bearing_trees": b["bearing"], "item": b["item"]} for c, b in blocks.items()}
-	sampled = [b for b in active if b["code"] in cfg["sampled"]]
+	sampled = real_blocks.chosen(cfg["sampled"], active)
 	DEMO["dry_matter"], DEMO["fruit_counts"] = {}, {}
 	for b in sampled:
 		r = _rng(f"load:{b['code']}")
@@ -258,7 +260,7 @@ def seed_harvest_logs():
 			made += 1
 	bad = DEMO["bad_harvest"]
 	unit, key = _unit(bad["block"]), f"harvest bad {bad['block']}"
-	if unit and not _mine("Production Harvest", key):
+	if bad.get("block") in DEMO["blocks"] and unit and not _mine("Production Harvest", key):
 		frappe.get_doc({
 			"doctype": "Production Harvest", "harvest_date": add_days(getdate(nowdate()), -bad["days_ago"]),
 			"unit": unit, "item": DEMO["blocks"][bad["block"]]["item"], "qty": bad["kg"], "uom": "Kg",

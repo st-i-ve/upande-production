@@ -69,11 +69,13 @@ class TestAvocadoApi(IntegrationTestCase):
 
 	def setUp(self):
 		# save_readings commits on its own; the run's writes must stay uncommitted so the
-		# class rollback removes them. Writes go to block C (young, never forecasts), so
-		# the other tests' numbers do not depend on test order.
-		patcher = mock.patch.object(frappe.db, "commit", lambda *a, **k: None)
-		patcher.start()
-		self.addCleanup(patcher.stop)
+		# class rollback removes them. Writes go to a scratch block, so the other tests'
+		# numbers do not depend on test order. The envelope rolls back on a refusal, which
+		# would take the uncommitted seed with it: a refusal here rolls nothing back.
+		for name in ("commit", "rollback"):
+			patcher = mock.patch.object(frappe.db, name, lambda *a, **k: None)
+			patcher.start()
+			self.addCleanup(patcher.stop)
 
 	def test_production_forecast_shape_and_numbers(self):
 		r = api.production_forecast()
@@ -120,8 +122,9 @@ class TestAvocadoApi(IntegrationTestCase):
 		self.assertEqual(set(years), set(planted))
 		for y, n in planted.items():
 			self.assertEqual(years[y]["blocks_picked"], n)
-		# yield curve measured for the 7-9 band from the harvest logs
-		band = next(c for c in r["yield_curve"] if c["label"] == "7-9")
+		# yield curve measured from the harvests for the band the oldest bearing planting was picked at
+		age = DEMO["season"] - min(DEMO["blocks"][c]["planting_year"] for c in _active())
+		band = next(c for c in r["yield_curve"] if c["from_age"] <= age <= c["to_age"])
 		self.assertEqual(band["basis"], "harvested")
 		# schedule, losses, maturity, gaps
 		self.assertGreater(r["schedule"]["next_6_weeks_kg"], 0)
@@ -158,17 +161,22 @@ class TestAvocadoApi(IntegrationTestCase):
 		self.assertGreater(sum(w["picked_kg"] for w in weeks), 0)
 		self.assertGreater(sum(w["forecast_kg"] for w in weeks), 0)
 		self.assertEqual(r["timeline"]["picked_kg"], sum(w["picked_kg"] for w in weeks))
-		# cohort: the 2018 planting is the sampled blocks planted that year, near the floor on average
-		c = next(c for c in r["dry_matter"]["cohorts"] if c["planting_year"] == 2018)
-		self.assertEqual(sorted(c["blocks"]), sorted(b for b in DEMO["dry_matter"] if DEMO["blocks"][b]["planting_year"] == 2018))
+		# cohort: the first sampled block's planting is the sampled blocks planted that year, near the floor on average
+		year = DEMO["blocks"][next(iter(DEMO["dry_matter"]))]["planting_year"]
+		c = next(c for c in r["dry_matter"]["cohorts"] if c["planting_year"] == year)
+		self.assertEqual(sorted(c["blocks"]), sorted(b for b in DEMO["dry_matter"] if DEMO["blocks"][b]["planting_year"] == year))
 		self.assertTrue(21 < c["dry_matter_pct"] < 26, c["dry_matter_pct"])
 		self.assertEqual(r["treemap"]["with_crop"], len(_active()))
 		self.assertEqual(r["treemap"]["without_crop"], len(DEMO["blocks"]) - len(_active()))  # young blocks
 		self.assertEqual(len(r["treemap"]["bands"]), 5)
-		self.assertEqual({b["block"] for b in r["map"]["blocks"]}, set(DEMO["blocks"]))  # outlines copied from the units
-		self.assertEqual(r["map"]["without_boundary"], 0)
+		# the blocks with an outline on their unit are on the map; the others are counted as without a boundary
+		outlined = {c for c in DEMO["blocks"]
+					if frappe.db.get_value("Production Unit", real_blocks.avocado_unit(c), "geojson")}
+		self.assertEqual({b["block"] for b in r["map"]["blocks"]}, outlined)
+		self.assertEqual(r["map"]["without_boundary"], len(DEMO["blocks"]) - len(outlined))
 		self.assertTrue(r["pickers"]["rows"])
-		self.assertEqual(api.season_outlook(crew_available=500)["pickers"]["weeks_short"], 0)  # a big crew covers the peak
+		big = int(r["pickers"]["summary"]["peak_pickers"]) + 1  # a crew bigger than the peak week covers it
+		self.assertEqual(api.season_outlook(crew_available=big)["pickers"]["weeks_short"], 0)
 		self.assertGreater(api.season_outlook(crew_available=4)["pickers"]["weeks_short"], 0)
 		self.assertLessEqual(len(r["alerts"]), 5)
 		self.assertEqual(r["undated"]["blocks"], [])
@@ -194,9 +202,10 @@ class TestAvocadoApi(IntegrationTestCase):
 		self.assertEqual(sum(w["kg"] for w in r["weeks"]), r["summary"]["total_kg"])
 		self.assertEqual(sum(1 for w in r["weeks"] if w["is_peak"]), 1)
 		# filters
-		only = api.harvest_calendar(planting_year=2018)
+		year = min(DEMO["blocks"][c]["planting_year"] for c in _active())  # the oldest bearing planting
+		only = api.harvest_calendar(planting_year=year)
 		self.assertEqual({x["block"] for x in only["blocks"]},
-						 {c for c in _active() if DEMO["blocks"][c]["planting_year"] == 2018})
+						 {c for c in _active() if DEMO["blocks"][c]["planting_year"] == year})
 		self.assertEqual(only["filters"]["planting_years"], r["filters"]["planting_years"])
 		self.assertEqual(only["no_forecast"], [])
 
@@ -242,7 +251,10 @@ class TestAvocadoApi(IntegrationTestCase):
 		self.assertTrue(all("stage" in v for v in r["recent_visits"]))
 		self.assertEqual(s["due"], sum(1 for b in r["blocks"] if b["sampling"] == "due"))
 		young = next(b for b in r["blocks"] if b["block"] not in DEMO["history"])
-		self.assertEqual(young["sampling"], "no_cycle")  # a young planting has no open cycle
+		# a young planting is never due: before its maturity stage when it runs a cycle, else it has none
+		running = frappe.db.exists("Production Crop Cycle", {"unit": real_blocks.avocado_unit(young["block"]),
+			"status": ("in", ["Active", "Harvesting"])})
+		self.assertEqual(young["sampling"], "not_yet" if running else "no_cycle")
 		for b in sampled:
 			self.assertIsNotNone(b["stage"], b["block"])
 			self.assertEqual(b["sample_from_stage"], "Maturity")

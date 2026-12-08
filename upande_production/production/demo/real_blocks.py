@@ -137,27 +137,57 @@ def _avocado_cfg():
 	return DEMO["avocado"]
 
 
+def _model_blocks() -> dict:
+	"""{unit: block} as the tree model sizes the avocado units from their cycles and plant counts; {} when the
+	avocado crop group is not set up."""
+	if not frappe.db.exists("Production Section", "Avocado"):
+		return {}
+	from upande_production.api import avocadoapi
+
+	blocks, _unsized = avocadoapi._unit_blocks("Avocado")
+	return {b["unit"]: b for b in blocks if b.get("unit")}
+
+
 def avocado_blocks() -> list[dict]:
-	"""Every real avocado block with the figures the seeds use: area from the survey, trees from the area,
-	variety and planting year from DEMO["avocado"]; `active` blocks carry cycles, work and harvests."""
+	"""Every real avocado block with the figures the seeds use. A block the tree model sizes (its cycles or its
+	unit carry trees) takes its trees, bearing trees, planting year and variety from those records, and is `active`
+	(cycles, work, harvests) when it bears; `sized` says so. Any other block is described by DEMO["avocado"]: trees
+	from the survey area, variety, planting year and `active` from its lists (a site the main seed has not run on)."""
 	cfg = _avocado_cfg()
+	model = _model_blocks()
 	out = []
 	for u in real_units("Avocado", leaf=True):
-		code = u.name
-		year = next((y for names, y in cfg["planted"] if code in names), cfg["default_planted"])
-		active = code in cfg["active"]
+		code = u.avocado_block_code or u.name
 		area = flt(u.area_ha)
-		total = round(area * cfg["trees_per_ha"])
-		live = round(total * cfg["live_share"])
-		bearing = round(live * cfg["bearing_share"]) if year <= cfg["bearing_from_planted"] else 0
-		variety = "Fuerte" if code in cfg["fuerte"] else "Hass"
+		m = model.get(u.name)
+		if m:
+			live, bearing = cint(m["live_trees"]), cint(m["bearing_trees"])
+			total = max(cint(u.plant_count), live)
+			year = cint(m.get("planting_year")) or next((y for names, y in cfg["planted"] if code in names),
+				cfg["default_planted"])
+			variety = m.get("variety") or "Hass"
+			active = bearing > 0
+		else:
+			year = next((y for names, y in cfg["planted"] if code in names), cfg["default_planted"])
+			total = round(area * cfg["trees_per_ha"])
+			live = round(total * cfg["live_share"])
+			bearing = round(live * cfg["bearing_share"]) if year <= cfg["bearing_from_planted"] else 0
+			variety = "Fuerte" if code in cfg["fuerte"] else "Hass"
+			active = code in cfg["active"]
 		out.append({
-			"name": code, "code": code, "area": area, "trees": total, "live": live, "bearing": bearing,
+			"name": u.name, "code": code, "area": area, "trees": total, "live": live, "bearing": bearing,
 			"sick": round(live * cfg["sick_share"]), "infill": round(live * cfg["infill_share"]),
-			"variety": variety, "item": f"{variety} Avocado", "planting_year": year, "active": active,
-			"phase": u.parent_production_unit,
+			"variety": variety, "item": f"{variety.split(', ')[0]} Avocado", "planting_year": year, "active": active,
+			"phase": u.parent_production_unit, "sized": bool(m),
 		})
 	return out
+
+
+def chosen(names, blocks) -> list:
+	"""The blocks a DEMO["avocado"] list names; when it names none of them (the farm's blocks were re-surveyed under
+	new codes), as many of `blocks` as the list is long, in order."""
+	named = [b for b in blocks if b["code"] in names or b["name"] in names]
+	return named or blocks[:len(names)]
 
 
 def active_avocado() -> list[dict]:

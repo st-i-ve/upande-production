@@ -311,7 +311,7 @@ class TestCreateCrop(IntegrationTestCase):
 		# logic.create raises before writing anything (the endpoint would then roll back): checked without the
 		# endpoint, so the class fixtures survive
 		with self.assertRaises(frappe.ValidationError) as cm:
-			logic.create(_payload(forecast={"method": "Per hectare"}))  # no yield per ha anywhere
+			logic.create(_payload(forecast={"method": "Per hectare"}, varieties=[{"variety_name": "CSX Basil"}]))  # no yield per ha anywhere
 		self.assertIn("No variety has an expected yield per ha", str(cm.exception))
 		self.assertFalse(frappe.db.exists(FIELD_CROP, "CSX Herb"))
 		self.assertFalse(frappe.db.exists(SECTION, "CSX Herbs"))

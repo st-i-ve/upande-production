@@ -8,7 +8,7 @@ import unittest
 from datetime import date
 
 from upande_production.api.avocadoapi import (
-	dm_readings, forecast_weeks, harvest_row, history_from_harvests, part_of_entry, ripening_trials, season_part,
+	dm_readings, forecast_weeks, harvest_row, history_from_harvests, mis_keyed, part_of_entry, ripening_trials, season_part,
 )
 from upande_production.patches.retire_avocado_doctypes import (
 	count_sample, dry_matter, keep_share, monday, ref, test_date, visits,
@@ -49,6 +49,19 @@ class TestHistory(unittest.TestCase):
 		self.assertEqual(early["kg_harvested"], 150)
 		self.assertEqual((early["harvest_start"], early["harvest_end"]), ("2026-03-02", "2026-03-20"))
 		self.assertIsNone(early["trees"])  # picks only
+
+	def test_a_mis_keyed_pick_is_not_delivered(self):
+		rate = (150, 1200)
+		pick = {"block": "A", "harvest_date": "2026-07-11", "qty": 9000, "pickers": 6}  # 1,500 kg a picker: several days
+		self.assertTrue(mis_keyed(pick, rate))
+		self.assertFalse(mis_keyed(dict(pick, pickers=10), rate))
+		self.assertFalse(mis_keyed(dict(pick, pickers=0), rate))  # no picker count: cannot be judged
+		self.assertFalse(mis_keyed(dict(pick, harvest_batch="HB-1"), rate))  # scanned crates
+		self.assertFalse(mis_keyed(dict(pick, harvest_to="2026-07-20"), rate))  # a period total
+		self.assertFalse(mis_keyed(pick, None))
+		ok = {"block": "A", "harvest_date": "2026-07-01", "qty": 600, "pickers": 1}
+		self.assertEqual([h["kg_harvested"] for h in history_from_harvests([pick, ok], rate)], [600])
+		self.assertEqual([h["kg_harvested"] for h in history_from_harvests([pick, ok])], [9600])
 
 	def test_harvest_row(self):
 		r = harvest_row({"name": "PH-1", "harvest_date": "2026-03-02", "qty": 120, "plants_harvested": 40,

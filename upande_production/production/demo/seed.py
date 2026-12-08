@@ -219,8 +219,10 @@ def seed_units_and_cycles():
 	# cycle, planted in the block's planting year (the tree model ages the trees from it)
 	for b in real_blocks.avocado_blocks():
 		u = b["name"]
-		frappe.db.set_value("Production Unit", u, {"avocado_block_code": b["code"], "plant_count": b["trees"],
-			"sick_plants": b["sick"], "gaps_to_infill": b["infill"]}, update_modified=False)
+		vals = {"avocado_block_code": b["code"], "sick_plants": b["sick"], "gaps_to_infill": b["infill"]}
+		if not b["sized"]:  # a block whose records already carry its trees keeps them
+			vals["plant_count"] = b["trees"]
+		frappe.db.set_value("Production Unit", u, vals, update_modified=False)
 		if b["active"]:
 			cyc = cycle(u, "Avocado", b["item"], DEMO["avocado"]["start_ago"], "Harvesting", "Avocado Season",
 				plant_count=b["trees"], harvest_off=80)
@@ -383,8 +385,7 @@ def seed_avocado_history():
 	crew = _avocado_crew()
 	_keep_to_crew(crop, crew)
 	last = add_days(td, -cfg["last_day_ago"])
-	worked = DEMO["avocado"]["worked"]
-	for b in [b for b in real_blocks.active_avocado() if b["name"] in worked]:
+	for b in real_blocks.chosen(DEMO["avocado"]["worked"], real_blocks.active_avocado()):
 		unit = b["name"]
 		cycle = frappe.db.get_value("Production Crop Cycle", {"unit": unit, "crop": crop}, "name")
 		for k in range(cfg["weeks"], 0, -1):
