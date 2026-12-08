@@ -151,7 +151,8 @@ const CASES: [string, Crop, Crop][] = [
 
 describe("sidebar parity with the crop_key rules", () => {
   it.each(CASES)("%s section: the same groups, pages and order", (kind, legacy, now) => {
-    const old = legacyNav(legacy).map((g) => ({ label: g.label, views: g.views.map(renamed) }));
+    // the units group was headed with the section's word for its units ("Blocks"); it is "Units" now (lib/unit-words)
+    const old = legacyNav(legacy).map((g) => ({ label: g.label === "Blocks" ? "Units" : g.label, views: g.views.map(renamed) }));
     const fresh = navForCrop(now).map((g) => ({ label: g.label, views: g.items.map((i) => i.view) }));
     expect(fresh).toEqual(old);
     expect(fresh.flatMap((g) => g.views)).toEqual(EXPECTED[kind]);

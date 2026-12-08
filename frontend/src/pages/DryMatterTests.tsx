@@ -39,6 +39,7 @@ import { shortDate } from "@/lib/format";
 import { cn, todayISO } from "@/lib/utils";
 import { useCropScope } from "@/lib/crop-scope";
 import { byUnitScope, cycleCrops, unitCrops, unitInScope } from "@/lib/scope-filter";
+import { UNIT } from "@/lib/unit-words";
 
 const READY = "bg-[var(--sd-alert-ok)] text-[var(--sd-sev-moderate)]";
 const NOT_YET = "bg-[var(--sd-alert-warn)] text-[var(--sd-sev-high)]";
@@ -153,7 +154,7 @@ export function DryMatterTests() {
       description="Each variety is tested on its own part (tuber, bulb, head, fruit) and is ready at its own target. Sampling is due from the variety's sampling stage. Several samples per test; the average decides."
       actions={
         <>
-          <FilterSelect label={crop.unit_label} value={unit} onChange={setUnit} options={unitOptions} allLabel={`All ${crop.unit_label.toLowerCase()}s`} />
+          <FilterSelect label={UNIT} value={unit} onChange={setUnit} options={unitOptions} allLabel={`All units`} />
           <ClearFiltersPill active={!!unit} onClear={() => setUnit("")} />
           <RefreshButton onClick={load} loading={loading} label="the tests" />
           <ToolbarButton onClick={() => setRecording(true)}>
@@ -175,7 +176,7 @@ export function DryMatterTests() {
           <CardHeading>
             <CardTitle>Due for sampling</CardTitle>
             <CardDescription>
-              {due ? `A ${crop.unit_label.toLowerCase()} is due when its crop is in or past the variety's sampling stage and has no test in the last ${due.retest_days} days (Upande Production Settings).` : "Blocks that are in or past their sampling stage."}
+              {due ? `A unit is due when its crop is in or past the variety's sampling stage and has no test in the last ${due.retest_days} days (Upande Production Settings).` : "Units that are in or past their sampling stage."}
             </CardDescription>
           </CardHeading>
         </CardHeaderRow>
@@ -186,7 +187,7 @@ export function DryMatterTests() {
             <table className="w-full text-[13px]">
               <thead className={STICKY_HEAD}>
                 <tr className={THEAD_ROW}>
-                  <th className={TH}>{crop.unit_label}</th>
+                  <th className={TH}>{UNIT}</th>
                   <th className={TH}>Variety</th>
                   <th className={TH}>Stage now</th>
                   <th className={TH}>Sample from</th>
@@ -219,7 +220,7 @@ export function DryMatterTests() {
             </table>
           </ScrollTable>
         ) : (
-          <p className="px-5 py-8 text-center text-[13px] text-[var(--sd-quiet)]">No {crop.unit_label.toLowerCase()} with a tested variety{unit ? ` for ${unit}` : ""} has an open cycle.</p>
+          <p className="px-5 py-8 text-center text-[13px] text-[var(--sd-quiet)]">No unit with a tested variety{unit ? ` for ${unit}` : ""} has an open cycle.</p>
         )}
       </Card>
 
@@ -238,7 +239,7 @@ export function DryMatterTests() {
               <thead className={STICKY_HEAD}>
                 <tr className={THEAD_ROW}>
                   <th className={TH}>Date</th>
-                  <th className={TH}>{crop.unit_label}</th>
+                  <th className={TH}>{UNIT}</th>
                   <th className={TH}>Variety</th>
                   <th className={TH}>Stage</th>
                   <th className={TH}>Method</th>

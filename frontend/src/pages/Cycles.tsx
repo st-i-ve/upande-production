@@ -27,7 +27,6 @@ import { Card, CardContent, CardDescription, CardHeaderRow, CardHeading, CardTit
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { harvestPatternLabel, listCycles, listUnits, type Cycle, type UnitRow } from "@/lib/api";
 import { useCurrentCrop, viewLabel } from "@/lib/crops";
-import { unitPlural } from "@/lib/unit-words";
 import { canAddCycle, canManageCycles, hasNewCycleTab } from "@/lib/cycle-setup-api";
 import { isError } from "@/lib/frappe";
 import { ha, qty, shortDate } from "@/lib/format";
@@ -35,6 +34,7 @@ import { changeSummary } from "@/lib/cycle-changes";
 import { cn, matchesQuery, ymd } from "@/lib/utils";
 import { useCropScope } from "@/lib/crop-scope";
 import { effectiveCrop, switcherShown } from "@/lib/scope-filter";
+import { UNIT, UNITS } from "@/lib/unit-words";
 
 const ALL = "";
 const WEEKS = 12;
@@ -193,7 +193,7 @@ export function Cycles() {
   // The switcher's scope is not one of the page's filters: Clear leaves it alone.
   const ownFilters = !!status || !!unit || !!q || !!variety || (!switcher && !!localCrop);
   const filtered = ownFilters || !!fieldCrop;
-  const unitWord = unitPlural(crop).toLowerCase();
+  const unitWord = UNITS.toLowerCase();
   const empty = !!cycles && shown.length === 0;
 
   const emptyText = filtered ? "No cycles match these filters." : `No crop cycles for ${crop.name} yet. Use New cycle to start one.`;
@@ -215,7 +215,7 @@ export function Cycles() {
             <FilterSelect aria-label="Status" value={status} options={statusOptions} onChange={setStatus} allLabel="All statuses" />
             {withCrops && !switcher && <FilterSelect label="Crop" value={fieldCrop} options={cropOptions} onChange={(c) => { setLocalCrop(c); setVariety(ALL); }} allLabel="All crops" />}
             {varietyOptions.length > 0 && <FilterSelect label="Variety" value={variety} options={varietyOptions} onChange={setVariety} allLabel="All varieties" />}
-            <FilterSelect aria-label={crop.unit_label} value={unit} options={unitOptions} onChange={setUnit} allLabel={`All ${unitWord}`} />
+            <FilterSelect aria-label={UNIT} value={unit} options={unitOptions} onChange={setUnit} allLabel={`All ${unitWord}`} />
             <ClearFiltersPill
               active={ownFilters}
               onClear={() => {
@@ -239,7 +239,7 @@ export function Cycles() {
             )}
           </>
         }
-        description={`A ${crop.unit_label.toLowerCase()} can run several cycles at once. A protocol on the cycle drives its weekly plan.`}
+        description={`A unit can run several cycles at once. A protocol on the cycle drives its weekly plan.`}
       >
         <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
           <KpiCard loading={first} label="Running cycles" value={kpis.running} hint={`${kpis.planned} planned next`} series={kpis.countSeries} goodDirection="up" deltaLabel="vs 1 week ago" />
@@ -263,7 +263,7 @@ export function Cycles() {
               </CardHeading>
             </CardHeaderRow>
             <CardContent>
-              {first ? <RowsSkeleton rows={6} /> : empty ? <p className="text-[13px] text-[var(--sd-muted)]">{emptyText}</p> : <CycleGantt withCrops={withCrops} cycles={shown} accent={accent} unitLabel={crop.unit_label} preHarvestDays={preHarvestDays} onSelect={setPicked} />}
+              {first ? <RowsSkeleton rows={6} /> : empty ? <p className="text-[13px] text-[var(--sd-muted)]">{emptyText}</p> : <CycleGantt withCrops={withCrops} cycles={shown} accent={accent} unitLabel={UNIT} preHarvestDays={preHarvestDays} onSelect={setPicked} />}
             </CardContent>
           </Card>
         </TabsContent>
@@ -282,7 +282,7 @@ export function Cycles() {
               ) : empty ? (
                 <p className="text-[13px] text-[var(--sd-muted)]">{emptyText}</p>
               ) : (
-                <CycleTable withCrops={withCrops} cycles={shown} unitLabel={crop.unit_label} accent={accent} onSelect={setPicked} onRecord={crop.boot.can_plan ? setRecording : undefined} />
+                <CycleTable withCrops={withCrops} cycles={shown} unitLabel={UNIT} accent={accent} onSelect={setPicked} onRecord={crop.boot.can_plan ? setRecording : undefined} />
               )}
             </CardContent>
           </Card>

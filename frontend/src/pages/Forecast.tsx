@@ -31,6 +31,7 @@ import { hasFieldCrops } from "@/lib/field-crops";
 import { matchesQuery, todayISO, ymd } from "@/lib/utils";
 import { useCropScope } from "@/lib/crop-scope";
 import { byScope, switcherShown, unitCrops } from "@/lib/scope-filter";
+import { UNIT } from "@/lib/unit-words";
 
 const EMPTY_TOTALS: ForecastTotals = { forecast: 0, forecast_to_date: 0, actual: 0, committed: 0, error_pct: null };
 
@@ -110,7 +111,7 @@ export function Forecast() {
   // A section with named crops: each crop is totalled in its own unit (Pieces, Kg), never into one number.
   const byCrop = hasFieldCrops(crop);
   const uom = byCrop ? "" : data?.uom || crop.yield_uom || "";
-  const unitLabel = crop.unit_label || "Unit";
+  const unitLabel = UNIT;
   const canEdit = crop.boot.can_plan || crop.boot.can_manage;
   const canManage = !!crop.boot.can_manage;
   const [reviewing, setReviewing] = useState(false);

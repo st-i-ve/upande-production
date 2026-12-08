@@ -22,7 +22,6 @@ import {
 } from "@/components/overview/Panels";
 import { cycleFlags, getOverview, type CycleFlagRow, type Overview as OverviewData } from "@/lib/api";
 import { cropUsesCycles, pluralise, useCurrentCrop, viewLabel } from "@/lib/crops";
-import { unitPlural } from "@/lib/unit-words";
 import { isError } from "@/lib/frappe";
 import { kes, qty } from "@/lib/format";
 import { getOverviewExtras, type BlockExtra, type OverviewExtras } from "@/lib/overview-api";
@@ -31,6 +30,7 @@ import { useCropScope } from "@/lib/crop-scope";
 import { byScope } from "@/lib/scope-filter";
 import { matchesQuery } from "@/lib/utils";
 import { labourWords } from "../lib/labour-term";
+import { PARENT_UNIT, UNIT, UNITS } from "@/lib/unit-words";
 
 /** The crop at a glance: this week's work, the season's harvest, the next
  *  four weeks of forecast, and where each unit stands. */
@@ -84,7 +84,7 @@ export function Overview() {
   const waiting = firstLoad(loading, !!data);
   const exLoading = firstLoad(loadingExtras, !!extras);
   const t = data?.tiles;
-  const units = unitPlural(crop).toLowerCase();
+  const units = UNITS.toLowerCase();
   const uom = crop.yield_uom;
   const usesCycles = cropUsesCycles(crop);
   const withCrops = hasFieldCrops(crop);
@@ -118,7 +118,7 @@ export function Overview() {
       title={viewLabel("overview", crop)}
       eyebrow={crop.name}
       actions={<RefreshButton onClick={load} loading={loading} label="the overview" />}
-      description={`How the season stands: this week's work, harvest so far, and where each ${crop.unit_label.toLowerCase()} is.`}
+      description={`How the season stands: this week's work, harvest so far, and where each unit is.`}
     >
       <KpiGrid cols={3}>
         <KpiCard
@@ -210,10 +210,10 @@ export function Overview() {
         )}
         {!withCrops && hasGroupFigures(groups) && (
           <Panel
-            title={`By ${(crop.parent_unit_label || "group").toLowerCase()}`}
-            hint={`This season per hectare, so a small ${(crop.parent_unit_label || "group").toLowerCase()} compares fairly with a big one.`}
+            title={`By parent unit`}
+            hint={`This season per hectare, so a small parent unit compares fairly with a big one.`}
           >
-            <GroupComparison blocks={blocks} groupLabel={crop.parent_unit_label || "Group"} uom={uom} color={accent} />
+            <GroupComparison blocks={blocks} groupLabel={PARENT_UNIT} uom={uom} color={accent} />
           </Panel>
         )}
         <Panel title="Upcoming tasks" hint="Open work due soonest.">
@@ -249,17 +249,17 @@ export function Overview() {
 
       <Panel
         className="mt-4"
-        title={unitPlural(crop)}
-        hint={`${usesCycles ? "Current cycle, stage, open tasks" : "Open tasks"}, crew and season totals for each ${crop.unit_label.toLowerCase()}.`}
+        title={UNITS}
+        hint={`${usesCycles ? "Current cycle, stage, open tasks" : "Open tasks"}, crew and season totals for each unit.`}
         tools={
           <div className="flex flex-wrap items-center gap-2">
             {parents.length > 1 && (
               <FilterSelect
-                label={crop.parent_unit_label || "Parent"}
+                label={PARENT_UNIT}
                 value={parent}
                 onChange={setParent}
                 options={parents}
-                allLabel={`All ${pluralise(crop.parent_unit_label || "parent").toLowerCase()}`}
+                allLabel={`All parent units`}
               />
             )}
             <SearchInput size="md" value={query} onChange={setQuery} placeholder={`Search ${units}`} className="w-52" />
@@ -274,7 +274,7 @@ export function Overview() {
           <EmptyNote>No {units} are growing {scopedCrop?.crop_name || scope} now.</EmptyNote>
         ) : data && blocks.length === 0 ? (
           <LeafEmpty title={`No ${units} recorded for ${crop.name} yet.`}>
-            Once a {crop.unit_label.toLowerCase()} is recorded, with its area and plants, the season's work and harvest show here.
+            Once a unit is recorded, with its area and plants, the season's work and harvest show here.
           </LeafEmpty>
         ) : (
           data && (
@@ -283,7 +283,7 @@ export function Overview() {
               extras={extraByUnit}
               uom={uom}
               cropUnits={withCrops ? data.field_crops : undefined}
-              unitLabel={crop.unit_label}
+              unitLabel={UNIT}
               usesCycles={usesCycles}
             />
           )

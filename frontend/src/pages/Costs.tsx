@@ -18,11 +18,11 @@ import { Card, CardContent, CardDescription, CardHeaderRow, CardHeading, CardTit
 import { blockCosts, type BlockCostRow } from "@/lib/api";
 import { useVarietyFilter } from "@/lib/use-varieties";
 import { useCurrentCrop, viewLabel } from "@/lib/crops";
-import { unitWord } from "@/lib/unit-words";
 import { isError } from "@/lib/frappe";
 import { costTrend, type CostTrendWeek } from "@/lib/insights-api";
 import { kes, qty } from "@/lib/format";
 import { todayISO } from "@/lib/utils";
+import { PARENT_UNIT, UNIT } from "@/lib/unit-words";
 
 const ALL = "";
 
@@ -133,7 +133,7 @@ export function Costs() {
 
   const first = firstLoad(loading, !!allRows);
   const empty = !!allRows && allRows.length === 0;
-  const word = unitWord(crop);
+  const word = UNIT;
   const dirty = !!group || !!variety || range.from !== defaultRange().from || range.to !== defaultRange().to;
   const uom = crop.yield_uom || "kg";
   const hasData = !!rows && rows.length > 0;
@@ -142,16 +142,16 @@ export function Costs() {
     <PageShell
       title={viewLabel("costs", crop)}
       eyebrow={crop.name}
-      description={`Person-days, inputs and harvest value for each ${word.toLowerCase()}, rolled up to the ${(crop.parent_unit_label || "group").toLowerCase()}.`}
+      description={`Person-days, inputs and harvest value for each ${word.toLowerCase()}, rolled up to the parent unit.`}
       actions={
         <>
           {groups.length > 0 && (
             <FilterSelect
-              label={crop.parent_unit_label || "Group"}
+              label={PARENT_UNIT}
               value={group}
               onChange={setGroup}
               options={groups}
-              allLabel={`All ${(crop.parent_unit_label || "groups").toLowerCase()}s`}
+              allLabel={`All parent units`}
             />
           )}
           {vf.options.length > 0 && <FilterSelect label="Variety" value={variety} onChange={setVariety} options={vf.options} allLabel="All varieties" />}
@@ -235,7 +235,7 @@ export function Costs() {
           {canSeePay && <Card>
             <CardHeaderRow>
               <CardHeading>
-                <CardTitle>By {(crop.parent_unit_label || "group").toLowerCase()}</CardTitle>
+                <CardTitle>By parent unit</CardTitle>
                 <CardDescription>{canSeePay ? "Cost stacked, harvest value as the tick, margin on the right." : "Inputs and harvest value per group."}</CardDescription>
               </CardHeading>
             </CardHeaderRow>

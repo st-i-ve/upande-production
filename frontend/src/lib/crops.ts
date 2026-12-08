@@ -13,7 +13,7 @@ import { isError } from "@/lib/frappe";
 import { sectionLayout } from "@/lib/properties";
 import { useRoute, type View } from "@/lib/router";
 import { labourTerm, setLabourTerm } from "./labour-term";
-import { pluralise, unitPlural } from "./unit-words";
+import { pluralise, UNIT, UNITS } from "./unit-words";
 
 type IconType = React.ComponentType<{ className?: string; style?: React.CSSProperties }>;
 
@@ -57,18 +57,16 @@ export function isBedsSection(
 
 export { pluralise };
 
-/** The label for a view, using the crop's own word for its unit. */
+/** The label for a view. Land is "Unit" whatever the crop group's units are called (lib/unit-words). */
 export function viewLabel(
   view: View,
-  crop?: (Pick<Crop, "unit_label"> & Partial<Pick<Crop, "unit_label_plural" | "sub_unit_label" | "layout" | "desk_launcher" | "parent_unit_label">>) | null,
+  _crop?: Partial<Crop> | null,
 ): string {
   switch (view) {
     case "overview":
       return "Overview";
     case "units":
-      // a beds section: the section's own words, Greenhouses & Beds, Blocks & Beds
-      if (sectionLayout(crop) === "beds" && crop?.sub_unit_label) return `${unitPlural(crop)} & ${pluralise(crop.sub_unit_label)}`;
-      return unitPlural(crop);
+      return UNITS;
     case "cycles":
       return "Crop Cycles";
     case "plan":
@@ -80,7 +78,7 @@ export function viewLabel(
     case "attendance":
       return "Attendance";
     case "costs":
-      return `${crop?.unit_label || "Unit"} Costs`;
+      return `${UNIT} Costs`;
     case "forecast":
       return "Forecast";
     case "settings":

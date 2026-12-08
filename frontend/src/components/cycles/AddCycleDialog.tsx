@@ -19,6 +19,7 @@ import { ha, qty } from "@/lib/format";
 import { cn, todayISO } from "@/lib/utils";
 import { cropPickerOptions, hasFieldCrops, subCropsOf } from "@/lib/field-crops";
 import { listVarieties, type Variety } from "@/lib/varieties-api";
+import { UNIT } from "@/lib/unit-words";
 
 
 type Mode = "new" | "existing" | "import";
@@ -251,7 +252,7 @@ export function AddCycleDialog({
         <DialogHeader>
           <DialogTitle>Add crop cycle</DialogTitle>
           <DialogDescription>
-            Several cycles can run on one {crop.unit_label.toLowerCase()} at the same time, for instance two varieties. An existing cycle
+            Several cycles can run on one unit at the same time, for instance two varieties. An existing cycle
             carries on from where it is in another application.
           </DialogDescription>
         </DialogHeader>
@@ -280,13 +281,13 @@ export function AddCycleDialog({
         ) : (
           <>
             <div className="grid gap-4 sm:grid-cols-3">
-              <Field label={crop.unit_label} htmlFor="ac-unit">
+              <Field label={UNIT} htmlFor="ac-unit">
                 <SearchPicker
                   id="ac-unit"
-                  label={crop.unit_label}
+                  label={UNIT}
                   value={unit}
                   onChange={setUnit}
-                  placeholder={`Choose a ${crop.unit_label.toLowerCase()}…`}
+                  placeholder={`Choose a unit…`}
                   options={units.filter((u) => !u.is_group).map((u) => ({ value: u.name, label: u.name }))}
                 />
               </Field>
@@ -341,7 +342,7 @@ export function AddCycleDialog({
                       />
                     </Field>
                   )}
-                  <Field label={treeModel ? "Trees standing" : "Plants"} htmlFor="ac-trees" hint={unitRow?.plant_count ? `${crop.unit_label} records ${qty(unitRow.plant_count)}` : undefined}>
+                  <Field label={treeModel ? "Trees standing" : "Plants"} htmlFor="ac-trees" hint={unitRow?.plant_count ? `${UNIT} records ${qty(unitRow.plant_count)}` : undefined}>
                     <Input id="ac-trees" inputMode="numeric" className="tabular-nums" value={trees} onChange={(e) => setTrees(e.target.value)} />
                   </Field>
                 </>

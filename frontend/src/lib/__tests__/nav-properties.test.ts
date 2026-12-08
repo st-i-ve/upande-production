@@ -226,7 +226,7 @@ describe("layout", () => {
     expect(landingView(beds)).toBe("overview");
     expect(landingView(section())).toBe("overview");
     expect(navForCrop(beds).map((g) => g.label)).toEqual(["Overview", "Crop setup", "Planting and beds", "Planning and harvest", "Machines"]);
-    expect(navForCrop(section({ properties: {} })).map((g) => g.label)).toEqual(["Overview", "Field work", "Blocks", "Forecast", "Machines", "Setup"]);
+    expect(navForCrop(section({ properties: {} })).map((g) => g.label)).toEqual(["Overview", "Field work", "Units", "Forecast", "Machines", "Setup"]);
   });
 
   it("cropUsesCycles prefers the property", () => {

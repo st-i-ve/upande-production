@@ -45,11 +45,11 @@ import {
 } from "@/lib/protocols-api";
 import { APPROVALS_CHANGED } from "@/pages/Approvals";
 import { useCurrentCrop, viewLabel } from "@/lib/crops";
-import { unitWord } from "@/lib/unit-words";
 import { isError } from "@/lib/frappe";
 import { routeHash } from "@/lib/router";
 import { matchesQuery } from "@/lib/utils";
 import { sectionLayout } from "@/lib/properties";
+import { UNIT } from "@/lib/unit-words";
 
 /** The tabs a beds section's Settings has: its crops, what they do and how they are sampled (its work is set up in the
  *  beds pages). */
@@ -560,7 +560,7 @@ export function Settings() {
               </CardHeading>
             </CardHeaderRow>
             <CardContent>
-              <BlockLinksPanel crop={crop.name} unitLabel={unitWord(crop)} query={q} />
+              <BlockLinksPanel crop={crop.name} unitLabel={UNIT} query={q} />
             </CardContent>
           </Card>
         </TabsContent>

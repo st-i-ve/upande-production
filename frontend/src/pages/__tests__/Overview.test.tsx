@@ -31,7 +31,7 @@ describe("Overview", () => {
   it("says so when the crop has no units", async () => {
     getOverview.mockResolvedValue({ tiles: { ...tiles, active_cycles: 0 }, blocks: [] });
     renderPage(<Overview />);
-    expect(await screen.findByText(/No orchard blocks recorded for Avocado yet/i)).toBeTruthy();
+    expect(await screen.findByText(/No units recorded for Avocado yet/i)).toBeTruthy();
   });
 
   it("shows the key figures and a block row, with money formatted", async () => {
@@ -111,7 +111,7 @@ describe("Overview", () => {
     getOverview.mockResolvedValue({ tiles, blocks: [] });
     renderPage(<Overview />, false);
     await waitFor(() => expect(getOverview).toHaveBeenCalled());
-    await screen.findByText(/No orchard blocks/i);
+    await screen.findByText(/No units recorded/i);
     expect(screen.queryByText(/Labour this month/i)).toBeNull();
     expect(screen.getByText("Person-days this month")).toBeTruthy();
   });

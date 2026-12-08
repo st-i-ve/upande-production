@@ -46,6 +46,7 @@ import { currentIsoWeek, weekStart, type IsoWeek } from "@/lib/weeks";
 import { cn, ymd } from "@/lib/utils";
 import { useCropScope } from "@/lib/crop-scope";
 import { byScope, effectiveCrop, switcherShown } from "@/lib/scope-filter";
+import { UNIT } from "@/lib/unit-words";
 
 const NOT_DONE = ["Open", "In Progress", "Partly Done"];
 const CARD = "rounded-[var(--sd-radius-lg)] bg-[var(--sd-card)] shadow-[var(--sd-shadow-1)]";
@@ -275,7 +276,7 @@ export function Plan() {
   }
 
   const selected = tasks.find((t) => t.name === picked) ?? null;
-  const unitLabel = crop.unit_label || "Unit";
+  const unitLabel = UNIT;
   const weekLabel = `W${String(week.week).padStart(2, "0")} ${week.year}`;
   const farmOptions = cropFarms.map((f) => ({ value: f, label: f }));
 

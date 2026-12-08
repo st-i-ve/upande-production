@@ -43,7 +43,7 @@ describe("beds sections", () => {
     expect(viewAllowed("farm-map", CROP)).toBe(false);
     expect(viewAllowed("overview", CROP)).toBe(true);
     const items = navForCrop(ROSES).flatMap((g) => g.items.map((i) => i.label));
-    expect(items).toEqual(["Overview", "Protocols", "Approvals", "Cut Stages", "Greenhouses & Beds", "Crop Cycles", "Bed Work Orders", "Block Changes", "Farm Map", "Planting Calendars", "Weekly Plan", "Harvesting", "Machines", "Allocations", "Scan a machine"]);
+    expect(items).toEqual(["Overview", "Protocols", "Approvals", "Cut Stages", "Units", "Crop Cycles", "Bed Work Orders", "Block Changes", "Farm Map", "Planting Calendars", "Weekly Plan", "Harvesting", "Machines", "Allocations", "Scan a machine"]);
   });
 
   it("has no Protocol Versions (crop material planning) and keeps Approvals for flowers, with Approvals unchanged elsewhere", () => {
@@ -74,16 +74,16 @@ describe("beds sections", () => {
     expect(await screen.findByText("Block 9B")).toBeInTheDocument();
     expect(screen.getAllByText("Blocks").length).toBeGreaterThan(0);
     expect(screen.getByText("Crop cycles by status")).toBeInTheDocument();
-    // no desk link: the in-app Blocks & Beds page instead
+    // no desk link: the in-app Units page instead
     expect(screen.queryByRole("link", { name: /Classic view/ })).toBeNull();
-    expect(screen.getByRole("link", { name: /Blocks & Beds/ }).getAttribute("href")).toMatch(/\/units$/);
+    expect(screen.getByRole("link", { name: /^Units$/ }).getAttribute("href")).toMatch(/\/units$/);
   });
 
   it("lists blocks and beds", async () => {
     vi.mocked(flowers.bedsData).mockResolvedValue(BLOCKS);
     renderPage(<BedUnits />, true, ROSES);
     expect(await screen.findByRole("link", { name: "Block 9B" })).toHaveAttribute("href", expect.stringContaining("open=Block%2FKariki+Thika+-+Block+9B"));
-    expect(screen.getByText("Blocks & Beds", { selector: "h1" })).toBeInTheDocument();
+    expect(screen.getByText("Units", { selector: "h1" })).toBeInTheDocument();
   });
 
   it("asks for Harvesting stock entries only", async () => {

@@ -40,7 +40,7 @@ describe("Blocks", () => {
   it("shows an empty state", async () => {
     listUnits.mockResolvedValue({ units: [] });
     renderPage(<Units />);
-    expect(await screen.findByText(/No orchard blocks recorded for Avocado yet/i)).toBeTruthy();
+    expect(await screen.findByText(/No units recorded for Avocado yet/i)).toBeTruthy();
   });
 
   it("nests blocks under their group and opens the drawer", async () => {

@@ -8,25 +8,26 @@ import { useToast } from "@/components/Toast";
 import { FarmBlockFilter } from "@/components/FarmBlockFilter";
 import { EmptyNote, Panel } from "@/components/overview/Panel";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { useCurrentCrop } from "@/lib/crops";
+import { useCurrentCrop, viewLabel } from "@/lib/crops";
 import { classicList } from "@/lib/beds-api";
 import { RecordLink, rowOpens } from "@/components/record/RecordLink";
 import { useBedsData } from "@/lib/use-beds-data";
 import { ClassicLink } from "./ClassicLink";
-import { unitsTitle, unitWord } from "./unit-words";
+import { unitWord } from "./unit-words";
 
 const n = (v: number | null | undefined) => (v ?? 0).toLocaleString("en-US", { maximumFractionDigits: 1 });
 const match = (q: string, ...vals: (string | null | undefined)[]) =>
   !q.trim() || vals.some((v) => (v ?? "").toLowerCase().includes(q.trim().toLowerCase()));
 
-/** The planted units (Blocks & Beds, Greenhouses & Beds): beds, plants, area and cycles per unit. */
+/** The planted units and their beds: beds, plants, area and cycles per unit. The column names the
+ *  records' own type (Block or Greenhouse, from the data). */
 export function BedUnits() {
   const crop = useCurrentCrop();
   const toast = useToast();
   const { data, loading, reload } = useBedsData(crop.name, (m) => toast(m, "error"));
   const [q, setQ] = useState("");
   const word = unitWord(data?.mode);
-  const title = unitsTitle(word, crop.sub_unit_label);
+  const title = viewLabel("units", crop);
   const rows = useMemo(() => (data?.units ?? []).filter((u) => match(q, u.name, u.farm)), [data, q]);
   const waiting = firstLoad(loading, !!data);
   return (

@@ -29,12 +29,12 @@ import { cycleFlags, getOverview, listUnits, type OverviewBlock, type RunningCyc
 import { canAddCycle, canManageCycles, hasNewCycleTab } from "@/lib/cycle-setup-api";
 import { blockLinks } from "@/lib/blockcost-api";
 import { cropUsesCycles, useCurrentCrop, viewLabel } from "@/lib/crops";
-import { countedUnits, unitPlural } from "@/lib/unit-words";
 import { isError } from "@/lib/frappe";
 import { ha, qty } from "@/lib/format";
 import { cn, matchesQuery } from "@/lib/utils";
 import { useCropScope } from "@/lib/crop-scope";
 import { byScope, unitInScope } from "@/lib/scope-filter";
+import { UNIT, UNITS, countedUnits } from "@/lib/unit-words";
 
 /** What a block row shows of each running cycle. */
 type CycleLine = { name: string } & Partial<Pick<RunningCycle, "variety" | "field_crop" | "sub_crop" | "item" | "current_stage">>;
@@ -161,7 +161,7 @@ export function Units() {
   }, [units, collapsed, dirty, scope, query, status, type, cycleOnly]);
 
   const waiting = firstLoad(loading, !!units);
-  const plural = unitPlural(crop);
+  const plural = UNITS;
   const statuses = useMemo(() => [...new Set((units ?? []).map((u) => u.status).filter(Boolean))].sort(), [units]);
   const types = useMemo(() => [...new Set((units ?? []).map((u) => u.unit_type).filter(Boolean))].sort(), [units]);
 
@@ -232,8 +232,8 @@ export function Units() {
       actions={actions}
       description={
         usesCycles
-          ? `Every ${crop.unit_label.toLowerCase()}${crop.parent_unit_label ? ` under each ${crop.parent_unit_label.toLowerCase()}` : ""}, with its current cycle. Open one for its rotation history and recent work.`
-          : `Every ${crop.unit_label.toLowerCase()}, with its area, status and recent work. Open one for its latest activity.`
+          ? `Every unit, under its parent unit, with its current cycle. Open one for its rotation history and recent work.`
+          : `Every unit, with its area, status and recent work. Open one for its latest activity.`
       }
     >
       <KpiGrid cols={usesCycles ? 4 : 3}>
@@ -260,10 +260,10 @@ export function Units() {
         {units && units.length === 0 ? (
           <div className="grid items-center gap-2 md:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
             <LeafEmpty title={`No ${plural.toLowerCase()} recorded for ${crop.name} yet.`}>
-              Once a {crop.unit_label.toLowerCase()} is recorded, this page shows each one like this.
+              Once a unit is recorded, this page shows each one like this.
             </LeafEmpty>
             <BlockFigure
-              title={`What this page shows for each ${crop.unit_label.toLowerCase()}`}
+              title={`What this page shows for each unit`}
               accent={accent}
               callouts={[
                 { label: "Area", value: "ha of the bed" },
@@ -278,7 +278,7 @@ export function Units() {
             <table className="w-full min-w-[900px] text-[13px]">
               <thead>
                 <tr className={cn(THEAD_ROW, STICKY_HEAD)}>
-                  <th className={TH}>{crop.unit_label}</th>
+                  <th className={TH}>{UNIT}</th>
                   <th className={TH}>Type</th>
                   <th className={THR}>Area (ha)</th>
                   {usesCycles && <th className={TH}>Current cycle</th>}
@@ -430,7 +430,7 @@ export function Units() {
       {open && (
         <UnitDrawer
           name={open}
-          unitLabel={crop.unit_label}
+          unitLabel={UNIT}
           stats={stats.get(open)}
           uom={crop.yield_uom}
           usesCycles={usesCycles}
@@ -451,10 +451,10 @@ export function Units() {
       )}
 
       {changing?.kind === "split" && (
-        <SplitUnitDialog unit={changing.unit} unitLabel={crop.unit_label} isManager={!!crop.boot.is_manager} onClose={() => setChanging(null)} onDone={() => void load()} />
+        <SplitUnitDialog unit={changing.unit} unitLabel={UNIT} isManager={!!crop.boot.is_manager} onClose={() => setChanging(null)} onDone={() => void load()} />
       )}
       {changing?.kind === "merge" && (
-        <MergeUnitsDialog unit={changing.unit} unitLabel={crop.unit_label} isManager={!!crop.boot.is_manager} onClose={() => setChanging(null)} onDone={() => void load()} />
+        <MergeUnitsDialog unit={changing.unit} unitLabel={UNIT} isManager={!!crop.boot.is_manager} onClose={() => setChanging(null)} onDone={() => void load()} />
       )}
       {usesCycles && <HarvestsPanel key={harvestsKey} className="mt-4" crop={crop.name} />}
 

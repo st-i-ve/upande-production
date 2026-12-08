@@ -49,7 +49,7 @@ describe("EditCycleDialog", () => {
     vi.mocked(setup.getCycleForEdit).mockResolvedValue(edit({ has_tasks: true }));
     renderMgr(<EditCycleDialog cycle={cycle} crop={CROP} units={units} onClose={() => {}} onSaved={() => {}} />);
     expect(await screen.findByText("Fixed: this cycle already has tasks.")).toBeTruthy();
-    expect((screen.getByLabelText("Orchard Block") as HTMLInputElement).readOnly).toBe(true);
+    expect((screen.getByLabelText("Unit") as HTMLInputElement).readOnly).toBe(true);
   });
 
   it("saves the edited notes without a confirm", async () => {

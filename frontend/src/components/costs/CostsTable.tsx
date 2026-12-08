@@ -108,7 +108,7 @@ export function CostsTable({
               />
               <span>{r.unit}</span>
               <span className="text-[11px] font-normal text-[var(--sd-quiet)]">
-                {n.children.length} {n.children.length === 1 ? "block" : "blocks"}
+                {r.unit_type ? `${r.unit_type} · ` : ""}{n.children.length} {n.children.length === 1 ? "unit" : "units"}
               </span>
             </button>
           ) : (
@@ -119,10 +119,14 @@ export function CostsTable({
                 aria-label={`Open the cost breakdown for ${r.unit}`}
                 className="pl-5 text-left text-[var(--sd-ink)] underline-offset-2 hover:underline"
               >
-                {r.unit}
+                <span>{r.unit}</span>
+                {r.unit_type && <span className="ml-1.5 text-[11px] text-[var(--sd-quiet)]">{r.unit_type}</span>}
               </button>
             ) : (
-              <span className={cn("text-[var(--sd-ink)]", isGroup ? "" : "pl-5")}>{r.unit}</span>
+              <span className={cn("text-[var(--sd-ink)]", isGroup ? "" : "pl-5")}>
+                <span>{r.unit}</span>
+                {r.unit_type && <span className="ml-1.5 text-[11px] text-[var(--sd-quiet)]">{r.unit_type}</span>}
+              </span>
             )
           )}
         </td>
@@ -164,7 +168,7 @@ export function CostsTable({
       <table className={cn("w-full text-[13px]", canSeePay ? "min-w-[60rem]" : "min-w-[24rem]")}>
         <thead>
           <tr className="border-b border-[var(--sd-line)] text-left text-[11px] uppercase tracking-[0.1em] text-[var(--sd-quiet)]">
-            <th className={head}>Block</th>
+            <th className={head}>Unit</th>
             <th className={hr}>{areaLabel}</th>
             <th className={hr}>Person-days</th>
             {showPaid && (

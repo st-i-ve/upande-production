@@ -9,11 +9,11 @@ import { useToast } from "@/components/Toast";
 import { FarmBlockFilter } from "@/components/FarmBlockFilter";
 import { EmptyNote, Panel } from "@/components/overview/Panel";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { useCurrentCrop } from "@/lib/crops";
+import { useCurrentCrop, viewLabel } from "@/lib/crops";
 import { RecordLink, rowOpens } from "@/components/record/RecordLink";
 import { useBedsData } from "@/lib/use-beds-data";
 import { PageLink } from "./ClassicLink";
-import { unitsTitle, unitWord } from "./unit-words";
+import { unitWord } from "./unit-words";
 
 const AXIS = { fontSize: 11, fill: "var(--sd-muted)" };
 const n = (v: number | null | undefined) => (v ?? 0).toLocaleString("en-US");
@@ -88,7 +88,7 @@ export function BedsOverview() {
       actions={
         <>
           <FarmBlockFilter />
-          <PageLink href={`#/${encodeURIComponent(crop.crop_key)}/units`}>{unitsTitle(word, crop.sub_unit_label)}</PageLink>
+          <PageLink href={`#/${encodeURIComponent(crop.crop_key)}/units`}>{viewLabel("units", crop)}</PageLink>
           <RefreshButton onClick={() => void reload()} loading={loading} label="the blocks, beds and crop cycles" />
         </>
       }

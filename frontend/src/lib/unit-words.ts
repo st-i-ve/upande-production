@@ -1,35 +1,21 @@
 /**
- * What a section's units are called and which of them the dashboards count.
+ * The words the pages use for land, and which units the dashboards count.
  *
- * The words come from the server (bootstrap unit_label / parent_unit_label / sub_unit_label): it reads them from
- * the section's primary units (Production Unit Type > Primary production unit) and falls back to the typed
- * labels, then "Unit". Pages read the words through here instead of naming Block or Greenhouse themselves.
+ * A crop group can mix unit types (pivots and blocks, greenhouses and blocks), so no page shows a group-wide
+ * word for its land (the bootstrap's unit_label / parent_unit_label / sub_unit_label are not displayed). A
+ * page says "Unit" and "Parent unit"; a row shows its own unit_type.
  */
 
-import type { Crop } from "@/lib/api";
+export const UNIT = "Unit";
+export const UNITS = "Units";
+export const PARENT_UNIT = "Parent unit";
+export const PARENT_UNITS = "Parent units";
 
 export function pluralise(word: string): string {
   if (!word) return word;
   if (/s$/i.test(word)) return word;
   if (/[^aeiou]y$/i.test(word)) return word.slice(0, -1) + "ies";
   return word + "s";
-}
-
-type Words = Partial<Pick<Crop, "unit_label" | "unit_label_plural" | "parent_unit_label" | "sub_unit_label">> | null | undefined;
-
-/** One unit: "Greenhouse", "Pivot Block"; "Unit" when nothing is known. */
-export function unitWord(crop: Words): string {
-  return crop?.unit_label || "Unit";
-}
-
-/** Units: the server's plural when it sends one, else the word pluralised. */
-export function unitPlural(crop: Words): string {
-  return crop?.unit_label_plural || pluralise(unitWord(crop));
-}
-
-/** A group of units ("Farm", "Pivot"), or `fallback` when the section's units are not grouped. */
-export function parentWord(crop: Words, fallback = "Group"): string {
-  return crop?.parent_unit_label || fallback;
 }
 
 type Countable = { is_primary?: 0 | 1 | boolean | null; is_group?: 0 | 1 | boolean | null };

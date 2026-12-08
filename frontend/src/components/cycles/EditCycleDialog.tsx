@@ -20,6 +20,7 @@ import { isError } from "@/lib/frappe";
 import { SubCropField } from "@/components/cycles/SubCropField";
 import { cropLabel, cropPickerOptions, hasFieldCrops, subCropsOf } from "@/lib/field-crops";
 import { listVarieties, type Variety } from "@/lib/varieties-api";
+import { UNIT } from "@/lib/unit-words";
 
 function Field({ label, htmlFor, hint, children, className }: { label: string; htmlFor?: string; hint?: string; children: React.ReactNode; className?: string }) {
   return (
@@ -147,7 +148,7 @@ export function EditCycleDialog({
   const running = status === "Active" || status === "Harvesting";
   const replans = !!orig && running && (protocol !== (orig.protocol ?? "") || start !== orig.start_date);
   const badRange = !!hFrom && !!hTo && hTo < hFrom;
-  const label = crop.unit_label;
+  const label = UNIT;
 
   // Setup fields need a manager's approval from anyone else; notes, and a status that is not closing, do not.
   const setupChanged =
