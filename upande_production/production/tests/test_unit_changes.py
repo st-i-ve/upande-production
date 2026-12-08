@@ -353,6 +353,7 @@ class TestUnitChanges(IntegrationTestCase):
 	def test_supervisor_requests_and_manager_approves(self):
 		res = self.split(user=self.sup)
 		self.assertEqual(res.get("pending"), True, res)
+		frappe.db.commit()  # a refused API call rolls back (api.envelope.run): keep the request
 		r = frappe.get_doc(CCR, res["request"])
 		self.assertEqual((r.status, r.requested_by, r.action), ("Pending", self.sup, "Split unit"))
 		# nothing has changed yet
@@ -381,6 +382,7 @@ class TestUnitChanges(IntegrationTestCase):
 		name = res["request"]
 		self.assertNotIn("error", self.as_user(self.mgr, api.send_back_cycle_change, name, "Use the new survey"))
 		self.assertEqual(frappe.db.get_value(CCR, name, "status"), "Sent Back")
+		frappe.db.commit()  # the refused resubmits below roll back (api.envelope.run)
 		new = [{"unit_name": f"USM N{_hash()}", "area_ha": 3, "plant_count": 300},
 			{"unit_name": f"USM N{_hash()}", "area_ha": 3, "plant_count": 300}]
 		# only the requester resubmits, and the areas are checked again
