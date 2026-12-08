@@ -39,6 +39,8 @@ import frappe
 INSTALL_PATCHES = (
 	"upande_production.patches.take_over_from_upande_agriculture",
 	"upande_production.patches.take_over_from_upande_summer_flowers",
+	# the post-harvest doctypes stay custom in "Post Harvest" (data kept), never production's
+	"upande_production.patches.move_out_post_harvest_doctypes",
 	"upande_production.patches.remove_unowned_crop_scripts",
 	"upande_production.patches.merge_field_activity_into_field_operation",
 	"upande_production.patches.retire_crop_type",
@@ -47,9 +49,10 @@ INSTALL_PATCHES = (
 	"upande_production.patches.harvest_containers",  # a no-op on a fresh site (no crate / bucket crops yet)
 	"upande_production.patches.forecast_method_defaults",  # a no-op on a fresh site (no crops yet)
 	"upande_production.patches.lock_manual_forecasts",  # a no-op on a fresh site (no forecasts yet)
+	"upande_production.patches.harvest_batch_entry_mode",  # a no-op on a fresh site (no harvest batches yet)
 )
 # ... of which these need this app's doctypes (Field Operation, Production Section): after_sync runs them.
-AFTER_SYNC_PATCHES = INSTALL_PATCHES[3:]
+AFTER_SYNC_PATCHES = INSTALL_PATCHES[4:]
 
 
 def before_install():
@@ -187,6 +190,8 @@ def before_app_uninstall(app_name):
 
 		sf.take_over(commit=False)
 	elif app_name == "upande_agriculture":
+		from upande_production.patches import move_out_post_harvest_doctypes as post_harvest
 		from upande_production.patches import take_over_from_upande_agriculture as agri
 
 		agri.take_over(commit=False)
+		post_harvest.move_out(commit=False)  # its bucket / scan-mapping doctypes: kept as custom, not dropped

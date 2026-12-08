@@ -1,4 +1,6 @@
-"""Nightly field-execution jobs: stale buckets and the weekly plan-task harvest rollup.
+"""Nightly field-execution jobs: the weekly plan-task harvest rollup.
+
+Releasing stale buckets (Bucket QR Code) is the post-harvest app's job now (docs/post-harvest-handover.md).
 
 The forecast/projection rollups (rollup_actuals, forecast actuals refresh) belong to
 upande_crop_material_planning, which schedules its own job.
@@ -7,34 +9,6 @@ upande_crop_material_planning, which schedules its own job.
 import datetime
 
 import frappe
-
-
-def release_stale_buckets() -> int:
-    """Nightly cleanup: a bucket left "In Use" from a day that's already
-    ended never got received in time, so it's stuck until someone manually
-    frees it -- exactly the backlog that piled up before 2026-09-05 and had
-    to be cleared by hand. Anything not touched since before today is
-    assumed abandoned and released back to Available for reuse; a bucket
-    genuinely mid-harvest right now was modified today and is left alone.
-
-    Returns count of buckets released.
-    """
-    cutoff = frappe.utils.today()
-    stuck = frappe.get_all(
-        "Bucket QR Code",
-        filters={"status": "In Use", "modified": ["<", cutoff]},
-        pluck="name",
-    )
-    if not stuck:
-        return 0
-    frappe.db.set_value(
-        "Bucket QR Code",
-        {"name": ["in", stuck]},
-        {"status": "Available", "last_stock_entry": None, "current_journey_start": None},
-        update_modified=False,
-    )
-    frappe.db.commit()
-    return len(stuck)
 
 
 def rollup_plan_tasks() -> int:

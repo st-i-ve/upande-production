@@ -7,10 +7,9 @@ Link on Stock Entry). This override surfaces that relationship in the Connection
 tab so that from a Receiving entry you can see every harvest/grading entry that
 fed it — the reverse direction of the ``custom_receiving_entry`` link field.
 
-Lives here rather than upande_packhouse: harvesting is this app's own domain
-(createHarvestStockEntry / createGradingStockEntry both live in
-upande_production.mobile.crop_production), so the doctype override belongs with the app
-that actually owns the Harvesting/Grading side of this relationship.
+Still here, guarded by the column, so a site's Connections tab keeps working; the bucket harvest / grading
+endpoints that write custom_receiving_entry moved to the post-harvest app (docs/post-harvest-handover.md), which
+should take this override over too (its own override_doctype_dashboards entry) once it is installed everywhere.
 """
 
 import frappe

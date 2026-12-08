@@ -3,8 +3,8 @@
 - Production Plan Form approval: Draft -> Pending Approval -> Approved -> Pending Verification -> Verified
   (or Rejected), for any greenhouse or block whatever its crop, and the mobile plan-action endpoint.
 - Head size: its rules live in upande_quality's Production Settings; without that app every rule is a no-op.
-- The old upande_agriculture.mobile.api paths resolve to this app, and sea freight, audits and forecasts
-  are deliberately left to the apps that own them.
+- The old upande_agriculture.mobile.api paths resolve to this app; bucket scanning, sea freight and audits forward
+  to the post-harvest app (or answer a clear error), and the projection endpoints are left to the app that owns them.
 - Crop types a site keeps on its Crop Protocols map to a Production Section by data, not by name.
 """
 
@@ -166,12 +166,14 @@ class TestHeadSizeWithoutQuality(FrappeTestCase):
 
 class TestOldMobilePaths(FrappeTestCase):
 	PORTED = ("productionPlanAction", "productionListCompanies", "productionListEmployees", "productionListTasks",
-		"productionListFieldRejects", "createHarvestStockEntry", "createGradingStockEntry", "amendHarvestEntry",
-		"productionGetPlanForm", "productionSavePlanForm", "productionUpdatePlanTask", "getGreenhouseData")
+		"productionListFieldRejects", "productionGetPlanForm", "productionSavePlanForm", "productionUpdatePlanTask",
+		"getGreenhouseData")
+	# the post-harvest app's: production forwards the old paths and keeps none of their code
+	FORWARDED = ("createHarvestStockEntry", "createGradingStockEntry", "fetchBucketContents", "getBucketStatus",
+		"amendHarvestEntry", "productionListSeaFreightOrders", "productionMarkSeaFreightDone",
+		"productionListUnderHarvestReasons", "productionListAudits", "productionGetAudit", "productionSaveAudit")
 	# owned elsewhere: a site that still runs upande_agriculture keeps serving them itself
-	NOT_PORTED = ("productionListSeaFreightOrders", "productionMarkSeaFreightDone", "productionListUnderHarvestReasons",
-		"productionListAudits", "productionGetAudit", "productionSaveAudit",
-		"getProductionProjection", "updateRevisedForecast", "getWeekForecast")
+	NOT_PORTED = ("getProductionProjection", "updateRevisedForecast", "getWeekForecast")
 
 	def test_ported_endpoints_resolve(self):
 		for name in self.PORTED:
@@ -179,6 +181,17 @@ class TestOldMobilePaths(FrappeTestCase):
 			self.assertEqual(target, f"upande_production.mobile.crop_production.{name}", name)
 			fn = frappe.get_attr(target)
 			self.assertIn(fn, frappe.whitelisted, f"{name} must be whitelisted")
+
+	def test_post_harvest_paths_forward(self):
+		from upande_production.mobile import crop_production as mobile
+		from upande_production.production.logic import post_harvest
+
+		self.assertEqual(set(self.FORWARDED), set(post_harvest.LEGACY_ENDPOINTS))
+		for name in self.FORWARDED:
+			target = _hooked_override(f"upande_agriculture.mobile.api.{name}")
+			self.assertEqual(target, f"upande_production.mobile.post_harvest_paths.{name}", name)
+			self.assertIn(frappe.get_attr(target), frappe.whitelisted, name)
+			self.assertFalse(hasattr(mobile, name), f"{name} belongs to the post-harvest app")
 
 	def test_owned_elsewhere_not_overridden(self):
 		from upande_production.mobile import crop_production as mobile
@@ -189,18 +202,27 @@ class TestOldMobilePaths(FrappeTestCase):
 			self.assertFalse(target.startswith("upande_production."), f"{name} -> {target}")
 			self.assertFalse(hasattr(mobile, name), f"{name} belongs to another app")
 
-	def test_sea_freight_harvest_is_refused_without_agriculture(self):
+	def test_bucket_harvest_is_refused_without_a_post_harvest_app(self):
 		if "upande_agriculture" in frappe.get_installed_apps():
-			self.skipTest("upande_agriculture is installed: it records sea freight harvests itself")
-		from upande_production.mobile import crop_production as mobile
+			self.skipTest("upande_agriculture is installed: it records bucket harvests itself")
+		from upande_production.mobile import post_harvest_paths as paths
+		from upande_production.production.tests.post_harvest_fake import no_post_harvest_app
 
 		body = {"sales_order": "SO-0001", "sales_order_item": "x", "item_code": "x", "quantity": 1}
 		frappe.response.update({"message": None, "error": None})
-		with patch.object(frappe, "request", SimpleNamespace(get_json=lambda *a, **k: body), create=True):
-			mobile.createHarvestStockEntry()
+		with no_post_harvest_app(), patch.object(frappe, "request", SimpleNamespace(get_json=lambda *a, **k: body), create=True):
+			paths.createHarvestStockEntry()
 		self.assertEqual(frappe.response.get("http_status_code"), 400)
-		self.assertIn("packhouse", frappe.response.get("error") or "")
+		self.assertIn("post-harvest module", frappe.response.get("error") or "")
+		self.assertTrue(frappe.response["data"]["needs_post_harvest"])
 		frappe.response.pop("http_status_code", None)
+
+	def test_forwarded_to_the_post_harvest_app(self):
+		from upande_production.mobile import post_harvest_paths as paths
+		from upande_production.production.tests.post_harvest_fake import OWNER_PATH, post_harvest_app
+
+		with post_harvest_app(OWNER_PATH):
+			self.assertEqual(paths.getBucketStatus(), {"bucket": "from post-harvest"})
 
 
 class TestCropTypeMap(FrappeTestCase):
