@@ -298,48 +298,47 @@ class TestHarvest(IntegrationTestCase):
 
 	# -- avocado mirror
 	def _tree_crop(self):
-		"""The block's cycle grows a crop with the tree yield model: only such a batch writes the tree-model log."""
+		"""The block's cycle grows a crop with the tree yield model, so the tree model's labour maths reads it."""
 		self._undo_after()
 		name = frappe.db.get_value("Production Field Crop", {"crop_name": "HV Tree"}) or _make("Production Field Crop",
 			crop_name="HV Tree", crop_group="Vegetable Crops", product=self.item.name, harvest_uom="Kg", tree_yield_model=1).name
 		frappe.db.set_value("Production Crop Cycle", {"unit": self.unit.name}, "field_crop", name)
 		return name
 
-	def test_avocado_block_writes_log_without_double_counting(self):
-		self._tree_crop()
-		code = "HVA"
-		if not frappe.db.exists("Avocado Yield Block", code):
-			_make("Avocado Yield Block", block_code=code, area_ha=1, farm=self.farm.name, status="Active")
-		frappe.db.set_value("Production Unit", self.unit.name, "avocado_block_code", code)
-		self.scan(20, harvestor=self.p1.name)  # 200 kg: a plausible day for one picker
-		res = self.close()
-		log = frappe.db.get_value("Harvest Batch", res["batch"], "avocado_harvest_log")
-		self.assertTrue(log)
-		row = frappe.db.get_value("Avocado Harvest Log", log, ["orchard_block", "total_kg", "harvest_date", "client_ref"], as_dict=True)
-		self.assertEqual((row.orchard_block, row.total_kg, row.client_ref), (code, 200, H.BATCH_LOG_PREFIX + res["batch"]))
+	def test_batch_harvest_carries_pickers_and_containers(self):
+		# The batch's Production Harvest is the only harvest record: the tree model reads it (no second log).
+		from upande_production.api.avocadoapi import harvest_row
 		from upande_production.api.avocadolabour import is_plausible
 		from upande_production.tests.avocado_model_fixture import MODEL
-		self.assertTrue(is_plausible(frappe.get_doc("Avocado Harvest Log", log), MODEL))
-		# the avocado seed's mirror skips batch logs, so the batch's own Production Harvest is the only one
+
+		self._tree_crop()
+		self.scan(20, harvestor=self.p1.name)  # 200 kg: a plausible day for one picker
+		res = self.close()
+		ph = frappe.db.get_value("Harvest Batch", res["batch"], "production_harvest")
 		self.assertEqual(frappe.db.count("Production Harvest", {"harvest_batch": res["batch"]}), 1)
+		r = frappe.db.get_value("Production Harvest", ph, ["name", "harvest_date", "qty", "pickers", "containers",
+			"harvest_batch", "plants_harvested", "avg_piece_weight_g", "dry_matter_pct"], as_dict=True)
+		self.assertEqual((r.qty, r.pickers, r.containers), (200, 1, 20))
+		row = harvest_row(r, "HVA")
+		self.assertEqual((row.total_kg, row.pickers_count, row.client_ref), (200, 1, H.BATCH_LOG_PREFIX + res["batch"]))
+		self.assertTrue(is_plausible(row, MODEL))
 		frappe.get_doc("Harvest Batch", res["batch"]).cancel()
-		self.assertFalse(frappe.db.exists("Avocado Harvest Log", log))
+		self.assertFalse(frappe.db.exists("Production Harvest", ph))
 
 	def test_small_batch_counts_and_is_not_refused(self):
 		# 2 crates (a few kg per picker) is real fruit from scanned crates, not a mis-keyed log:
 		# it counts in the season and never shows up among the refused records.
+		from upande_production.api.avocadoapi import harvest_row
 		from upande_production.api.avocadolabour import is_plausible, picker_rates
 		from upande_production.tests.avocado_model_fixture import MODEL
 		self._tree_crop()
-		code = "HVA"
-		if not frappe.db.exists("Avocado Yield Block", code):
-			_make("Avocado Yield Block", block_code=code, area_ha=1, farm=self.farm.name, status="Active")
-		frappe.db.set_value("Production Unit", self.unit.name, "avocado_block_code", code)
 		self.scan(2, harvestor=self.p1.name)
 		res = self.close()
-		log = frappe.get_doc("Avocado Harvest Log", frappe.db.get_value("Harvest Batch", res["batch"], "avocado_harvest_log"))
-		self.assertTrue(is_plausible(log, MODEL))
-		self.assertEqual(picker_rates([log.as_dict()], MODEL)["_rejected"], [])
+		ph = frappe.db.get_value("Harvest Batch", res["batch"], "production_harvest")
+		row = harvest_row(frappe.db.get_value("Production Harvest", ph, ["name", "harvest_date", "qty", "pickers",
+			"containers", "harvest_batch"], as_dict=True), "HVA")
+		self.assertTrue(is_plausible(row, MODEL))
+		self.assertEqual(picker_rates([row], MODEL)["_rejected"], [])
 		frappe.get_doc("Harvest Batch", res["batch"]).cancel()
 
 	# -- response shapes the app reads
@@ -559,7 +558,6 @@ class TestHarvest(IntegrationTestCase):
 		self.assertEqual({w.uom for w in work}, {"Bucket"})
 		op = frappe.db.get_value("Casual Labour Work", {"harvest_batch": batch.name}, "operation")
 		self.assertEqual(frappe.db.get_value("Field Operation", op, "work_uom"), "Bucket")
-		self.assertFalse(batch.avocado_harvest_log)  # no tree yield model: no tree-model log
 
 	def test_bunch_crop_and_item_override(self):
 		self._undo_after()

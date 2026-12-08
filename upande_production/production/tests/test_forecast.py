@@ -193,7 +193,7 @@ class TestPlanCycle(unittest.TestCase):
 
 		units = [{"name": "PH1-AV1B1", "avocado_block_code": "PH1-AV1B1"}, {"name": "Pivot Avo", "avocado_block_code": None},
 			{"name": "Old", "avocado_block_code": "PH1-B1"}]
-		issues = block_coverage(units, ["PH1-B1"], "Avocado Yield Block")
+		issues = block_coverage(units, ["PH1-B1"], "Avocado Orchard Block")
 		self.assertEqual([(i["unit"], i["issue"]) for i in issues],
 			[("PH1-AV1B1", "no block master row"), ("Pivot Avo", "no block code")])
 		self.assertEqual(block_coverage(units[2:], ["PH1-B1"]), [])
@@ -255,7 +255,7 @@ class TestTreeModelBlocks(unittest.TestCase):
 		]
 		masters = {"U2": {"name": "U2", "variety": "Hass", "planting_year": 2019},
 			"OLD3": {"name": "OLD3", "variety": "Hass", "planting_year": 2015, "live_trees": 70, "bearing_trees": 66}}
-		blocks, unsized = blocks_from_units(units, cycles, masters, self.MODEL, "2026-06-01", "Avocado Yield Block")
+		blocks, unsized = blocks_from_units(units, cycles, masters, self.MODEL, "2026-06-01", "Avocado Orchard Block")
 		by = {b["unit"]: b for b in blocks}
 		u1 = by["U1"]
 		# the cycles' trees, not the unit's own figure; Hass shares its sibling's planting date (2023: age 3 bears,
@@ -267,7 +267,7 @@ class TestTreeModelBlocks(unittest.TestCase):
 		self.assertEqual((by["U2"]["name"], by["U2"]["live_trees"], by["U2"]["bearing_trees"], by["U2"]["source"]),
 			("U2", 50, 50, "unit"))
 		# no cycle plants and no plant count: the old master row stands in
-		self.assertEqual((by["U3"]["source"], by["U3"]["bearing_trees"]), ("Avocado Yield Block", 66))
+		self.assertEqual((by["U3"]["source"], by["U3"]["bearing_trees"]), ("Avocado Orchard Block", 66))
 		# planted 2025: no bearing trees in 2026
 		self.assertEqual(by["U5"]["bearing_trees"], 0)
 		self.assertEqual([(u["unit"], u["issue"]) for u in unsized], [("U4", "no tree count")])

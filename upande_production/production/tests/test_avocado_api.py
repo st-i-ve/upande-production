@@ -28,10 +28,12 @@ def _active():
 
 
 def _batch_kg():
-	"""Estimated kg that Harvest Batches on avocado blocks (the harvest app) wrote into the logs this season."""
-	return sum(r.total_kg for r in frappe.get_all("Avocado Harvest Log", filters={"client_ref": ("like", "harvest-batch:%"),
-		"harvest_date": ("between", [f"{DEMO['season']}-01-01", f"{DEMO['season']}-12-31"])},
-		fields=["total_kg", "orchard_block"]) if r.orchard_block in DEMO["blocks"])  # retired blocks never show
+	"""Estimated kg that Harvest Batches on avocado blocks (the harvest app) posted as Production Harvests this
+	season."""
+	units = {real_blocks.avocado_unit(code) for code in DEMO["blocks"]} - {None}  # retired blocks never show
+	return sum(frappe.get_all("Production Harvest", filters={"harvest_batch": ("is", "set"), "unit": ("in", list(units) or [""]),
+		"harvest_date": ("between", [f"{DEMO['season']}-01-01", f"{DEMO['season']}-12-31"]), },
+		pluck="qty"))
 
 
 def _early_total():
@@ -41,17 +43,19 @@ def _early_total():
 
 @contextlib.contextmanager
 def _scratch_block(code="ZT"):
-	"""A throwaway block for write tests, so the seeded blocks' numbers never move."""
-	doc = frappe.get_doc({"doctype": "Avocado Yield Block", "block_code": code, "farm": DEMO["farm"],
-						  "status": "Active", "planting_year": 2024, "area_ha": 1, "live_trees": 10}).insert(
-		ignore_permissions=True)
+	"""A throwaway block (a Production Unit of the avocado crop group) for write tests, so the seeded blocks'
+	numbers never move."""
+	section = frappe.db.get_value("Production Unit", real_blocks.avocado_unit(next(iter(DEMO["blocks"]))), "crop")
+	doc = frappe.get_doc({"doctype": "Production Unit", "unit_name": f"Zz Scratch {code}", "crop": section,
+						  "unit_type": "Orchard Block", "farm": DEMO["farm"], "status": "Active",
+						  "avocado_block_code": code, "area_ha": 1, "plant_count": 10}).insert(ignore_permissions=True)
 	try:
-		yield doc.name
+		yield code
 	finally:
-		for dt, field in avocado_seed.BLOCK_CHILDREN.items():
-			for n in frappe.get_all(dt, filters={field: doc.name}, pluck="name"):
+		for dt in ("Crop Forecast", "Dry Matter Test", "Yield Sample", "Production Harvest"):
+			for n in frappe.get_all(dt, filters={"unit": doc.name}, pluck="name"):
 				frappe.delete_doc(dt, n, force=True, ignore_permissions=True)
-		frappe.delete_doc("Avocado Yield Block", doc.name, force=True, ignore_permissions=True)
+		frappe.delete_doc("Production Unit", doc.name, force=True, ignore_permissions=True)
 
 
 class TestAvocadoApi(IntegrationTestCase):

@@ -21,7 +21,8 @@ def test_perms_table():
 	flat = {n for names, _, _ in ar.PERMS for n in names}
 	# transactions the harvest flow posts, and the masters it only reads
 	for need in ("Production Crop Cycle", "Harvest Batch", "Stock Entry", "Stock Ledger Entry", "Bin",
-				 "Production Section", "Production Unit", "Warehouse", "Avocado Fruit Count"):
+				 "Production Section", "Production Unit", "Warehouse", "Yield Sample",
+				 "Dry Matter Test", "Sampling Record", "Crop Forecast", "Budget"):
 		assert need in flat, need
 	by = {n: r for names, r, _ in ar.PERMS for n in names}
 	assert {"submit", "cancel"} <= set(by["Stock Entry"])

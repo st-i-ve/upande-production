@@ -212,9 +212,8 @@ class TestAvocadoModel(IntegrationTestCase):
 		self.assertFalse(k["estimate_accuracy"]["none_yet"])
 		# change an estimate and the factor follows
 		block = next(iter(avocado_seed.DEMO["history"]))
-		name = frappe.db.get_value("Avocado Production Forecast",
-								   {"orchard_block": block, "season": avocado_seed.DEMO["season"], "crop": "Early"})
-		frappe.db.set_value("Avocado Production Forecast", name, "expected_kg", act * 2)
+		from upande_production.api import avocadoapi
+		avocadoapi.save_manual_entry(block, act * 2, avocado_seed.DEMO["season"], "Early")  # a Manual Crop Forecast
 		self.assertNotEqual(api.season_outlook()["calibration"]["factor"], o["calibration"]["factor"])
 
 
