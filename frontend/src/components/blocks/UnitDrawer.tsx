@@ -52,6 +52,8 @@ export function UnitDrawer({
   withCrops = false,
   onAddCycle,
   onClear,
+  onSplit,
+  onMerge,
   onClose,
 }: {
   name: string;
@@ -69,6 +71,10 @@ export function UnitDrawer({
   onAddCycle?: () => void;
   /** Opens the Clear block dialog. */
   onClear?: () => void;
+  /** Opens the Split dialog (any unit type, any crop). */
+  onSplit?: () => void;
+  /** Opens the Merge dialog. */
+  onMerge?: () => void;
   onClose: () => void;
 }) {
   const toast = useToast();
@@ -125,6 +131,16 @@ export function UnitDrawer({
                     Clear block
                   </Button>
                 )}
+                {onSplit && u.status !== "Retired" && (
+                  <Button size="sm" variant="outline" onClick={onSplit}>
+                    Split
+                  </Button>
+                )}
+                {onMerge && u.status !== "Retired" && (
+                  <Button size="sm" variant="outline" onClick={onMerge}>
+                    Merge
+                  </Button>
+                )}
               </>
             ) : (
               <span>{unitLabel}</span>
@@ -165,6 +181,11 @@ export function UnitDrawer({
                 hint="latest entries"
               />
             </KpiGrid>
+            {!!u.derived_from && (
+              <p data-testid="unit-derived-from" className="text-[12px] text-[var(--sd-muted)]">
+                {String(u.derived_from)}
+              </p>
+            )}
             {u.cost_center && (
               <p className="text-[12px] text-[var(--sd-quiet)]">
                 Cost centre <span className="tabular-nums text-[var(--sd-muted)]">{u.cost_center}</span>
