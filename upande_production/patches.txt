@@ -8,3 +8,4 @@ upande_production.patches.take_over_from_upande_agriculture
 # Patches added in this section will be executed after doctypes are migrated
 upande_production.patches.remove_unowned_crop_scripts
 upande_production.patches.cycle_type_season
+upande_production.patches.harvest_containers
