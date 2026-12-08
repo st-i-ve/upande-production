@@ -42,7 +42,9 @@ class ProductionCropCycle(Document):
 			self.cycle_no = cycle_chain.cycle_number(self)
 		cycle_chain.sync_actuals(self)
 		apply_variety_defaults(self)
-		if self.protocol and (self.is_new() or self.has_value_changed("protocol")) and not frappe.flags.in_demo_seed:
+		# a cycle carried onto a new unit by a split or merge keeps the protocol it ran on, even a superseded one
+		if (self.protocol and (self.is_new() or self.has_value_changed("protocol")) and not frappe.flags.in_demo_seed
+				and not frappe.flags.get("in_unit_change")):
 			if frappe.db.get_value("Production Protocol", self.protocol, "version_status") != "Active":
 				frappe.throw(_("Only an Active protocol can be used for a cycle."), frappe.ValidationError)
 		cycle_chain.set_flags(self)
@@ -68,6 +70,8 @@ class ProductionCropCycle(Document):
 			if frappe.db.get_value(CYCLE_DT, nxt, "status") == "Planned" and not _recorded_against(nxt):
 				frappe.db.set_value(CYCLE_DT, nxt, "previous_cycle", None, update_modified=False)
 				frappe.delete_doc(CYCLE_DT, nxt, ignore_permissions=True)
+		for name in frappe.get_all(CYCLE_DT, filters={"carried_from": self.name}, pluck="name"):
+			frappe.db.set_value(CYCLE_DT, name, "carried_from", None, update_modified=False)
 		for name in frappe.get_all(CYCLE_DT, filters={"previous_cycle": self.name}, pluck="name"):
 			frappe.db.set_value(CYCLE_DT, name, "previous_cycle", None, update_modified=False)
 		for name in frappe.get_all(CYCLE_DT, filters={"proposed_next_cycle": self.name}, pluck="name"):
