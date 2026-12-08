@@ -25,7 +25,15 @@ DT = "Silage Cycle"
 ALLOCATION_DT = "Production Asset Allocation"
 OPEN_STATUSES = ("Planned", "Growing", "Harvesting", "Ensiled")
 STATUSES = (*OPEN_STATUSES, "Closed", "Cancelled")
-CROPS = ("Maize", "Napier", "Sorghum", "Other")
+FIELD_CROP = "Production Field Crop"
+
+
+def silage_crops() -> list[str]:
+	"""The crops a silage cycle may grow: the enabled Production Field Crops with "Grown for silage" ticked."""
+	if not frappe.db.has_column(FIELD_CROP, "grown_for_silage"):
+		return []
+	return frappe.get_all(FIELD_CROP, filters={"enabled": 1, "grown_for_silage": 1}, pluck="name",
+		order_by="crop_name asc", limit_page_length=0)
 
 
 # ---------------------------------------------------------------- settings
@@ -42,6 +50,9 @@ def has_allocations() -> bool:
 # ---------------------------------------------------------------- validate
 
 def validate_cycle(doc):
+	if doc.is_new() and doc.crop and doc.crop not in silage_crops():
+		frappe.throw(_("{0} is not an enabled crop grown for silage (Settings, Crop properties).").format(doc.crop),
+			frappe.ValidationError)
 	if doc.docstatus == 0 and doc.status in ("Closed", "Cancelled"):
 		# Closed is what submitting sets; a draft (or an amendment of a cancelled cycle) is still open
 		doc.status = "Ensiled" if flt(doc.ensiled_kg) > 0 else "Planned"

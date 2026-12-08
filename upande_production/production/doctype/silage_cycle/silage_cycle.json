@@ -21,13 +21,13 @@
   },
   {
    "fieldname": "crop",
-   "fieldtype": "Select",
+   "fieldtype": "Link",
    "label": "Crop",
-   "options": "Maize\nNapier\nSorghum\nOther",
-   "default": "Maize",
+   "options": "Production Field Crop",
    "reqd": 1,
    "in_list_view": 1,
-   "in_standard_filter": 1
+   "in_standard_filter": 1,
+   "description": "An enabled crop with \"Grown for silage\" ticked (Settings, Crop properties)."
   },
   {
    "fieldname": "production_crop",
@@ -303,7 +303,7 @@
  ],
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-12-08 18:00:00.000000",
+ "modified": "2026-12-08 20:00:00.000000",
  "modified_by": "Administrator",
  "module": "Production",
  "owner": "Administrator",
