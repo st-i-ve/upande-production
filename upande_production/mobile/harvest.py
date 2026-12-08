@@ -191,12 +191,14 @@ def get_farms(mode=None, **kw):
 
 
 @frappe.whitelist()
-def get_crops(**kw):
-	"""[{name, crop_key, label, container, content_per_container, harvest_uom}] - crops harvested in containers
-	(Configure's crop picker). `container` is the section's first container (None: weighed)."""
+def get_crops(mode=None, **kw):
+	"""[{name, crop_key, label, container, content_per_container, harvest_uom}] - crops harvested in containers, or
+	with mode "entry" every crop that runs cycles (Configure's crop picker). `container` is the section's first
+	container (None: weighed)."""
 	try:
+		names = _entry_crops() if _s(mode) == "entry" else H.crate_crops()
 		return [{"name": c.name, "crop_key": c.crop_key, "label": c.crop_name, **_container_keys(c.name)} for c in frappe.get_all(
-			"Production Section", filters={"name": ("in", H.crate_crops() or [""])},
+			"Production Section", filters={"name": ("in", names or [""])},
 			fields=["name", "crop_key", "crop_name"], order_by="sort_order, crop_name")]
 	except Exception as e:
 		return _fail("get_crops", e)

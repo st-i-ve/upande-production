@@ -222,6 +222,8 @@ class TestHarvestEntry(IntegrationTestCase):
 		self.assertEqual((entry[self.field.name]["container"], entry[self.field.name]["weighed"]), (None, True))
 		self.assertNotIn(self.field.name, {b["name"] for b in api.get_blocks(farm="HE Farm")})
 		self.assertIn(self.farm.name, {f["name"] for f in api.get_farms(mode="entry")})
+		self.assertIn(self.flat.name, {c["name"] for c in api.get_crops(mode="entry")})
+		self.assertNotIn(self.flat.name, {c["name"] for c in api.get_crops()})
 
 	def test_desk_record_and_list(self):
 		opts = desk.entry_options(crop=self.crop.name, farm=self.farm.name)
