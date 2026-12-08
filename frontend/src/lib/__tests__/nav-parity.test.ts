@@ -81,10 +81,10 @@ const common = { accent_color: "#557755", icon_key: "", yield_uom: "kg", farms: 
 
 const treeCrop: SectionCrop = {
   name: "Test Tree Crop", crop_name: "Test Tree Crop", color: "#2f6f3f", harvest_uom: "kg",
-  properties: { uses_crop_cycles: 1, dry_matter_testing: 1, tree_yield_model: 1, has_count_sizes: 1, harvested_in_crates: 1 },
+  properties: { uses_crop_cycles: 1, dry_matter_testing: 1, tree_yield_model: 1, has_count_sizes: 1, harvested_in_containers: 1 },
   dry_matter_method: "Tagged fruit", sub_crops: [],
 };
-/** Tree-crop section: fields, dry matter testing on, Yield Age rows on its varieties, count sizes, crates. */
+/** Tree-crop section: fields, dry matter testing on, Yield Age rows on its varieties, count sizes, containers. */
 const treeSection = (crop_key: string): Crop => ({
   ...common, name: "Test Tree Section", crop_key, unit_label: "Block", parent_unit_label: "Phase", sub_unit_label: "Block",
   desk_launcher: "Production App", uses_crop_cycles: 1, dry_matter_testing: 1, grown_for_silage: 0,
@@ -94,8 +94,8 @@ const treeSection = (crop_key: string): Crop => ({
   section_crops: [treeCrop],
 });
 
-const pivotFlags = { uses_crop_cycles: 1, has_irrigation: 1, harvest_grading: 1, harvested_in_crates: 1, dry_matter_testing: 1 } as const;
-/** Multi-crop pivot section: fields, 25 mm irrigation, grades, crates, dry matter on some varieties. */
+const pivotFlags = { uses_crop_cycles: 1, has_irrigation: 1, harvest_grading: 1, harvested_in_containers: 1, dry_matter_testing: 1 } as const;
+/** Multi-crop pivot section: fields, 25 mm irrigation, grades, containers, dry matter on some varieties. */
 const pivotSection = (crop_key: string): Crop => ({
   ...common, name: "Test Pivot Section", crop_key, unit_label: "Block", parent_unit_label: "Pivot", sub_unit_label: "Block",
   desk_launcher: "Production App", uses_crop_cycles: 1, dry_matter_testing: 1, grown_for_silage: 0,

@@ -43,11 +43,11 @@ describe("CropPropertiesEditor", () => {
 
   it("ticking a property reveals only its own settings", async () => {
     wrap(<CropPropertiesEditor fieldCrop="Test Crop X" />);
-    const crates = await screen.findByRole("switch", { name: "Harvested in crates" });
-    expect(screen.queryByLabelText("Average kg per crate")).toBeNull();
+    const crates = await screen.findByRole("switch", { name: "Harvested in containers" });
+    expect(screen.queryByLabelText("Content per container")).toBeNull();
     expect(screen.queryByTestId("table-cut_stages")).toBeNull();
     fireEvent.click(crates);
-    expect(await screen.findByLabelText("Average kg per crate")).toBeInTheDocument();
+    expect(await screen.findByLabelText("Content per container")).toBeInTheDocument();
     // the other properties' settings stay hidden
     expect(screen.queryByTestId("table-cut_stages")).toBeNull();
     fireEvent.click(screen.getByRole("switch", { name: "Has cut stages" }));
@@ -56,8 +56,8 @@ describe("CropPropertiesEditor", () => {
 
   it("saves the ticks, the ticked settings and the table rows", async () => {
     wrap(<CropPropertiesEditor fieldCrop="Test Crop X" />);
-    fireEvent.click(await screen.findByRole("switch", { name: "Harvested in crates" }));
-    fireEvent.change(await screen.findByLabelText("Average kg per crate"), { target: { value: "12.5" } });
+    fireEvent.click(await screen.findByRole("switch", { name: "Harvested in containers" }));
+    fireEvent.change(await screen.findByLabelText("Content per container"), { target: { value: "12.5" } });
     fireEvent.click(screen.getByRole("switch", { name: "Has cut stages" }));
     fireEvent.click(await screen.findByRole("button", { name: "Add a row to Cut stages" }));
     fireEvent.change(screen.getByLabelText("Cut stages row 1 Value"), { target: { value: "Stage A" } });
@@ -65,18 +65,30 @@ describe("CropPropertiesEditor", () => {
     await waitFor(() => expect(cp.saveCropProperties).toHaveBeenCalled());
     const [crop, data] = vi.mocked(cp.saveCropProperties).mock.calls[0];
     expect(crop).toBe("Test Crop X");
-    expect(data.properties).toMatchObject({ harvested_in_crates: 1, has_cut_stages: 1, grown_for_silage: 1, uses_crop_cycles: 0 });
-    expect(data.values).toEqual({ avg_kg_per_crate: 12.5 });
+    expect(data.properties).toMatchObject({ harvested_in_containers: 1, has_cut_stages: 1, grown_for_silage: 1, uses_crop_cycles: 0 });
+    expect(data.values).toEqual({ harvest_container: "Crate", content_per_container: 12.5 });
     expect(data.tables).toEqual({ cut_stages: [{ value: "Stage A" }] });
+  });
+
+  it("offers the containers and a weighed choice, with the content in the harvest unit", async () => {
+    wrap(<CropPropertiesEditor fieldCrop="Test Crop X" />);
+    fireEvent.click(await screen.findByRole("switch", { name: "Harvested in containers" }));
+    const picker = await screen.findByRole("combobox", { name: "Harvest container" });
+    expect(picker).toHaveTextContent("Crate");
+    expect(screen.getByText("In Kg")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Content per container"), { target: { value: "20" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save Test Crop X" }));
+    await waitFor(() => expect(cp.saveCropProperties).toHaveBeenCalled());
+    expect(vi.mocked(cp.saveCropProperties).mock.calls[0][1].values).toEqual({ harvest_container: "Crate", content_per_container: 20 });
   });
 
   it("properties mode shows the ticks but no settings", async () => {
     wrap(<CropPropertiesEditor fieldCrop="Test Crop X" mode="properties" />);
-    fireEvent.click(await screen.findByRole("switch", { name: "Harvested in crates" }));
-    expect(screen.queryByLabelText("Average kg per crate")).toBeNull();
+    fireEvent.click(await screen.findByRole("switch", { name: "Harvested in containers" }));
+    expect(screen.queryByLabelText("Content per container")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Save Test Crop X" }));
     await waitFor(() => expect(cp.saveCropProperties).toHaveBeenCalled());
-    expect(vi.mocked(cp.saveCropProperties).mock.calls[0][1]).toEqual({ properties: { uses_crop_cycles: 0, has_cut_stages: 0, harvested_in_crates: 1, grown_for_silage: 1 } });
+    expect(vi.mocked(cp.saveCropProperties).mock.calls[0][1]).toEqual({ properties: { uses_crop_cycles: 0, has_cut_stages: 0, harvested_in_containers: 1, grown_for_silage: 1 } });
   });
 
   it("settings mode lists only the ticked properties that have settings", async () => {
@@ -84,8 +96,8 @@ describe("CropPropertiesEditor", () => {
     data.properties[2].value = 1; // crates on
     vi.mocked(cp.getCropProperties).mockResolvedValue(data);
     wrap(<CropPropertiesEditor fieldCrop="Test Crop X" mode="settings" />);
-    expect(await screen.findByLabelText("Average kg per crate")).toBeInTheDocument();
-    expect(screen.queryByRole("switch", { name: "Harvested in crates" })).toBeNull();
+    expect(await screen.findByLabelText("Content per container")).toBeInTheDocument();
+    expect(screen.queryByRole("switch", { name: "Harvested in containers" })).toBeNull();
     expect(screen.queryByTestId("property-grown_for_silage")).toBeNull(); // ticked, but nothing to fill in
     expect(screen.queryByTestId("property-has_cut_stages")).toBeNull(); // not ticked
   });
@@ -103,7 +115,7 @@ describe("CropPropertiesEditor", () => {
   it("is read-only when the user cannot edit", async () => {
     vi.mocked(cp.getCropProperties).mockResolvedValue(cropProps({ can_edit: false }));
     wrap(<CropPropertiesEditor fieldCrop="Test Crop X" />);
-    expect(await screen.findByRole("switch", { name: "Harvested in crates" })).toBeDisabled();
+    expect(await screen.findByRole("switch", { name: "Harvested in containers" })).toBeDisabled();
     expect(screen.queryByRole("button", { name: /^Save/ })).toBeNull();
     expect(screen.getByText(/read these properties but not change/)).toBeInTheDocument();
   });

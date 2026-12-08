@@ -12,9 +12,8 @@ export const PROPERTY_KEYS = [
   "has_flowering",
   "has_stem_lengths",
   "has_cut_stages",
-  "harvested_in_buckets",
   "has_head_size",
-  "harvested_in_crates",
+  "harvested_in_containers",
   "has_count_sizes",
   "has_flushes",
   "dry_matter_testing",
@@ -32,9 +31,8 @@ export const PROPERTY_LABELS: Record<PropertyKey, string> = {
   has_flowering: "Has flowering / buds",
   has_stem_lengths: "Stem length grading",
   has_cut_stages: "Has cut stages",
-  harvested_in_buckets: "Harvested in buckets",
   has_head_size: "Head size",
-  harvested_in_crates: "Harvested in crates",
+  harvested_in_containers: "Harvested in containers",
   has_count_sizes: "Count sizes",
   has_flushes: "Flushes (perennial cuts)",
   dry_matter_testing: "Dry matter testing",
@@ -60,6 +58,9 @@ export interface SectionCrop {
   crop_group?: string | null;
   color?: string | null;
   harvest_uom?: string | null;
+  /** The crop's harvest container (a UOM: Crate, Bucket, Bunch, Bag); null when weighed or not harvested in containers. */
+  harvest_container?: string | null;
+  content_per_container?: number | null;
   properties: PropertyFlags;
   dry_matter_method?: DryMatterMethod | null;
   sub_crops: SubCropProps[];

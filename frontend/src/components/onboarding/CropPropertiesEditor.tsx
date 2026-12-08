@@ -291,7 +291,19 @@ function SettingInput({ idPrefix, field, value, onChange, disabled }: { idPrefix
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
       <Label htmlFor={id}>{field.label}</Label>
-      {field.fieldtype === "Select" ? (
+      {field.choices ? (
+        <Picker
+          id={id}
+          label={field.label}
+          value={String(value ?? "")}
+          onChange={onChange}
+          options={field.choices}
+          clearable
+          clearLabel={field.clear_label ?? "—"}
+          placeholder={field.clear_label ?? undefined}
+          disabled={disabled}
+        />
+      ) : field.fieldtype === "Select" ? (
         <Picker
           id={id}
           label={field.label}
@@ -311,6 +323,7 @@ function SettingInput({ idPrefix, field, value, onChange, disabled }: { idPrefix
           onChange={(e) => onChange(e.target.value)}
         />
       )}
+      {field.unit && <p className="text-[11.5px] text-[var(--sd-quiet)]">In {field.unit}</p>}
       {field.description && <p className="text-[11.5px] text-[var(--sd-quiet)]">{field.description}</p>}
     </div>
   );

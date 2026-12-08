@@ -25,10 +25,10 @@ const fieldCrop = (name: string, properties: PropertyFlags, over: Partial<Sectio
 const views = (c: Crop, scope: string | null = null) => navForCrop(c, [], scope).flatMap((g) => g.items.map((i) => i.view));
 
 describe("property keys", () => {
-  it("lists the fourteen keys in the server's order, each labelled", () => {
+  it("lists the thirteen keys in the server's order, each labelled", () => {
     expect(PROPERTY_KEYS).toEqual([
-      "uses_crop_cycles", "has_flowering", "has_stem_lengths", "has_cut_stages", "harvested_in_buckets", "has_head_size",
-      "harvested_in_crates", "has_count_sizes", "has_flushes", "dry_matter_testing", "grown_for_silage", "has_irrigation",
+      "uses_crop_cycles", "has_flowering", "has_stem_lengths", "has_cut_stages", "has_head_size",
+      "harvested_in_containers", "has_count_sizes", "has_flushes", "dry_matter_testing", "grown_for_silage", "has_irrigation",
       "harvest_grading", "tree_yield_model",
     ]);
     for (const k of PROPERTY_KEYS) expect(PROPERTY_LABELS[k]).toBeTruthy();

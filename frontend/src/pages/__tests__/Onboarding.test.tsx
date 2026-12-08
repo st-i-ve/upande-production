@@ -133,7 +133,7 @@ describe("Onboarding", () => {
       onboardingData({
         sections: [{ ...onboardingData().sections[0], crops: ["Test Crop X", "Test Crop Y"] }],
         crops: [
-          { ...onboardingData().crops[0], properties: { harvested_in_crates: 1 } },
+          { ...onboardingData().crops[0], properties: { harvested_in_containers: 1 } },
           { ...onboardingData().crops[1], properties: { grown_for_silage: 1 } },
         ],
       }),
@@ -284,7 +284,7 @@ describe("Onboarding", () => {
       expect(within(section).getByText("Test Section A")).toBeInTheDocument();
       const crop = within(section).getByTestId("review-crop-Test Crop X");
       expect(within(crop).getByText("Test Crop X")).toBeInTheDocument();
-      expect(within(crop).getByText("Harvested in crates")).toBeInTheDocument();
+      expect(within(crop).getByText("Harvested in containers")).toBeInTheDocument();
       expect(within(crop).queryByText("Grown for silage")).toBeNull();
       expect(screen.queryByRole("list", { name: "Setup steps" })).toBeNull();
     });

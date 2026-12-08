@@ -69,7 +69,7 @@ describe("Settings: crop properties and the setup wizard", () => {
     await openTab("Crop properties");
     expect(await screen.findByRole("tab", { name: "Test Crop X", selected: true })).toBeInTheDocument();
     expect(screen.queryByRole("tab", { name: "Test Crop Y" })).toBeNull();
-    expect(await screen.findByRole("switch", { name: "Harvested in crates" })).toBeInTheDocument();
+    expect(await screen.findByRole("switch", { name: "Harvested in containers" })).toBeInTheDocument();
     expect(cp.getCropProperties).toHaveBeenCalledWith("Test Crop X");
   });
 

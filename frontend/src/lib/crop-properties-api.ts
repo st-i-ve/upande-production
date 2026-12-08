@@ -28,6 +28,11 @@ export interface SettingField {
   options?: string | null;
   description?: string | null;
   value: unknown;
+  /** A fixed list to pick from (the harvest container); `clear_label` names the blank choice ("None (weighed)"). */
+  choices?: string[] | null;
+  clear_label?: string | null;
+  /** The unit a number is in (the crop's harvest unit for the content per container). */
+  unit?: string | null;
 }
 
 export interface TableColumn {
