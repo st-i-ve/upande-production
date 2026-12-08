@@ -51,6 +51,7 @@ INSTALL_PATCHES = (
 	"upande_production.patches.lock_manual_forecasts",  # a no-op on a fresh site (no forecasts yet)
 	"upande_production.patches.harvest_batch_entry_mode",  # a no-op on a fresh site (no harvest batches yet)
 	"upande_production.patches.cycle_crop_groups",  # a no-op on a fresh site (no cycles yet)
+	"upande_production.patches.retire_avocado_doctypes",  # a no-op on a fresh site (no avocado module)
 	"upande_production.patches.silage_cycle_field_crop",  # a no-op on a fresh site (no silage cycles yet)
 )
 # ... of which these need this app's doctypes (Field Operation, Production Section): after_sync runs them.
@@ -65,11 +66,12 @@ def before_install():
 
 
 def ensure_shared_fields():
-	from upande_production.production.setup import shared_fields, silage_fields, stock_entry_fields
+	from upande_production.production.setup import budget_fields, shared_fields, silage_fields, stock_entry_fields
 
 	shared_fields.ensure_all()
 	stock_entry_fields.ensure_stock_entry_fields()
 	silage_fields.ensure_silage_fields()
+	budget_fields.ensure_budget_fields()
 
 
 def after_sync():
