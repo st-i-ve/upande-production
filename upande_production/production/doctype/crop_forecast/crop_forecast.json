@@ -11,9 +11,14 @@
   "field_crop",
   "sub_crop",
   "cycle",
+  "farm",
   "season",
   "source",
   "uom",
+  "method",
+  "locked",
+  "generated_on",
+  "basis",
   "weeks",
   "total_expected"
  ],
@@ -51,6 +56,13 @@
    "options": "Production Crop Cycle"
   },
   {
+   "fieldname": "farm",
+   "fieldtype": "Link",
+   "options": "Farm",
+   "label": "Farm",
+   "in_standard_filter": 1
+  },
+  {
    "fieldname": "season",
    "fieldtype": "Int",
    "label": "Season"
@@ -59,13 +71,41 @@
    "fieldname": "source",
    "fieldtype": "Select",
    "label": "Source",
-   "options": "Sample\nManual\nHistory"
+   "options": "Sample\nManual\nHistory\nModel"
   },
   {
    "fieldname": "uom",
    "fieldtype": "Link",
    "label": "Uom",
    "options": "UOM"
+  },
+  {
+   "fieldname": "method",
+   "fieldtype": "Select",
+   "label": "Method",
+   "options": "\nTree model\nPer hectare\nPer plant\nPer cut\nManual",
+   "read_only": 1,
+   "description": "The forecast method the generator used (source Model)."
+  },
+  {
+   "fieldname": "locked",
+   "fieldtype": "Check",
+   "label": "Locked",
+   "default": "0",
+   "description": "A locked forecast is never regenerated."
+  },
+  {
+   "fieldname": "generated_on",
+   "fieldtype": "Datetime",
+   "label": "Generated On",
+   "read_only": 1
+  },
+  {
+   "fieldname": "basis",
+   "fieldtype": "Small Text",
+   "label": "Basis",
+   "read_only": 1,
+   "description": "How the generator worked the figure out."
   },
   {
    "fieldname": "weeks",
@@ -82,7 +122,7 @@
  ],
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-11-27 12:00:00.000000",
+ "modified": "2026-12-08 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "Production",
  "name": "Crop Forecast",

@@ -16,6 +16,7 @@
   "col_yield",
   "days_to_first_harvest",
   "harvest_window_days",
+  "forecast_method",
   "expected_yield_per_ha",
   "expected_yield_per_plant",
   "plants_per_ha",
@@ -133,6 +134,13 @@
    "label": "Harvest Window (days)",
    "depends_on": "eval:doc.harvest_pattern!='Continuous'",
    "read_only": 1
+  },
+  {
+   "fieldname": "forecast_method",
+   "fieldtype": "Select",
+   "label": "Forecast Method",
+   "options": "\nTree model\nPer hectare\nPer plant\nPer cut\nManual",
+   "description": "Blank: as the crop (Settings, Forecast)."
   },
   {
    "fieldname": "expected_yield_per_ha",
@@ -407,7 +415,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-01 11:45:41.659497",
+ "modified": "2026-12-08 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "Production",
  "name": "Production Variety",

@@ -9,7 +9,11 @@
   "week_start",
   "iso_year",
   "iso_week",
-  "expected_qty"
+  "expected_qty",
+  "generated_qty",
+  "overridden",
+  "override_qty",
+  "note"
  ],
  "fields": [
   {
@@ -34,12 +38,36 @@
   {
    "fieldname": "expected_qty",
    "fieldtype": "Float",
-   "label": "Expected Qty"
+   "label": "Expected Qty",
+   "description": "The figure every report reads: the override when set, else the generated figure."
+  },
+  {
+   "fieldname": "generated_qty",
+   "fieldtype": "Float",
+   "label": "Generated Qty",
+   "read_only": 1
+  },
+  {
+   "fieldname": "overridden",
+   "fieldtype": "Check",
+   "label": "Overridden",
+   "default": "0"
+  },
+  {
+   "fieldname": "override_qty",
+   "fieldtype": "Float",
+   "label": "Override Qty",
+   "depends_on": "overridden"
+  },
+  {
+   "fieldname": "note",
+   "fieldtype": "Small Text",
+   "label": "Note"
   }
  ],
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-10-28 09:00:00.000000",
+ "modified": "2026-12-08 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "Production",
  "name": "Crop Forecast Week",
