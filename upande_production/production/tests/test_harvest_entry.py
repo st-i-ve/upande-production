@@ -240,7 +240,9 @@ class TestHarvestEntry(IntegrationTestCase):
 		self.assertEqual(set(listed["rows"][0]) >= {"name", "harvest_date", "unit", "farm", "cycle", "entry_mode", "container",
 			"containers", "qty", "uom", "stock_entry", "team"}, True)
 		self.assertEqual(desk.list_harvests(crop=self.crop.name, farm="Another Farm")["rows"], [])
-		self.assertIn("error", desk.record_harvest({"unit": self.unit.name, "containers": -1}))
+		# (a refused desk call rolls the whole transaction back, so the refusal is checked on the logic)
+		with self.assertRaises(frappe.ValidationError):
+			H.record_entry(self.unit.name, containers_count=-1)
 
 
 class TestHarvestEntryPure(unittest.TestCase):

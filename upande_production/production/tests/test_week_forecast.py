@@ -101,8 +101,11 @@ class TestWeekForecast(IntegrationTestCase):
 	def test_flags_last_week_off_forecast_and_pages(self):
 		msg = _call(year=self.year, week=self.week, current_week=self.week + 1, crop=self.crop.name, page_length=1)
 		self.assertEqual((msg["total"], len(msg["rows"])), (2, 1))
-		self.assertTrue(msg["rows"][0]["flagged"])  # 300 picked against 1200: comment asked first
-		self.assertEqual(msg["rows"][0]["greenhouse"], self.u1.name)
+		self.assertTrue(msg["rows"][0]["flagged"])  # off by 10% or more last week: a comment is asked first
+		full = {r["greenhouse"]: r for r in _call(year=self.year, week=self.week, current_week=self.week + 1,
+			crop=self.crop.name)["rows"]}
+		self.assertTrue(full[self.u1.name]["flagged"])  # 300 picked against 1200
+		self.assertFalse(_call(year=self.year, week=self.week, current_week=self.week, crop=self.crop.name)["rows"][0]["flagged"])
 
 	def test_needs_year_and_week(self):
 		with self.assertRaises(frappe.ValidationError):
