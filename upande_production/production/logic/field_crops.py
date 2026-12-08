@@ -177,7 +177,7 @@ def stamp_doc_event(doc, method=None):
 
 def require_on_cycle(doc) -> None:
 	if not doc.get("field_crop") and has_field_crops(doc.get("crop")):
-		frappe.throw(_("Choose the crop of this cycle (the section {0} has crops).").format(doc.crop), frappe.ValidationError)
+		frappe.throw(_("Choose the crop of this cycle (the crop group {0} has crops).").format(doc.crop), frappe.ValidationError)
 
 
 def group_totals(rows, qty_key="qty") -> list:

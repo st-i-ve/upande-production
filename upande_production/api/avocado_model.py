@@ -77,6 +77,9 @@ def section_for(section=None, field_crop=None, required=True):
 	if field_crop:
 		from upande_production.production.logic import crop_properties
 
+		group = crop_properties.group_of(field_crop)  # a crop is in one crop group
+		if group in found:
+			return group
 		holding = [s for s in found if field_crop in crop_properties.crops_in_section(s)]
 		if len(holding) == 1:
 			return holding[0]
@@ -193,11 +196,26 @@ def build_model(crop, varieties):
 	}
 
 
+def _crop_first(c, section, field_crop=None):
+	"""In place: the model settings of the crop (`field_crop`, else the crop group's one crop with the tree yield model)
+	over the crop group's, where the crop has its own value (crop_settings.value)."""
+	from upande_production.production.logic import crop_properties, crop_settings
+
+	fc = crop_settings.crop_for(section, "price_per_kg", field_crop)
+	if not fc:
+		return
+	for f in crop_properties.SETTINGS_OF[PROPERTY] + ["dry_matter_target_pct", "dry_matter_max_pct", "dm_gain_per_week"]:
+		v = crop_settings.value(section, f, fc)
+		if v is not None:
+			c[f] = v
+
+
 def load_model(crop=None, field_crop=None):
 	"""Read the tree yield model from Production Section / Production Variety. `crop` is the section (see
 	section_for); without one the model's single section is used."""
 	name = section_for(crop, field_crop)
 	c = frappe.get_doc("Production Section", name).as_dict()
+	_crop_first(c, name, field_crop)
 	varieties = [frappe.get_doc("Production Variety", n).as_dict()
 				 for n in frappe.get_all("Production Variety", filters={"crop": name, "enabled": 1},
 										 pluck="name", order_by="name asc")]

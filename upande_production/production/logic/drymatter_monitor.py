@@ -20,7 +20,7 @@ import frappe
 from frappe import _
 from frappe.utils import add_days, cint, flt, getdate, today
 
-from upande_production.production.logic import drymatter
+from upande_production.production.logic import drymatter, unit_groups
 
 TAG = "Dry Matter Fruit Tag"
 STATUSES = ("Active", "Harvested", "Lost")
@@ -235,12 +235,16 @@ def update_tag(tag, status=None, notes=None, ignore_permissions=False):
 # -- the page ---------------------------------------------------------------
 
 
-def crop_window(crop):
-	"""(target, max) export window of the crop; None where unset."""
-	c = frappe.db.get_value("Production Section", crop, ["dry_matter_target_pct", "dry_matter_max_pct"], as_dict=True)
-	if not c:
+def crop_window(crop, field_crop=None):
+	"""(target, max) export window: the crop's own (the given crop, else the crop group's one crop tested for dry
+	matter), else the crop group's; None where unset."""
+	from upande_production.production.logic import crop_settings
+
+	if not crop or not frappe.db.exists("Production Section", crop):
 		return None, None
-	return flt(c.dry_matter_target_pct) or None, flt(c.dry_matter_max_pct) or None
+	fc = crop_settings.crop_for(crop, "dry_matter_target_pct", field_crop)
+	return (flt(crop_settings.value(crop, "dry_matter_target_pct", fc)) or None,
+		flt(crop_settings.value(crop, "dry_matter_max_pct", fc)) or None)
 
 
 def blocks_of(crop, farm=None):
@@ -307,9 +311,9 @@ def tag_context(doc):
 	unit = frappe.db.get_value("Production Unit", doc.unit, ["crop", "farm"], as_dict=True)
 	if not unit:
 		frappe.throw(_("Block {0} was not found.").format(doc.unit), frappe.ValidationError)
-	doc.crop = unit.crop
 	doc.farm = unit.farm
 	if not doc.cycle:
 		doc.cycle = drymatter.cycle_on(doc.unit, doc.tagged_on)
+	doc.crop = unit_groups.record_group(doc.cycle, None, unit.crop)  # the cycle's crop group, else the block's
 	if doc.cycle and not doc.variety:
 		doc.variety = frappe.db.get_value("Production Crop Cycle", doc.cycle, "variety")

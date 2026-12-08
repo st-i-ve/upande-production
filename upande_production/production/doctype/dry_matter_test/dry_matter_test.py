@@ -6,16 +6,15 @@ from frappe import _
 from frappe.model.document import Document
 from frappe.utils import flt
 
-from upande_production.production.logic import drymatter, sampling
+from upande_production.production.logic import drymatter, sampling, unit_groups
 
 
 class DryMatterTest(Document):
 	def validate(self):
-		unit = frappe.db.get_value("Production Unit", self.unit, ["crop"], as_dict=True)
-		self.crop = self.crop or (unit.crop if unit else None)
 		# the cycle and variety follow the block at the test date unless the caller named them
 		if not self.cycle:
 			self.cycle = drymatter.cycle_on(self.unit, self.test_date)
+		unit_groups.stamp_record(self)  # the cycle's crop group, else the one given, else the block's
 		if not self.variety and self.cycle:
 			self.variety = frappe.db.get_value("Production Crop Cycle", self.cycle, "variety")
 		rule = drymatter.rules_for(self.variety, self.crop)

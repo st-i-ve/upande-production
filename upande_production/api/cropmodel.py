@@ -117,4 +117,8 @@ def save_crop_model(crop, data):
 		else:
 			frappe.throw(_("{0} is not a crop model setting.").format(k), frappe.ValidationError)
 	doc.save()
+	# the group's crops that own a setting read their own value first: they take what was saved here
+	from upande_production.production.logic import crop_settings
+
+	crop_settings.mirror_to_crops(doc.name, {k: doc.get(k) for k in data if k in allowed})
 	return {"crop": doc.name, "groups": _layout(doc)}

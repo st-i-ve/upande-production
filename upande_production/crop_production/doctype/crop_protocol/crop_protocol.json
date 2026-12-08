@@ -71,7 +71,7 @@
   {
    "fieldname": "section",
    "fieldtype": "Link",
-   "label": "Section",
+   "label": "Crop group",
    "options": "Production Section",
    "read_only": 1,
    "in_standard_filter": 1,
@@ -265,7 +265,7 @@
    "options": "Crop Protocol Growth Stage"
   }
  ],
- "modified": "2026-12-01 11:40:05.699302",
+ "modified": "2026-12-08 18:00:00.000000",
  "modified_by": "Administrator",
  "permissions": [
   {

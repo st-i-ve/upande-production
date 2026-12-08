@@ -12,7 +12,7 @@ import frappe
 from frappe import _
 from frappe.utils import cint, flt, getdate, now_datetime
 
-from upande_production.production.logic import clear_block, cycle_setup
+from upande_production.production.logic import clear_block, cycle_setup, unit_groups
 from upande_production.production.logic.settings import is_manager
 
 CYCLE_DT = "Production Crop Cycle"
@@ -313,9 +313,10 @@ def list_requests(status=None, crop=None) -> list:
 		filters["requested_by"] = frappe.session.user
 	or_filters = None
 	if crop:
-		# a cycle request belongs to its cycle's section, a split or merge to its unit's
+		# a cycle request belongs to its cycle's crop group, a split or merge to its unit's (a pivot to each group
+		# one of its blocks is in)
 		or_filters = {"cycle": ("in", frappe.get_all(CYCLE_DT, filters={"crop": crop}, pluck="name") or [""]),
-			"unit": ("in", frappe.get_all("Production Unit", filters={"crop": crop}, pluck="name") or [""])}
+			"unit": unit_groups.in_group_filter(crop, include_retired=True)}
 	rows = frappe.get_all(DT, filters=filters, or_filters=or_filters, order_by="creation desc", fields=[
 		"name", "cycle", "unit", "action", "status", "reason", "changes", "requested_by", "reviewed_by", "reviewed_at",
 		"review_note", "stale", "creation", "payload", "effective_date"])

@@ -10,7 +10,7 @@ from datetime import timedelta
 import frappe
 from frappe.utils import add_days, getdate, today
 
-from upande_production.production.logic import field_crops, rules, schedule, unit_words, wm_bridge, wm_pay
+from upande_production.production.logic import field_crops, rules, schedule, unit_groups, unit_words, wm_bridge, wm_pay
 from upande_production.production.logic.cycles import crop_uses_cycles
 from upande_production.production.logic.units import retired_sql, subtree, unit_filter
 from upande_production.production.logic.weeks import iso_of
@@ -487,8 +487,8 @@ def protocol_check(crop, year, week, unit=None):
 	}
 	op_names = dict(frappe.get_all("Field Operation", filters={"crop": crop},
 		fields=["name", "operation_name"], as_list=True))
-	unit_names = dict(frappe.get_all("Production Unit", filters={"crop": crop},
-		fields=["name", "unit_name"], as_list=True))
+	unit_names = dict(frappe.get_all("Production Unit", filters={"name": unit_groups.in_group_filter(crop, include_retired=True)},
+		fields=["name", "unit_name"], as_list=True))  # the crop group's blocks and the pivots they sit in
 	task_rows = list(tasks.values())
 	planned_parts, done_parts, protocols = [], [], {}
 	with rules.call_cache():
@@ -556,8 +556,8 @@ def _scope_units(crop, farm=None, block=None):
 		return None
 	names = set(subtree(block)) if block else None
 	if farm:
-		on_farm = set(frappe.get_all("Production Unit", filters={"crop": crop, "farm": farm}, pluck="name",
-			limit_page_length=0))
+		on_farm = set(frappe.get_all("Production Unit", filters={"name": unit_groups.in_group_filter(crop, include_retired=True),
+			"farm": farm}, pluck="name", limit_page_length=0))
 		names = on_farm if names is None else names & on_farm
 	return tuple(sorted(names)) or ("",)
 

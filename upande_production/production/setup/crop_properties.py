@@ -173,16 +173,24 @@ def section_candidates(section) -> list:
 
 
 def fill_section_crops() -> int:
-	"""Step a. Fills each section once; returns the number of sections filled."""
+	"""Step a. Fills each section once; returns the number of sections filled. A crop is in one crop group: a crop
+	another section already lists is not placed again."""
 	filled = 0
+	listed = set(frappe.get_all(SECTION_CROP, filters={"parenttype": SECTION, "parentfield": "section_crops"},
+		pluck="field_crop"))
 	for section in frappe.get_all(SECTION, filters={"crops_set": 0}, pluck="name", order_by="name asc"):
 		if not frappe.db.exists(SECTION_CROP, {"parent": section, "parenttype": SECTION, "parentfield": "section_crops"}):
-			crops = section_candidates(section)
+			crops = [c for c in section_candidates(section) if c not in listed]
 			if not crops:
 				continue  # nothing to place yet: a later run fills it once the section has varieties or cycles
 			_insert_rows(SECTION, section, "section_crops", [{"field_crop": c} for c in crops])
+			listed.update(crops)
 			filled += 1
 		frappe.db.set_value(SECTION, section, "crops_set", 1, update_modified=False)
+	if filled:
+		from upande_production.production.logic import crop_properties
+
+		crop_properties.clear_group_cache()
 	return filled
 
 

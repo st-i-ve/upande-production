@@ -4,13 +4,12 @@
 import frappe
 from frappe.model.document import Document
 
-from upande_production.production.logic import sampling
+from upande_production.production.logic import sampling, unit_groups
 
 
 class YieldSample(Document):
 	def validate(self):
-		if not self.crop:
-			self.crop = frappe.db.get_value("Production Unit", self.unit, "crop")
+		unit_groups.stamp_record(self)  # the cycle's crop group, else the one given, else the block's
 		if not self.sampling_method and sampling.installed():
 			# the crop's default yield sampling method (by the cycle's variety when the crop is not stamped yet)
 			variety = frappe.db.get_value("Production Crop Cycle", self.cycle, "variety") if self.cycle else None

@@ -29,7 +29,7 @@ from frappe.utils.nestedset import get_descendants_of
 from frappe import _
 from frappe.utils import cint, flt, getdate, now_datetime, today
 
-from upande_production.production.logic import containers, field_crops, labour, post_harvest
+from upande_production.production.logic import containers, field_crops, labour, post_harvest, unit_groups
 from upande_production.production.logic.analytics import current_cycles
 from upande_production.production.logic.settings import get_company
 
@@ -129,10 +129,11 @@ def content_per_container(item: str | None, crop: str | None, field_crop: str | 
 avg_kg_per_crate = content_per_container  # alias: older callers
 
 
-def valuation_rate(item: str | None, crop: str | None) -> float:
+def valuation_rate(item: str | None, crop: str | None, field_crop: str | None = None) -> float:
 	"""Per-kg value of a harvest: the item's valuation rate, else the latest buyer price (of the item,
-	else of the crop), else the crop's own Price per Kg (Production Section), else the Upande Production Settings
-	fallback, else 0 (a receipt is then booked with allow_zero_valuation_rate)."""
+	else of the crop group), else the Price per Kg of the crop (Production Field Crop, with the tree yield model) or
+	of its crop group (Production Section), else the Upande Production Settings fallback, else 0 (a receipt is then
+	booked with allow_zero_valuation_rate)."""
 	v = flt(frappe.db.get_value("Item", item, "valuation_rate")) if item else 0
 	if v > 0:
 		return v
@@ -143,7 +144,9 @@ def valuation_rate(item: str | None, crop: str | None) -> float:
 			order_by="week_start desc"))
 		if v > 0:
 			return v
-	v = flt(frappe.db.get_value("Production Section", crop, "price_per_kg")) if crop else 0
+	from upande_production.production.logic import crop_settings
+
+	v = flt(crop_settings.value(crop, "price_per_kg", field_crop)) if (crop or field_crop) else 0
 	if v > 0:
 		return v
 	return flt(frappe.db.get_single_value("Upande Production Settings", "harvest_default_rate"))
@@ -338,6 +341,7 @@ def validate_batch(doc):
 	doc.entry_mode = "Scan" if scanned else "Entry"
 	doc.crop, doc.farm = unit.crop, unit.farm
 	doc.item, doc.cycle = current_item(doc.unit, doc.crop, doc.cycle or None)
+	doc.crop = unit_groups.record_group(doc.cycle, None, doc.crop)  # the cycle's crop group, else the block's
 	doc.field_crop, doc.sub_crop = (frappe.db.get_value("Production Crop Cycle", doc.cycle, ["field_crop", "sub_crop"]) if doc.cycle else None) or (None, None)
 	c = containers.of(doc.crop, doc.field_crop, doc.sub_crop)
 	doc.container = c["container"]
@@ -357,7 +361,7 @@ def validate_batch(doc):
 		doc.estimated_kg = containers.total_qty(0, 0, doc.weighed_qty)
 	doc.warehouse = check_store(doc.warehouse or default_store(doc.farm), unit.company)
 	doc.cost_center = unit.cost_center
-	doc.valuation_rate = valuation_rate(doc.item, doc.crop)
+	doc.valuation_rate = valuation_rate(doc.item, doc.crop, doc.field_crop)
 	doc.status = "Closed"
 	doc.harvest_date = doc.harvest_date or today()
 	if getdate(doc.harvest_date) > getdate(today()):
@@ -469,7 +473,7 @@ def _avocado_log(doc, pickers: int):
 	if not code or not frappe.db.exists("Avocado Yield Block", code) or not _uses_tree_model(doc):
 		return None
 	from upande_production.api.avocado_model import load_model, with_model
-	lo, hi = load_model(with_model(section))["plausible_rate"]
+	lo, hi = load_model(with_model(doc.crop or section))["plausible_rate"]
 	kg = flt(doc.estimated_kg)
 	n = max(int(kg // hi) + (1 if kg % hi else 0), min(max(pickers, 1), max(int(kg // lo), 1)))
 	log = frappe.get_doc({

@@ -5,6 +5,7 @@ import frappe
 from frappe.model.document import Document
 from frappe.utils import cint, flt
 
+from upande_production.production.logic import unit_groups
 from upande_production.production.logic.weeks import iso_of
 
 
@@ -20,10 +21,9 @@ def effective_qty(row, source=None) -> float:
 
 class CropForecast(Document):
 	def validate(self):
-		if not self.crop or not self.farm:
-			crop, farm = frappe.db.get_value("Production Unit", self.unit, ["crop", "farm"]) or (None, None)
-			self.crop = self.crop or crop
-			self.farm = self.farm or farm
+		unit_groups.stamp_record(self)  # the cycle's crop group, else the one given, else the block's
+		if not self.farm:
+			self.farm = frappe.db.get_value("Production Unit", self.unit, "farm")
 		total = 0.0
 		for row in self.weeks:
 			row.iso_year, row.iso_week = iso_of(row.week_start)

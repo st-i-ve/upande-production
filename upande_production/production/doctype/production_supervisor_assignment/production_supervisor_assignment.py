@@ -5,6 +5,7 @@ import frappe
 from frappe import _
 from frappe.model.document import Document
 
+from upande_production.production.logic import unit_groups
 from upande_production.production.logic.weeks import iso_week_bounds
 
 
@@ -15,8 +16,8 @@ class ProductionSupervisorAssignment(Document):
 		except ValueError:
 			frappe.throw(_("Not a valid ISO week."), frappe.ValidationError)
 		unit = frappe.db.get_value("Production Unit", self.unit, ["crop", "farm"], as_dict=True)
-		if unit.crop != self.crop:
-			frappe.throw(_("{0} does not belong to the crop {1}.").format(self.unit, self.crop), frappe.ValidationError)
+		if unit.crop != self.crop and not unit_groups.in_group(self.unit, self.crop):  # a pivot is in each group it grows
+			frappe.throw(_("{0} does not belong to the crop group {1}.").format(self.unit, self.crop), frappe.ValidationError)
 		self.farm = self.farm or unit.farm
 		dup = frappe.db.get_value("Production Supervisor Assignment", {
 			"unit": self.unit, "plan_year": self.plan_year, "plan_week": self.plan_week, "crop": self.crop,

@@ -6,7 +6,7 @@ import frappe
 from frappe.utils import flt, getdate, today
 
 from upande_production.api.envelope import run
-from upande_production.production.logic import analytics
+from upande_production.production.logic import analytics, unit_groups
 from upande_production.production.logic.units import retired_sql
 from upande_production.production.logic.weeks import iso_week_bounds
 
@@ -160,7 +160,8 @@ def coverage_map(crop, year, week, farm=None, operation=None, status=None):
 	start, end = iso_week_bounds(int(year), int(week))
 	ref_day = getdate(today())
 
-	filters = {"crop": crop, "status": ("!=", "Retired")}
+	# the crop group's blocks, and the groups of blocks (pivots) one of them sits in, as outlines
+	filters = {"name": unit_groups.in_group_filter(crop), "status": ("!=", "Retired")}
 	if farm:
 		filters["farm"] = farm
 	rows = frappe.get_all(

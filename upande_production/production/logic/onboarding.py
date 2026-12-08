@@ -194,7 +194,7 @@ def save_section(data: dict) -> str:
 		if isinstance(data.get(f), str):
 			data[f] = data[f].strip() or None
 	if not data.get("unit_label"):
-		frappe.throw(_("Say what one block of this section is called."), frappe.ValidationError)
+		frappe.throw(_("Say what one block of this crop group is called."), frappe.ValidationError)
 	ensure_unit_types(unit_labels(data))
 	if data.get("unit_is_primary") is not None:
 		set_primary(data["unit_label"], cint(data["unit_is_primary"]))
@@ -210,7 +210,7 @@ def save_section(data: dict) -> str:
 	else:
 		name = (data.get("crop_name") or "").strip()
 		if not name:
-			frappe.throw(_("Give the section a name."), frappe.ValidationError)
+			frappe.throw(_("Give the crop group a name."), frappe.ValidationError)
 		frappe.has_permission(SECTION, "create", throw=True)
 		doc = frappe.get_doc({"doctype": SECTION, "crop_name": name, "enabled": 1, **row}).insert()
 	return doc.name
@@ -222,7 +222,7 @@ def save_crop(data: dict) -> str:
 	data = dict(data or {})
 	group = data.get("crop_group")
 	if not group:
-		frappe.throw(_("Choose the crop group."), frappe.ValidationError)
+		frappe.throw(_("Choose the crop category."), frappe.ValidationError)
 	row = {"crop_group": group}
 	if data.get("harvest_uom"):
 		row["harvest_uom"] = data["harvest_uom"]

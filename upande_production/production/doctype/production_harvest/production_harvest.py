@@ -5,17 +5,16 @@ import frappe
 from frappe.model.document import Document
 from frappe.utils import getdate
 
-from upande_production.production.logic import field_crops
+from upande_production.production.logic import field_crops, unit_groups
 from upande_production.production.logic.harvest import valuation_rate
 
 
 class ProductionHarvest(Document):
 	def validate(self):
-		if not self.crop:
-			self.crop = frappe.db.get_value("Production Unit", self.unit, "crop")
+		unit_groups.stamp_record(self)  # the cycle's crop group, else the one given, else the block's
 		field_crops.stamp(self, with_uom=True)
 		if not self.price_per_uom:
-			self.price_per_uom = valuation_rate(self.item, self.crop)
+			self.price_per_uom = valuation_rate(self.item, self.crop, self.field_crop)
 		self.value = (self.qty or 0) * (self.price_per_uom or 0)
 
 	def on_update(self):

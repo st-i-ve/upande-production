@@ -96,14 +96,10 @@ def primary_types() -> set:
 
 
 def _units_by_section(sections):
-	rows = frappe.get_all(
-		UNIT, filters={"crop": ("in", list(sections)), "status": ("!=", "Retired")},
-		fields=["name", "crop", "unit_type", "parent_production_unit as parent"], limit_page_length=0,
-	) if sections else []
-	out = {}
-	for r in rows:
-		out.setdefault(r.crop, []).append(r)
-	return out
+	"""{section: units}: the crop group's units and the parents they sit in (a pivot shared by two groups is in both)."""
+	from upande_production.production.logic import unit_groups
+
+	return unit_groups.units_by_group(list(sections), fields=["unit_type"])
 
 
 def apply_words(sections):

@@ -87,7 +87,7 @@
   {
    "fieldname": "crop",
    "fieldtype": "Link",
-   "label": "Section",
+   "label": "Crop group",
    "options": "Production Section",
    "read_only": 1
   },
@@ -141,7 +141,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-03 09:00:00.000000",
+ "modified": "2026-12-08 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "Production",
  "name": "Sampling Record",

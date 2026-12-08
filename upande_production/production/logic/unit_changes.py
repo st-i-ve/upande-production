@@ -189,7 +189,7 @@ def check_merge(units, unit_name, effective_date, cycles="reopen", ignore=None) 
 	srcs = [_unit(n) for n in names]
 	d = _date(effective_date)
 	first = srcs[0]
-	for key, what in (("crop", _("section")), ("farm", _("farm")), ("unit_type", _("unit type")),
+	for key, what in (("crop", _("crop group")), ("farm", _("farm")), ("unit_type", _("unit type")),
 			("parent_production_unit", _("parent unit"))):
 		if len({cstr(s.get(key)) for s in srcs}) > 1:
 			frappe.throw(_("Only units of one {0} can be merged.").format(what), frappe.ValidationError)

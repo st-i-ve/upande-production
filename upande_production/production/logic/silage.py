@@ -18,7 +18,7 @@ import frappe
 from frappe import _
 from frappe.utils import flt, getdate, today
 
-from upande_production.production.logic import silage_cost
+from upande_production.production.logic import silage_cost, unit_groups
 from upande_production.production.logic.settings import get_company
 
 DT = "Silage Cycle"
@@ -50,7 +50,7 @@ def validate_cycle(doc):
 			["crop", "company", "cost_center", "is_group"], as_dict=True)
 		if not unit:
 			frappe.throw(_("Field {0} not found").format(doc.production_unit), frappe.ValidationError)
-		doc.production_crop = doc.production_crop or unit.crop
+		doc.production_crop = unit_groups.record_group(doc.crop_cycle, None, doc.production_crop or unit.crop)
 		doc.company = doc.company or unit.company
 		doc.cost_center = doc.cost_center or unit.cost_center
 	if doc.crop_cycle:

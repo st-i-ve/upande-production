@@ -4,7 +4,7 @@ import frappe
 from frappe import _
 
 from upande_production.api.envelope import as_dict, run
-from upande_production.production.logic import clear_block as clearing, cycle_requests, cycle_setup, unit_changes
+from upande_production.production.logic import clear_block as clearing, cycle_requests, cycle_setup, field_crops, unit_changes, unit_groups
 from upande_production.production.logic.settings import crop_allowed, is_manager
 
 
@@ -21,7 +21,9 @@ def add_cycle(data):
 	cycle already in production existing=1, planting_date, current_stage, last_flowering_date,
 	last_harvest_date, last_season_yield_kg. Returns {name, warnings}; a block over capacity warns, never fails."""
 	data = as_dict(data) or {}
-	crop = frappe.db.get_value("Production Unit", data.get("unit"), "crop")
+	# the crop group the cycle will be in: its crop's (by the variety), else the block's
+	field_crop = data.get("field_crop") or field_crops.from_variety(data.get("variety"))
+	crop = unit_groups.cycle_group(field_crop, frappe.db.get_value("Production Unit", data.get("unit"), "crop"))
 	_gate(crop)
 	return cycle_setup.create_cycle(data)
 

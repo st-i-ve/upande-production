@@ -11,7 +11,7 @@ from frappe import _
 from frappe.utils import add_days, cint, getdate, today
 
 from upande_production.api.envelope import as_dict, run
-from upande_production.production.logic import containers, field_crops, harvest as H, labourers, post_harvest
+from upande_production.production.logic import containers, field_crops, harvest as H, labourers, post_harvest, unit_groups
 from upande_production.production.logic.analytics import running_cycles
 
 BATCH = "Harvest Batch"
@@ -82,7 +82,7 @@ def record_harvest(data):
 		frappe.throw(_("Pick a block"), frappe.ValidationError)
 	from upande_production.production.logic.settings import crop_allowed
 
-	crop = frappe.db.get_value("Production Unit", unit, "crop")
+	crop = unit_groups.record_group(data.get("cycle") or None, unit)  # the cycle's crop group, else the block's
 	if crop and not crop_allowed(crop):
 		frappe.throw(_("You are not permitted to see this crop."), frappe.PermissionError)
 	batch = H.record_entry(unit, cycle=data.get("cycle") or None, harvest_date=data.get("harvest_date") or None,

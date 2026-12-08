@@ -6,7 +6,7 @@ from frappe import _
 from frappe.model.document import Document
 
 from upande_production.production.logic.cycles import crop_uses_cycles
-from upande_production.production.logic import cycle_chain, cycle_requests, cycle_setup, field_crops
+from upande_production.production.logic import cycle_chain, cycle_requests, cycle_setup, field_crops, unit_groups
 from upande_production.production.logic.stages import apply_variety_defaults
 
 
@@ -33,11 +33,14 @@ def _recorded_against(cycle) -> bool:
 class ProductionCropCycle(Document):
 	def validate(self):
 		cycle_requests.guard(self)
-		if self.unit:
-			self.crop = frappe.db.get_value("Production Unit", self.unit, "crop")
+		# the cycle's crop group is its crop's; the block's group only fills in for a crop that is in no group
+		unit_group = frappe.db.get_value("Production Unit", self.unit, "crop") if self.unit else None
+		self.crop = unit_groups.cycle_group(self.field_crop, unit_group) or self.crop
+		self.set_field_crop()
+		self.crop = unit_groups.cycle_group(self.field_crop, unit_group) or self.crop
 		if self.crop and not crop_uses_cycles(self.crop):
 			frappe.throw(f"{self.crop} does not use crop cycles.")
-		self.set_field_crop()
+		unit_groups.check_one_group(self)
 		if self.is_new() or self.has_value_changed("previous_cycle") or not self.cycle_no:
 			self.cycle_no = cycle_chain.cycle_number(self)
 		cycle_chain.sync_actuals(self)
@@ -56,6 +59,7 @@ class ProductionCropCycle(Document):
 			frappe.db.set_value("Production Unit", self.unit, {"status": "Active", "cleared_on": None}, update_modified=False)
 
 	def on_update(self):
+		unit_groups.follow_cycle(self)  # the block shows under the group of the crop it grows
 		if not self.proposed_next_cycle:
 			cycle_chain.propose_next(self)
 

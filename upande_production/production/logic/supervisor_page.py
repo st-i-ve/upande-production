@@ -199,7 +199,7 @@ def save_supervisor(data) -> dict:
 	if not employee or not frappe.db.exists("Employee", employee):
 		frappe.throw(_("Choose an employee."), frappe.ValidationError)
 	if "crops" in data and not isinstance(data["crops"], (list, tuple)):
-		frappe.throw(_("Sections must be a list."), frappe.ValidationError)
+		frappe.throw(_("Crop groups must be a list."), frappe.ValidationError)
 	is_new = not frappe.db.exists("Production Supervisor", employee)
 	if not is_new:
 		doc = frappe.get_doc("Production Supervisor", employee)

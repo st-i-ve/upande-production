@@ -12,7 +12,7 @@ from upande_production.production.logic import task_schedule
 from upande_production.production.logic.settings import (
 	PAY_ROLES, can_reschedule, can_see_pay, is_assistant_manager, is_manager, limited_sections,
 )
-from upande_production.production.logic import progress, task_approval, unit_words
+from upande_production.production.logic import progress, task_approval, unit_groups, unit_words
 from upande_production.production.logic.units import unit_filter
 from upande_production.production.logic.weeks import iso_week_bounds
 
@@ -57,19 +57,21 @@ def _save(doctype, data, protected=()):
 	else:
 		_need(doctype, "create")
 		if "crop" in frappe.get_meta(doctype).get_valid_columns() and not data.get("crop") and data.get("unit"):
-			data["crop"] = frappe.db.get_value("Production Unit", data["unit"], "crop")
+			# the cycle's crop group when the record names one, else the block's
+			data["crop"] = unit_groups.record_group(data.get("cycle"), data["unit"])
 		doc = frappe.get_doc({"doctype": doctype, **data})
 		doc.insert()
 	return doc
 
 
 def _unit_rows(crop):
-	"""Unit rows for list_units, including current cycle/item and has_geojson."""
+	"""Unit rows for list_units, including current cycle/item and has_geojson. The crop group's units, and the groups
+	of units (a pivot) one of them sits in: a pivot growing two crop groups lists only this group's slices."""
 	rows = frappe.db.sql(
 		"""select name, unit_type, parent_production_unit as parent, is_group, area_ha, plant_count,
 		cost_center, status, cleared_on, if(ifnull(geojson, '') = '', 0, 1) as has_geojson
-		from `tabProduction Unit` where crop = %s and status != 'Retired' order by lft""",
-		(crop,),
+		from `tabProduction Unit` where name in %s and status != 'Retired' order by lft""",
+		(tuple(unit_groups.names_in_group(crop)) or ("",),),
 		as_dict=True,
 	)
 	unit_words.mark_primary(rows)  # is_primary: the units the dashboards count when a type is marked primary
@@ -198,7 +200,7 @@ def onboarding_state(can_manage) -> dict:
 def section_properties(section):
 	"""{properties: {key: 0|1}, layout} of a section (the Production Section form shows its fallback fields by them)."""
 	if not section or not frappe.db.exists("Production Section", section):
-		frappe.throw(_("Section {0} not found.").format(section or ""), frappe.DoesNotExistError)
+		frappe.throw(_("Crop group {0} not found.").format(section or ""), frappe.DoesNotExistError)
 	frappe.has_permission("Production Section", "read", doc=section, throw=True)
 	return {"properties": crop_properties.section_properties(section), "layout": crop_properties.section_layout(section)}
 

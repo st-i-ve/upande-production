@@ -150,6 +150,55 @@ def crops_in_section(section: str) -> list[str]:
 	return frappe.get_all(FIELD_CROP, filters={"name": ("in", names), "enabled": 1}, pluck="name", order_by="crop_name asc")
 
 
+def _group_cache() -> dict:
+	if frappe.flags.in_test:
+		return {}  # tests roll back between cases inside one "request": nothing is kept
+	cache = getattr(frappe.local, "crop_group_of", None)
+	if cache is None:
+		cache = frappe.local.crop_group_of = {}
+	return cache
+
+
+def clear_group_cache() -> None:
+	"""Forget group_of's answers (a section's crops or a variety changed)."""
+	frappe.local.crop_group_of = {}
+
+
+def groups_listing(field_crop: str, exclude: str | None = None) -> list[str]:
+	"""The sections whose "Crops in this section" table lists `field_crop` (oldest first), other than `exclude`."""
+	if not field_crop or not frappe.db.table_exists(SECTION_CROP):
+		return []
+	filters = {"field_crop": field_crop, "parenttype": SECTION, "parentfield": "section_crops"}
+	if exclude:
+		filters["parent"] = ("!=", exclude)
+	out = []
+	for p in frappe.get_all(SECTION_CROP, filters=filters, pluck="parent", order_by="creation asc, idx asc"):
+		if p not in out:
+			out.append(p)
+	return out
+
+
+def group_of(field_crop: str | None) -> str | None:
+	"""The crop group (Production Section) a crop is in: the section whose "Crops in this section" lists it; for a
+	crop no table lists, the one section without a crop table that its enabled varieties sit in. None when the crop is
+	in no group (or the varieties point at several). A crop is in one group (ProductionSection.validate). Cached for
+	the request; see clear_group_cache."""
+	if not field_crop:
+		return None
+	cache = _group_cache()
+	if field_crop in cache:
+		return cache[field_crop]
+	listed = groups_listing(field_crop)
+	group = listed[0] if listed else None
+	if not group:
+		sections = set(frappe.get_all(VARIETY, filters={"field_crop": field_crop, "enabled": 1, "crop": ("is", "set")},
+			pluck="crop", distinct=True))
+		sections = [s for s in sections if not _section_crop_table(s)]
+		group = sections[0] if len(sections) == 1 else None
+	cache[field_crop] = group
+	return group
+
+
 def section_layout(section_or_doc) -> str:
 	""""beds" for a section run from the Crop Production desk (greenhouses and beds), else "fields"."""
 	if not section_or_doc:

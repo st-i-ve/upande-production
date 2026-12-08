@@ -1192,6 +1192,9 @@ def save_price_per_kg(price_per_kg, section=None):
 		frappe.throw("Price per kg must be a number, zero or more.")
 	crop = avocado_model.section_for()
 	frappe.db.set_value("Production Section", crop, "price_per_kg", p)
+	from upande_production.production.logic import crop_settings
+
+	crop_settings.mirror_to_crops(crop, {"price_per_kg": p})  # the crop's own price is read first
 	return {"ok": True, "price_per_kg": p}
 
 

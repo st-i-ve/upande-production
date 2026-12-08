@@ -85,3 +85,31 @@ def rows(section, table_fieldname, field_crop=None, sub_crop=None) -> list:
 	when it has the owning property and rows, else the section's (an empty list when it has no such table)."""
 	v = value(section, table_fieldname, field_crop, sub_crop)
 	return v if isinstance(v, list) else []
+
+
+def crop_for(section, fieldname, field_crop=None):
+	"""The crop whose setting a crop-group reader uses: `field_crop` when given, else the one crop of the group that
+	has the property owning `fieldname` (None when no crop or several have it)."""
+	if field_crop:
+		return field_crop
+	key = owner_of(fieldname)
+	if not section or not key:
+		return None
+	having = [c for c in cp.crops_in_section(section) if cp.properties_of(c).get(key)]
+	return having[0] if len(having) == 1 else None
+
+
+def mirror_to_crops(section, values: dict) -> list:
+	"""A setting saved on the crop group (Settings > Crop model, the estate price) becomes the setting of each crop of
+	the group that owns it through a ticked property, so the crop-first readers see what was saved. Fields only
+	(tables stay on the group). Returns the crops written."""
+	meta = frappe.get_meta(FIELD_CROP)
+	written = []
+	for fc in cp.crops_in_section(section) if section else []:
+		for f, v in (values or {}).items():
+			if isinstance(v, (list, tuple)) or not meta.has_field(f) or not _crop_df(fc, f):
+				continue
+			frappe.db.set_value(FIELD_CROP, fc, f, v, update_modified=False)
+			if fc not in written:
+				written.append(fc)
+	return written

@@ -5,7 +5,7 @@ import frappe
 from frappe import _
 from frappe.model.document import Document
 
-from upande_production.production.logic import sampling
+from upande_production.production.logic import sampling, unit_groups
 
 
 class SamplingRecord(Document):
@@ -13,8 +13,8 @@ class SamplingRecord(Document):
 	each value is obtained: computed from wet and dry weights, or taken as entered."""
 
 	def validate(self):
-		if self.unit:
-			self.crop = frappe.db.get_value("Production Unit", self.unit, "crop")
+		if self.unit or self.cycle:  # the cycle's crop group, else the block's
+			self.crop = unit_groups.record_group(self.cycle, self.unit, None if self.unit else self.crop)
 		if self.sub_crop and not self.field_crop:
 			self.field_crop = frappe.db.get_value("Production Sub Crop", self.sub_crop, "field_crop")
 		if not self.sampling_method:

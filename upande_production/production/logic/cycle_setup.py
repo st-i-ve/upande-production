@@ -17,7 +17,7 @@ import frappe
 from frappe import _
 from frappe.utils import add_days, cint, flt, getdate, today
 
-from upande_production.production.logic import field_crops, stages
+from upande_production.production.logic import field_crops, stages, unit_groups
 
 CYCLE_DT = "Production Crop Cycle"
 RUNNING = ("Active", "Harvesting")
@@ -183,7 +183,8 @@ def build_values(data) -> dict:
 			frappe.throw(_("{0} is a {1} variety, not {2}.").format(v.name, v.field_crop, chosen), frappe.ValidationError)
 	area = flt(data.get("area_ha")) or flt(unit.area_ha)
 	trees = cint(data.get("plant_count")) or cint(unit.plant_count) or int(round(flt(v.plants_per_ha) * area))
-	vals = {"doctype": CYCLE_DT, "unit": unit.name, "crop": unit.crop, "variety": v.name, "area_ha": area,
+	group = unit_groups.cycle_group(v.field_crop or chosen, unit.crop)  # the crop's group, else the block's
+	vals = {"doctype": CYCLE_DT, "unit": unit.name, "crop": group, "variety": v.name, "area_ha": area,
 		"plant_count": trees, "cycle_type": "Season", "protocol": data.get("protocol") or None,
 		"field_crop": v.field_crop or chosen, "sub_crop": data.get("sub_crop") or None}
 	if not v.name:
@@ -191,7 +192,7 @@ def build_values(data) -> dict:
 			frappe.throw(_("Item {0} not found").format(data.get("item")), frappe.ValidationError)
 		vals["item"] = data.get("item")
 	if existing:
-		avocado = uses_tree_model(unit.crop)
+		avocado = uses_tree_model(group)
 		planting = data.get("planting_date")
 		if not planting:
 			frappe.throw(_("Enter the planting date of an existing cycle.") if avocado
@@ -307,10 +308,15 @@ def _unit_for(crop, text):
 	t = str(text or "").strip()
 	if not t:
 		return None
-	for field in ("name", "unit_name", "avocado_block_code"):
-		hit = frappe.db.get_value("Production Unit", {field: t, "crop": crop, "is_group": 0, "status": ("!=", "Retired")}, "name")
-		if hit:
-			return hit
+	# a block of this crop group first; else any block of that name (the new cycle moves it to its crop's group)
+	for group in (crop, None):
+		for field in ("name", "unit_name", "avocado_block_code"):
+			filters = {field: t, "is_group": 0, "status": ("!=", "Retired")}
+			if group:
+				filters["crop"] = group
+			hit = frappe.db.get_value("Production Unit", filters, "name")
+			if hit:
+				return hit
 	return None
 
 

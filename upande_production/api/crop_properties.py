@@ -222,7 +222,7 @@ def set_section_crops(section, crops):
 	"""Replace the section's "Crops in this section" with `crops` (field crop names, in order, duplicates dropped)."""
 	_need_manager()
 	if not frappe.db.exists(SECTION, section):
-		frappe.throw(_("Section {0} not found").format(section), frappe.DoesNotExistError)
+		frappe.throw(_("Crop group {0} not found").format(section), frappe.DoesNotExistError)
 	crops = as_dict(crops) if isinstance(crops, str) else (crops or [])
 	if not isinstance(crops, list):
 		frappe.throw(_("Send the crops as a list."), frappe.ValidationError)

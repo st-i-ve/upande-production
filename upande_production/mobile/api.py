@@ -3,7 +3,7 @@ import frappe
 from frappe.utils import cint, getdate, today
 
 from upande_production.mobile import access
-from upande_production.production.logic import analytics, approvals, field_crops, labour, labourers, plans, progress, rules, supervisors, task_approval, unit_words, work
+from upande_production.production.logic import analytics, approvals, field_crops, labour, labourers, plans, progress, rules, supervisors, task_approval, unit_groups, unit_words, work
 from upande_production.production.logic.units import unit_filter
 from upande_production.production.logic.weeks import iso_of, iso_week_bounds
 
@@ -192,7 +192,8 @@ def productionListUnits():
 		return _fail(err)
 	def go():
 		rows = frappe.get_all(
-			"Production Unit", filters={"crop": _s(data, "crop"), "status": "Active"},
+			# the crop group's blocks and the groups of blocks (pivots) they sit in
+			"Production Unit", filters={"name": unit_groups.in_group_filter(_s(data, "crop")), "status": "Active"},
 			fields=["name", "unit_name", "unit_type", "farm", "is_group", "parent_production_unit",
 				"area_ha", "plant_count"],
 			order_by="unit_name asc",
@@ -372,7 +373,7 @@ def productionRecordHarvest():
 			from upande_production.production.logic.harvest import running_cycle
 
 			running_cycle(unit, _s(data, "cycle"))
-		crop = frappe.db.get_value("Production Unit", unit, "crop")
+		crop = unit_groups.record_group(_s(data, "cycle") or None, unit)  # the cycle's crop group, else the block's
 		uom = _s(data, "uom") or (frappe.db.get_value("Production Section", crop, "yield_uom") if crop else None)
 		doc = frappe.get_doc({
 			"doctype": "Production Harvest", "unit": unit, "crop": crop,
@@ -402,7 +403,7 @@ def productionRecordSample():
 
 	def go():
 		unit = _s(data, "unit")
-		crop = frappe.db.get_value("Production Unit", unit, "crop")
+		crop = unit_groups.record_group(_s(data, "cycle") or None, unit)  # the cycle's crop group, else the block's
 		doc = frappe.get_doc({
 			"doctype": "Yield Sample", "unit": unit, "crop": crop,
 			"cycle": _s(data, "cycle") or None, "sample_basis": _s(data, "sample_basis"),
@@ -745,8 +746,8 @@ def productionGetPlanDetail():
 		sup = [t.supervisor for t in tasks if t.supervisor]
 		sup_names = dict(frappe.get_all("Employee", filters={"name": ("in", sup)},
 			fields=["name", "employee_name"], as_list=True)) if sup else {}
-		unit_names = dict(frappe.get_all("Production Unit", filters={"crop": crop},
-			fields=["name", "unit_name"], as_list=True))
+		unit_names = dict(frappe.get_all("Production Unit", filters={"name": ("in", list({t.unit for t in tasks if t.unit}) or [""])},
+			fields=["name", "unit_name"], as_list=True))  # a task's block may since have moved to another crop group
 		out.update(_counts(tasks))
 		field_crops.annotate_cycles(tasks)
 		blocks = {}
@@ -792,8 +793,8 @@ def productionAddTask():
 		qty = float(data.get("planned_qty") or 0)
 		if qty <= 0:
 			frappe.throw("Planned quantity must be greater than zero.", frappe.ValidationError)
-		if frappe.db.get_value("Production Unit", unit, "crop") != crop:
-			frappe.throw("That block does not belong to this crop.", frappe.ValidationError)
+		if not unit_groups.in_group(unit, crop):
+			frappe.throw("That block does not belong to this crop group.", frappe.ValidationError)
 		op = frappe.db.get_value("Field Operation", operation, ["crop", "work_uom"], as_dict=True)
 		if not op or op.crop != crop:
 			frappe.throw("That operation does not belong to this crop.", frappe.ValidationError)

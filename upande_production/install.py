@@ -50,6 +50,7 @@ INSTALL_PATCHES = (
 	"upande_production.patches.forecast_method_defaults",  # a no-op on a fresh site (no crops yet)
 	"upande_production.patches.lock_manual_forecasts",  # a no-op on a fresh site (no forecasts yet)
 	"upande_production.patches.harvest_batch_entry_mode",  # a no-op on a fresh site (no harvest batches yet)
+	"upande_production.patches.cycle_crop_groups",  # a no-op on a fresh site (no cycles yet)
 )
 # ... of which these need this app's doctypes (Field Operation, Production Section): after_sync runs them.
 AFTER_SYNC_PATCHES = INSTALL_PATCHES[4:]

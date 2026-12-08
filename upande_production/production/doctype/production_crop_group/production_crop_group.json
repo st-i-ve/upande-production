@@ -18,7 +18,7 @@
   {
    "fieldname": "group_name",
    "fieldtype": "Data",
-   "label": "Crop Group",
+   "label": "Crop Category",
    "reqd": 1,
    "unique": 1,
    "in_list_view": 1
@@ -26,7 +26,7 @@
   {
    "fieldname": "parent_production_crop_group",
    "fieldtype": "Link",
-   "label": "Parent Crop Group",
+   "label": "Parent crop category",
    "options": "Production Crop Group",
    "ignore_user_permissions": 1,
    "in_list_view": 1
@@ -36,7 +36,7 @@
    "fieldtype": "Check",
    "label": "Is Group",
    "default": "1",
-   "description": "A group holds groups and crops."
+   "description": "A crop category holds categories and crops."
   },
   {
    "fieldname": "sort_order",
@@ -77,7 +77,7 @@
  "index_web_pages_for_search": 0,
  "is_tree": 1,
  "links": [],
- "modified": "2026-11-25 10:00:00.000000",
+ "modified": "2026-12-08 18:00:00.000000",
  "modified_by": "Administrator",
  "module": "Production",
  "name": "Production Crop Group",

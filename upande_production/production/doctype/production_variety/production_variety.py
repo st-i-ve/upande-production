@@ -101,6 +101,11 @@ def validate_yield_model(doc) -> None:
 
 
 class ProductionVariety(Document):
+	def on_update(self):
+		from upande_production.production.logic import crop_properties
+
+		crop_properties.clear_group_cache()  # a crop no section lists takes its group from its varieties
+
 	def validate(self):
 		field_crops.check_variety(self)
 		derive(self)
