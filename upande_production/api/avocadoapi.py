@@ -67,6 +67,15 @@ def biennial_factor(year, variety):
 
 	`variety` is the model's variety dict (avocado_model.variety_for). A variety with no
 	biennial setting has no biennial effect: the factor is always 1.0.
+
+	Applied wherever a yield-by-age figure is used without a count of this season's fruit
+	(here, season_estimate, and forecast.biennial on the generator's own curve fallback);
+	never to a fruit count or yield sample, which already are this season.
+
+	TODO (per-block phase): the phase is the variety's (on_years Even/Odd) for every block.
+	A block out of step with the estate could take its own phase from Avocado Yield History
+	(the higher of its last two whole years is its on year), falling back to the variety's,
+	once the history is keyed by live block codes.
 	"""
 	off = (variety or {}).get("off_factor")
 	if not off:

@@ -128,6 +128,17 @@ class TestPlanCycle(unittest.TestCase):
 		return {"model": model, "curves": yield_curve([], [], model), "counts": counts or {}, "cal": 1.0, "keep": 1.0,
 			"blocks": {"U": blk} if blocks is None else blocks, "unsized": {"U": "no tree count"}, "on": on}
 
+	def test_curve_fallback_swings_for_the_off_year(self):
+		v = {**self.CURVE_V, "biennial_off_factor": 0.5, "on_years": "Even"}
+		cyc = _cyc(plant_count=10, planting_date=str(MON - timedelta(days=int(365.25 * 5))))
+		p = F.plan_cycle(cyc, {}, self.TREE_CROP, self.CURVE_V, [self.CURVE_V], on=self.ON)
+		self.assertEqual(p["total"], 400)  # no biennial setting: not swung
+		p = F.plan_cycle(cyc, {}, self.TREE_CROP, v, [v], on=self.ON)
+		self.assertEqual(p["total"], 200)  # 2027 is an off year
+		self.assertIn("season 2027: 10 trees x 40 kg per tree", p["basis"])
+		self.assertIn("x0.5 (2027 is an off year)", p["basis"])
+		self.assertEqual(F.biennial(v, 2028), 1.0)
+
 	def test_tree_model_sizes_the_cycles_own_season(self):
 		cyc = _cyc(plant_count=10)
 		p = F.plan_cycle(cyc, {}, self.TREE_CROP, self.CURVE_V, [self.CURVE_V], on=self.ON, tree=self._tree(on=self.ON))

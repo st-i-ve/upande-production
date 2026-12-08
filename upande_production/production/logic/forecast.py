@@ -5,7 +5,7 @@ Methods are named by their arithmetic, never by a crop:
 * Tree model   the tree model's estimate for the season the cycle harvests (api/avocadoapi season_estimate): a
                fruit count or yield sample made for that harvest, else the cycle's trees x kg per tree at their age
                in that season, swung for the on/off year. Without the model: plants x the yield-by-age table at
-               the trees' age.
+               the trees' age, swung the same way.
 * Per hectare  cycle area x the variety's expected yield per ha
 * Per plant    plants x the variety's expected yield per plant
 * Per cut      plants x yield per cut, at the variety's cut weeks (its flush table, else flushes x weeks between cuts)
@@ -174,7 +174,8 @@ def crop_config(field_crop: str) -> dict:
 VARIETY_FIELDS = ("name", "variety_name", "crop", "field_crop", "item", "enabled", "forecast_method", "expected_yield_per_ha",
 	"expected_yield_per_plant", "plants_per_ha", "plants_per_m2", "harvest_pattern", "harvest_interval_weeks",
 	"harvest_window_weeks", "harvest_window_days", "weeks_to_first_harvest", "days_to_first_harvest",
-	"stems_per_cut", "stems_per_plant_life", "total_flushes", "field_losses_pct", "growing_cycle_type")
+	"stems_per_cut", "stems_per_plant_life", "total_flushes", "field_losses_pct", "growing_cycle_type",
+	"biennial_off_factor", "on_years")
 
 
 def variety_data(name: str) -> dict:
@@ -245,6 +246,15 @@ def _plants(cyc, unit, v) -> float:
 	if area and flt(v.get("plants_per_m2")):
 		return area * 10000 * flt(v["plants_per_m2"])
 	return 0.0
+
+
+def biennial(v: dict, year: int) -> float:
+	"""The variety's on/off-year factor for a harvest year: 1 in an on year, biennial_off_factor in an off year,
+	1 when the variety does not alternate (no factor or no on years)."""
+	off, on = flt(v.get("biennial_off_factor")), str(v.get("on_years") or "")
+	if not (off > 0 and on in ("Even", "Odd")):
+		return 1.0
+	return 1.0 if (cint(year) % 2 == 0) == (on == "Even") else off
 
 
 def _tree_estimate(tree, cyc, unit, v, start, window):
@@ -326,8 +336,10 @@ def plan_cycle(cyc, unit, crop: dict, v: dict, varieties: list[dict], on=None, t
 				plants = _plants(cyc, unit, v)
 				age = _age_years(cyc, start)
 				kg = kg_per_plant_at(v.get("yield_by_age"), age)
-				total = plants * kg
-				basis.append(f"season {start.year}: {plants:g} trees x {kg:g} kg per tree at {age:.1f} years")
+				swing = biennial(v, start.year)
+				total = plants * kg * swing
+				basis.append(f"season {start.year}: {plants:g} trees x {kg:g} kg per tree at {age:.1f} years"
+					+ (f" x{swing:g} ({start.year} is an off year)" if swing != 1 else ""))
 		elif method == PER_HA:
 			area = flt(cyc.get("area_ha")) or flt(unit.get("area_ha"))
 			if not area:
