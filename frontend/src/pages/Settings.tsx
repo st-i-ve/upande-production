@@ -408,7 +408,7 @@ export function Settings() {
               <CardHeaderRow>
                 <CardHeading>
                   <CardTitle>Crops</CardTitle>
-                  <CardDescription>Every crop, under its crop group, with its sub-crops, the product item it is sold as and the unit its harvest is counted in.</CardDescription>
+                  <CardDescription>Every crop, under its crop category, with its sub-crops, the product item it is sold as and the unit its harvest is counted in.</CardDescription>
                 </CardHeading>
               </CardHeaderRow>
               <CardContent>
@@ -429,7 +429,7 @@ export function Settings() {
             <CardHeaderRow>
               <CardHeading>
                 <CardTitle>Crop properties</CardTitle>
-                <CardDescription>What each crop in this section does. Each tick unlocks only its own settings, and the pages that need it.</CardDescription>
+                <CardDescription>What each crop in this crop group does. Each tick unlocks only its own settings, and the pages that need it.</CardDescription>
               </CardHeading>
             </CardHeaderRow>
             <CardContent>
@@ -470,7 +470,7 @@ export function Settings() {
             <CardHeaderRow>
               <CardHeading>
                 <CardTitle>Sampling</CardTitle>
-                <CardDescription>The sampling types and methods of the farm, and which of them each crop in this section uses.</CardDescription>
+                <CardDescription>The sampling types and methods of the farm, and which of them each crop in this crop group uses.</CardDescription>
               </CardHeading>
             </CardHeaderRow>
             <CardContent>

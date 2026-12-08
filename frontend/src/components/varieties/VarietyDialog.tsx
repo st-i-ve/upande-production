@@ -231,8 +231,8 @@ export function VarietyDialog({
           </div>
           {!!sections?.length && (
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="v-section">Section</Label>
-              <Picker id="v-section" label="Section" value={section} onChange={setSection} options={sections} />
+              <Label htmlFor="v-section">Crop group</Label>
+              <Picker id="v-section" label="Crop group" value={section} onChange={setSection} options={sections} />
             </div>
           )}
           {!!fieldCrops?.length && (

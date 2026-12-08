@@ -80,16 +80,16 @@ describe("Onboarding", () => {
 
   it("walks the steps in order with back and next", async () => {
     renderOnboarding();
-    await screen.findByRole("heading", { level: 2, name: "Sections" });
+    await screen.findByRole("heading", { level: 2, name: "Crop groups" });
     const steps = within(screen.getByRole("list", { name: "Setup steps" })).getAllByRole("button").map((b) => b.textContent?.replace(/^\d+\s*/, ""));
-    expect(steps).toEqual(["Sections", "Crops", "Properties", "Settings", "Sampling", "Varieties", "Labour & plug-ins"]);
+    expect(steps).toEqual(["Crop groups", "Crops", "Properties", "Settings", "Sampling", "Varieties", "Labour & plug-ins"]);
     expect(screen.getByRole("button", { name: /Back/ })).toBeDisabled();
     const order: (string | null)[] = [heading()];
     for (let i = 0; i < 6; i++) {
       fireEvent.click(screen.getByRole("button", { name: /Next/ }));
       order.push(heading());
     }
-    expect(order).toEqual(["Sections", "Crops", "Properties", "Settings", "Sampling", "Varieties", "Labour & plug-ins"]);
+    expect(order).toEqual(["Crop groups", "Crops", "Properties", "Settings", "Sampling", "Varieties", "Labour & plug-ins"]);
     expect(screen.queryByRole("button", { name: /Next/ })).toBeNull();
     expect(screen.getByRole("button", { name: /Finish/ })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Back/ }));
@@ -106,18 +106,18 @@ describe("Onboarding", () => {
   it("saves a new section with its layout and unit labels", async () => {
     vi.mocked(ob.getOnboarding).mockResolvedValue(onboardingData({ sections: [] }));
     renderOnboarding();
-    fireEvent.change(await screen.findByLabelText("Section name"), { target: { value: "Test Section B" } });
+    fireEvent.change(await screen.findByLabelText("Crop group name"), { target: { value: "Test Section B" } });
     fireEvent.click(screen.getByRole("radio", { name: "Greenhouses or blocks with beds" }));
     fireEvent.change(screen.getByLabelText("Type of unit"), { target: { value: "House" } });
     fireEvent.change(screen.getByLabelText("Part of a unit is called (optional)"), { target: { value: "Bed" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save section" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save crop group" }));
     await waitFor(() => expect(ob.saveSection).toHaveBeenCalled());
     expect(vi.mocked(ob.saveSection).mock.calls[0][0]).toMatchObject({ crop_name: "Test Section B", layout: "beds", unit_label: "House", sub_unit_label: "Bed", parent_unit_label: null, unit_is_primary: true });
   });
 
   it("places a crop in a section with set_section_crops", async () => {
     renderOnboarding();
-    await screen.findByRole("heading", { level: 2, name: "Sections" });
+    await screen.findByRole("heading", { level: 2, name: "Crop groups" });
     fireEvent.click(screen.getByRole("button", { name: /Next/ }));
     const y = await screen.findByRole("button", { name: "Test Crop Y in Test Section A" });
     expect(y).toHaveAttribute("aria-pressed", "false");
@@ -139,7 +139,7 @@ describe("Onboarding", () => {
       }),
     );
     renderOnboarding();
-    await screen.findByRole("heading", { level: 2, name: "Sections" });
+    await screen.findByRole("heading", { level: 2, name: "Crop groups" });
     fireEvent.click(screen.getByRole("button", { name: /4\s*Settings/ }));
     expect(await screen.findByRole("tab", { name: "Test Crop X" })).toBeInTheDocument();
     expect(screen.queryByRole("tab", { name: "Test Crop Y" })).toBeNull();
@@ -147,7 +147,7 @@ describe("Onboarding", () => {
 
   it("adds a variety", async () => {
     renderOnboarding();
-    await screen.findByRole("heading", { level: 2, name: "Sections" });
+    await screen.findByRole("heading", { level: 2, name: "Crop groups" });
     fireEvent.click(screen.getByRole("button", { name: /6\s*Varieties/ }));
     expect(screen.getByText(/Settings › Varieties/)).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("Variety name"), { target: { value: "Test Variety" } });
@@ -158,7 +158,7 @@ describe("Onboarding", () => {
 
   it("finish calls complete_onboarding, then onDone", async () => {
     const onDone = renderOnboarding();
-    await screen.findByRole("heading", { level: 2, name: "Sections" });
+    await screen.findByRole("heading", { level: 2, name: "Crop groups" });
     fireEvent.click(screen.getByRole("button", { name: /7\s*Labour/ }));
     expect(screen.getByText("Test Plug-in")).toBeInTheDocument();
     expect(screen.getByText("Casual Labourers")).toBeInTheDocument();
@@ -171,7 +171,7 @@ describe("Onboarding", () => {
   it("does not call onDone when completing fails", async () => {
     vi.mocked(ob.completeOnboarding).mockResolvedValue({ error: "Nope" });
     const onDone = renderOnboarding();
-    await screen.findByRole("heading", { level: 2, name: "Sections" });
+    await screen.findByRole("heading", { level: 2, name: "Crop groups" });
     fireEvent.click(screen.getByRole("button", { name: /7\s*Labour/ }));
     fireEvent.click(screen.getByRole("button", { name: /Finish/ }));
     await waitFor(() => expect(ob.completeOnboarding).toHaveBeenCalled());
@@ -181,7 +181,7 @@ describe("Onboarding", () => {
   describe("sampling step", () => {
     const openSampling = async () => {
       renderOnboarding();
-      await screen.findByRole("heading", { level: 2, name: "Sections" });
+      await screen.findByRole("heading", { level: 2, name: "Crop groups" });
       fireEvent.click(screen.getByRole("button", { name: /5\s*Sampling/ }));
       expect(heading()).toBe("Sampling");
     };

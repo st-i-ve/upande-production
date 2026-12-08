@@ -11,8 +11,8 @@ import { LAYOUT_LABELS } from "./shared";
 
 /** The problem with a section form, or null. Exported for the tests. */
 export function sectionProblem(f: { crop_name: string; unit_label: string }): string | null {
-  if (!f.crop_name.trim()) return "Give the section a name.";
-  if (!f.unit_label.trim()) return "Pick or type the type of unit this section is run by (for example Greenhouse, Pivot or Pond).";
+  if (!f.crop_name.trim()) return "Give the crop group a name.";
+  if (!f.unit_label.trim()) return "Pick or type the type of unit this crop group's crops grow in (for example Greenhouse, Pivot or Pond).";
   return null;
 }
 
@@ -25,7 +25,7 @@ export function SectionsStep({ data, onChanged }: { data: OnboardingData; onChan
   return (
     <div className="flex min-w-0 flex-col gap-4">
       <p className="max-w-[68ch] text-[13px] text-[var(--sd-muted)]">
-        A section is a part of the farm run as one unit, with its own dashboard, blocks and team. Crops are placed in sections in the next step.
+        A crop group is a set of crops with its own dashboard and team. A unit shows under the crop group of the crop it grows. Crops are placed in crop groups in the next step.
       </p>
       {data.sections.length > 0 && (
         <ul className="flex flex-col gap-2" data-testid="sections">
@@ -41,7 +41,7 @@ export function SectionsStep({ data, onChanged }: { data: OnboardingData; onChan
                 </div>
               </div>
               {canEdit && (
-                <Button variant="outline" size="sm" aria-label={`Edit section ${s.crop_name || s.name}`} onClick={() => setEditing(s)}>
+                <Button variant="outline" size="sm" aria-label={`Edit crop group ${s.crop_name || s.name}`} onClick={() => setEditing(s)}>
                   <Pencil className="h-3.5 w-3.5" /> Edit
                 </Button>
               )}
@@ -65,7 +65,7 @@ export function SectionsStep({ data, onChanged }: { data: OnboardingData; onChan
         canEdit && (
           <div>
             <Button variant="outline" size="sm" onClick={() => setEditing(null)}>
-              <Plus className="h-3.5 w-3.5" /> Add a section
+              <Plus className="h-3.5 w-3.5" /> Add a crop group
             </Button>
           </div>
         )
@@ -123,14 +123,14 @@ function SectionForm({
 
   return (
     <div className="flex min-w-0 flex-col gap-4 rounded-[var(--sd-radius)] border border-[var(--sd-line)] p-4" data-testid="section-form">
-      <h4 className="text-[13.5px] font-semibold text-[var(--sd-ink)]">{section ? `Edit ${section.crop_name}` : "New section"}</h4>
+      <h4 className="text-[13.5px] font-semibold text-[var(--sd-ink)]">{section ? `Edit ${section.crop_name}` : "New crop group"}</h4>
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-1.5 sm:col-span-2">
-          <Label htmlFor="ob-section-name">Section name</Label>
-          <Input id="ob-section-name" value={name} disabled={!!section} onChange={(e) => setName(e.target.value)} placeholder="e.g. Greenhouses" />
+          <Label htmlFor="ob-section-name">Crop group name</Label>
+          <Input id="ob-section-name" value={name} disabled={!!section} onChange={(e) => setName(e.target.value)} placeholder="e.g. Avocado" />
         </div>
         <div className="flex min-w-0 flex-col gap-1.5 sm:col-span-2">
-          <span className="text-[13px] font-medium text-[var(--sd-ink)]" id="ob-layout-label">How the section is laid out</span>
+          <span className="text-[13px] font-medium text-[var(--sd-ink)]" id="ob-layout-label">How the crop group's units are laid out</span>
           <div role="radiogroup" aria-labelledby="ob-layout-label" className="flex flex-wrap gap-2">
             {(Object.keys(LAYOUT_LABELS) as Layout[]).map((l) => (
               <button
@@ -166,11 +166,11 @@ function SectionForm({
       <datalist id="ob-unit-types">
         {unitTypes.map((u) => <option key={u} value={u} />)}
       </datalist>
-      <p className="text-[11.5px] text-[var(--sd-quiet)]">Pick a unit type already in use or type a new one; a new type is added for you. The dashboards name the section's units from the type ticked primary, and use these names only when the section has no such units yet.</p>
+      <p className="text-[11.5px] text-[var(--sd-quiet)]">Pick a unit type already in use or type a new one; a new type is added for you. The dashboards name the crop group's units from the type ticked primary, and use these names only when the crop group has no such units yet.</p>
       {failure && <p role="alert" className="text-[12.5px] text-[var(--sd-sev-high)]">{failure}</p>}
       <div className="flex flex-wrap justify-end gap-2">
         {onCancel && <Button variant="outline" onClick={onCancel} disabled={busy}>Cancel</Button>}
-        <Button onClick={() => void save()} disabled={busy}>{busy ? "Saving…" : "Save section"}</Button>
+        <Button onClick={() => void save()} disabled={busy}>{busy ? "Saving…" : "Save crop group"}</Button>
       </div>
     </div>
   );

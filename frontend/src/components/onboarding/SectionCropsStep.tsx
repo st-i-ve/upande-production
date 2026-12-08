@@ -55,12 +55,12 @@ export function SectionCropsStep({ data, onChanged }: { data: OnboardingData; on
     onChanged();
   }
 
-  if (!data.sections.length) return <p className="text-[13px] text-[var(--sd-muted)]">Add a section first.</p>;
+  if (!data.sections.length) return <p className="text-[13px] text-[var(--sd-muted)]">Add a crop group first.</p>;
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
       <p className="max-w-[68ch] text-[13px] text-[var(--sd-muted)]">
-        Tick the crops each section grows. A crop can be in more than one section; to move one, untick it here and tick it there.
+        Tick the crops each crop group grows. A crop can be in more than one crop group; to move one, untick it here and tick it there.
       </p>
       {data.sections.map((s) => {
         const mine = new Set(placed[s.name] ?? []);
@@ -131,7 +131,7 @@ function NewCropForm({ groups, onCancel, onSaved }: { groups: string[]; onCancel
 
   async function save() {
     if (!name.trim()) return setFailure("Give the crop a name.");
-    if (!group) return setFailure("Choose the crop group.");
+    if (!group) return setFailure("Choose the crop category.");
     setBusy(true);
     const r = await saveCrop({ crop_name: name.trim(), crop_group: group, harvest_uom: uom.trim() || null });
     setBusy(false);
@@ -147,8 +147,8 @@ function NewCropForm({ groups, onCancel, onSaved }: { groups: string[]; onCancel
         <Input id="ob-crop-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Cabbage" />
       </div>
       <div className="flex min-w-0 flex-col gap-1.5">
-        <Label htmlFor="ob-crop-group">Crop group</Label>
-        <Picker id="ob-crop-group" label="Crop group" value={group} onChange={setGroup} options={groups} />
+        <Label htmlFor="ob-crop-group">Crop category</Label>
+        <Picker id="ob-crop-group" label="Crop category" value={group} onChange={setGroup} options={groups} />
       </div>
       <div className="flex min-w-0 flex-col gap-1.5">
         <Label htmlFor="ob-crop-uom">Harvest unit</Label>

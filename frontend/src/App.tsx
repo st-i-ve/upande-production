@@ -244,9 +244,9 @@ export function App() {
     );
   } else if (boot && !boot.crops.length) {
     main = (
-      <Notice title="No crops yet">
+      <Notice title="No crop groups yet">
         <p className="text-[13px] text-[var(--sd-muted)]">
-          Add a Production Section in the desk and it will appear here.
+          Add a crop group (a Production Section in the desk) and it will appear here.
         </p>
       </Notice>
     );

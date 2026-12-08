@@ -136,14 +136,14 @@ export function FieldCropsPanel({
     <div className="grid gap-5 md:grid-cols-[14rem_1fr]">
       <div className="flex flex-col gap-2" data-testid="crop-groups">
         <div className="flex items-center justify-between">
-          <span className="text-[11px] font-medium uppercase tracking-[0.1em] text-[var(--sd-quiet)]">Crop groups</span>
+          <span className="text-[11px] font-medium uppercase tracking-[0.1em] text-[var(--sd-quiet)]">Crop categories</span>
           {canEdit && (
             <Button variant="outline" size="sm" onClick={() => setGroupForm(null)}>
-              <Plus className="h-3.5 w-3.5" /> New group
+              <Plus className="h-3.5 w-3.5" /> New category
             </Button>
           )}
         </div>
-        {tree.groups.length === 0 ? <p className="text-[13px] text-[var(--sd-muted)]">No crop groups yet.</p> : renderGroups(NO_PARENT)}
+        {tree.groups.length === 0 ? <p className="text-[13px] text-[var(--sd-muted)]">No crop categories yet.</p> : renderGroups(NO_PARENT)}
       </div>
 
       <div className="flex min-w-0 flex-col gap-3">
@@ -152,8 +152,8 @@ export function FieldCropsPanel({
           {canEdit && (
             <div className="flex gap-2">
               {group && (
-                <Button variant="outline" size="sm" aria-label={`Edit group ${group.name}`} onClick={() => setGroupForm(group)}>
-                  <Pencil className="h-3.5 w-3.5" /> Edit group
+                <Button variant="outline" size="sm" aria-label={`Edit category ${group.name}`} onClick={() => setGroupForm(group)}>
+                  <Pencil className="h-3.5 w-3.5" /> Edit category
                 </Button>
               )}
               <Button size="sm" onClick={() => setCropForm(null)} disabled={!selected}>
@@ -163,7 +163,7 @@ export function FieldCropsPanel({
           )}
         </div>
         {crops.length === 0 ? (
-          <p className="text-[13px] text-[var(--sd-muted)]">No crops in {selected || "this group"} yet.{canEdit ? " Use New crop to add one." : ""}</p>
+          <p className="text-[13px] text-[var(--sd-muted)]">No crops in {selected || "this category"} yet.{canEdit ? " Use New crop to add one." : ""}</p>
         ) : (
           <table className="w-full text-[13px]" data-testid="field-crops">
             <thead>
@@ -171,7 +171,7 @@ export function FieldCropsPanel({
                 <th className="py-2 pr-3 font-medium">Crop</th>
                 <th className="py-2 pr-3 font-medium">Product item</th>
                 <th className="py-2 pr-3 font-medium">Harvest unit</th>
-                {showPlacement && <th className="py-2 pr-3 font-medium">In this section</th>}
+                {showPlacement && <th className="py-2 pr-3 font-medium">In this crop group</th>}
                 {canEdit && <th className="py-2"><span className="sr-only">Edit</span></th>}
               </tr>
             </thead>
@@ -189,7 +189,7 @@ export function FieldCropsPanel({
                     {showPlacement && (
                       <td className="py-2.5 pr-3">
                         <Switch
-                          aria-label={`${c.crop_name} in this section`}
+                          aria-label={`${c.crop_name} in this crop group`}
                           checked={sectionCrops!.includes(c.name)}
                           disabled={placing === c.name}
                           onCheckedChange={(on) => void place(c, on)}
@@ -286,7 +286,7 @@ function FieldCropDialog({ groups, group, fieldCrop, onClose, onSaved }: { group
   async function save() {
     const problem = fieldCropProblem({ crop_name: name, harvest_uom: uom });
     if (problem) return setFailure(problem);
-    if (!cropGroup) return setFailure("Choose the crop group.");
+    if (!cropGroup) return setFailure("Choose the crop category.");
     setBusy(true);
     const r = await saveFieldCrop({
       ...(fieldCrop ? { name: fieldCrop.name } : { crop_name: name.trim() }),
@@ -310,7 +310,7 @@ function FieldCropDialog({ groups, group, fieldCrop, onClose, onSaved }: { group
       <DialogContent className="max-w-lg">
         <DialogHeader>
           <DialogTitle>{fieldCrop ? `Edit ${fieldCrop.crop_name}` : "New crop"}</DialogTitle>
-          <DialogDescription>A crop: the product it is sold as and the unit its harvest is counted in. Sections pick up their crops from their varieties.</DialogDescription>
+          <DialogDescription>A crop: the product it is sold as and the unit its harvest is counted in. Crop groups pick up their crops from their varieties.</DialogDescription>
         </DialogHeader>
         <DraftBar restored={draft.restored} onDiscard={draft.discard} />
         <div className="grid gap-4 sm:grid-cols-2">
@@ -319,8 +319,8 @@ function FieldCropDialog({ groups, group, fieldCrop, onClose, onSaved }: { group
             <Input id="fc-name" value={name} disabled={!!fieldCrop} onChange={(e) => setName(e.target.value)} placeholder="e.g. Cabbage" />
           </div>
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="fc-group">Crop group</Label>
-            <Picker id="fc-group" label="Crop group" value={cropGroup} onChange={setCropGroup} options={groups.map((g) => g.name)} />
+            <Label htmlFor="fc-group">Crop category</Label>
+            <Picker id="fc-group" label="Crop category" value={cropGroup} onChange={setCropGroup} options={groups.map((g) => g.name)} />
           </div>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="fc-sci">Scientific name (optional)</Label>
@@ -366,7 +366,7 @@ function GroupDialog({ groups, group, parentDefault, onClose, onSaved }: { group
   const draft = useDraftFields({ key: `crop-group:${group?.name ?? "new"}`, open: true, fields: { name: [name, setName], parent: [parent, setParent], order: [order, setOrder] } });
 
   async function save() {
-    if (!group && !name.trim()) return setFailure("Give the group a name.");
+    if (!group && !name.trim()) return setFailure("Give the category a name.");
     setBusy(true);
     const r = await saveCropGroup({
       ...(group ? { name: group.name } : { group_name: name.trim() }),
@@ -384,18 +384,18 @@ function GroupDialog({ groups, group, parentDefault, onClose, onSaved }: { group
     <Dialog open onOpenChange={(o) => !o && !busy && onClose()}>
       <DialogContent className="max-w-md">
         <DialogHeader>
-          <DialogTitle>{group ? `Edit ${group.name}` : "New group"}</DialogTitle>
-          <DialogDescription>A group holds crops and other groups (Summer Flowers sits inside Floriculture).</DialogDescription>
+          <DialogTitle>{group ? `Edit ${group.name}` : "New category"}</DialogTitle>
+          <DialogDescription>A crop category holds crops and other categories (Summer Flowers sits inside Floriculture).</DialogDescription>
         </DialogHeader>
         <DraftBar restored={draft.restored} onDiscard={draft.discard} />
         <div className="grid gap-4">
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="cg-name">Group name</Label>
+            <Label htmlFor="cg-name">Category name</Label>
             <Input id="cg-name" value={name} disabled={!!group} onChange={(e) => setName(e.target.value)} placeholder="e.g. Fodder Crops" />
           </div>
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="cg-parent">Inside group</Label>
-            <Picker id="cg-parent" label="Inside group" value={parent} onChange={setParent} options={groups.filter((g) => g.name !== group?.name).map((g) => g.name)} clearable clearLabel="Top level" placeholder="Top level" />
+            <Label htmlFor="cg-parent">Inside category</Label>
+            <Picker id="cg-parent" label="Inside category" value={parent} onChange={setParent} options={groups.filter((g) => g.name !== group?.name).map((g) => g.name)} clearable clearLabel="Top level" placeholder="Top level" />
           </div>
           <div className="flex flex-col gap-1.5">
             <Label htmlFor="cg-order">Order</Label>
@@ -405,7 +405,7 @@ function GroupDialog({ groups, group, parentDefault, onClose, onSaved }: { group
         {failure && <p role="alert" className="text-[12.5px] text-[var(--sd-sev-high)]">{failure}</p>}
         <div className="flex justify-end gap-2">
           <Button variant="outline" onClick={onClose} disabled={busy}>Cancel</Button>
-          <Button onClick={save} disabled={busy}>{busy ? "Saving…" : "Save group"}</Button>
+          <Button onClick={save} disabled={busy}>{busy ? "Saving…" : "Save category"}</Button>
         </div>
       </DialogContent>
     </Dialog>

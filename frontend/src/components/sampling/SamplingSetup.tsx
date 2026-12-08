@@ -14,7 +14,7 @@ export function SamplingSetup({
   crops,
   selected,
   onSelect,
-  empty = "Place crops in sections first.",
+  empty = "Place crops in crop groups first.",
 }: {
   crops: { name: string; crop_name: string }[];
   selected: string | null;

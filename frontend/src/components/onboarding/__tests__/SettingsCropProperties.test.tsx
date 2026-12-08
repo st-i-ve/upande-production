@@ -121,13 +121,13 @@ describe("Settings: crop properties and the setup wizard", () => {
     );
   });
 
-  it("the Crops tab places crops in this section", async () => {
+  it("the Crops tab places crops in this crop group", async () => {
     renderPage(<Settings />, {}, SECTION);
     await openTab("Crops");
-    const y = await screen.findByRole("switch", { name: "Test Crop Y in this section" });
+    const y = await screen.findByRole("switch", { name: "Test Crop Y in this crop group" });
     expect(y.getAttribute("aria-checked")).toBe("false");
     fireEvent.click(y);
     await waitFor(() => expect(cp.setSectionCrops).toHaveBeenCalledWith("Test Section A", ["Test Crop X", "Test Crop Y"]));
-    await waitFor(() => expect(screen.getByRole("switch", { name: "Test Crop Y in this section" }).getAttribute("aria-checked")).toBe("true"));
+    await waitFor(() => expect(screen.getByRole("switch", { name: "Test Crop Y in this crop group" }).getAttribute("aria-checked")).toBe("true"));
   });
 });

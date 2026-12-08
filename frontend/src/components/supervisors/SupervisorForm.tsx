@@ -137,8 +137,8 @@ export function SupervisorForm({
         </div>
 
         <fieldset className="flex flex-col gap-1.5">
-          <legend className="text-[13px] font-medium">Sections</legend>
-          <p className="text-[12px] text-[var(--sd-quiet)]">Leave all unticked for every crop.</p>
+          <legend className="text-[13px] font-medium">Crop groups</legend>
+          <p className="text-[12px] text-[var(--sd-quiet)]">Leave all unticked for every crop group.</p>
           <div className="flex flex-wrap gap-x-4 gap-y-1">
             {crops.map((c) => (
               <label key={c} className="flex items-center gap-1.5 text-[13px]">

@@ -40,7 +40,7 @@ export function VarietiesStep({ data }: { data: OnboardingData }) {
 
   async function add() {
     if (!name.trim()) return setFailure("Give the variety a name.");
-    if (!section) return setFailure("Choose the section.");
+    if (!section) return setFailure("Choose the crop group.");
     if (!crop) return setFailure("Choose the crop.");
     if (subs.length && !sub) return setFailure(`Choose the sub-crop of ${cropRow?.crop_name ?? crop}.`);
     setBusy(true);
@@ -75,10 +75,10 @@ export function VarietiesStep({ data }: { data: OnboardingData }) {
             <Input id="ob-var-name" value={name} onChange={(e) => setName(e.target.value)} />
           </div>
           <div className="flex min-w-0 flex-col gap-1.5">
-            <Label htmlFor="ob-var-section">Section</Label>
+            <Label htmlFor="ob-var-section">Crop group</Label>
             <Picker
               id="ob-var-section"
-              label="Section"
+              label="Crop group"
               value={section}
               onChange={(v) => {
                 setSection(v);

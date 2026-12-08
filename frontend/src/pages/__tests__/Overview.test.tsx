@@ -155,7 +155,7 @@ describe("Overview", () => {
     expect(await screen.findByText("Every cycle is on protocol.")).toBeTruthy();
   });
 
-  it("rolls harvest up per crop group without adding Kg to Pieces", async () => {
+  it("rolls harvest up per crop category without adding Kg to Pieces", async () => {
     const FV = {
       ...NO_CYCLES, name: "Fruits & Vegetables", crop_key: "fruits-vegetables", uses_crop_cycles: 1, unit_label: "Block", has_field_crops: 1,
       field_crops: [

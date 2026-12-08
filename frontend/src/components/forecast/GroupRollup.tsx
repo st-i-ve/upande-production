@@ -5,7 +5,7 @@ import { qty } from "@/lib/format";
 export function GroupRollup({
   rows,
   crops,
-  label = "By crop group",
+  label = "By crop category",
 }: {
   rows: { field_crop: string | null; uom: string | null; qty: number }[];
   crops?: { name: string; crop_group?: string | null }[];

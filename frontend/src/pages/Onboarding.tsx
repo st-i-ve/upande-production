@@ -79,8 +79,8 @@ export function Onboarding({ boot, onDone }: { boot: Boot; onDone: () => void })
         eyebrow="Upande Production"
         description={
           reviewing
-            ? "What the setup read from this site's sections, crops and varieties."
-            : "Sections, the crops each holds, what each crop does, the settings that follow and how each crop is sampled. You can come back to this from Settings."
+            ? "What the setup read from this site's crop groups, crops and varieties."
+            : "Crop groups, the crops each holds, what each crop does, the settings that follow and how each crop is sampled. You can come back to this from Settings."
         }
       >
         {!canEdit && (
@@ -149,7 +149,7 @@ export function Onboarding({ boot, onDone }: { boot: Boot; onDone: () => void })
                   onSelect={setCrop}
                   onSaved={() => void load()}
                   intro="Tick what each crop does. Each tick unlocks only its own settings (next step) and the pages that need it. A sub-crop can differ from its crop."
-                  empty="Place crops in sections first."
+                  empty="Place crops in crop groups first."
                 />
               )}
               {step === STEP.settings && (
@@ -183,7 +183,7 @@ export function Onboarding({ boot, onDone }: { boot: Boot; onDone: () => void })
               {step < LAST ? (
                 <div className="flex flex-wrap items-center gap-2">
                   {step === STEP.sections && data.sections.length === 0 && (
-                    <span className="text-[12px] text-[var(--sd-muted)]">Add a section to go on.</span>
+                    <span className="text-[12px] text-[var(--sd-muted)]">Add a crop group to go on.</span>
                   )}
                   <Button onClick={() => setView((step + 1) as StepIndex)} disabled={step === STEP.sections && data.sections.length === 0}>
                     Next <ArrowRight className="h-4 w-4" />

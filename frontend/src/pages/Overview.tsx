@@ -196,7 +196,7 @@ export function Overview() {
                 ))}
               </ul>
             )}
-            {!waiting && byCrop.length > 0 && <GroupRollup rows={byCrop} crops={crop.field_crops} label="By crop group" />}
+            {!waiting && byCrop.length > 0 && <GroupRollup rows={byCrop} crops={crop.field_crops} label="By crop category" />}
           </Panel>
         ) : (
           <>
@@ -210,10 +210,10 @@ export function Overview() {
         )}
         {!withCrops && hasGroupFigures(groups) && (
           <Panel
-            title={`By ${(crop.parent_unit_label || "section").toLowerCase()}`}
-            hint={`This season per hectare, so a small ${(crop.parent_unit_label || "section").toLowerCase()} compares fairly with a big one.`}
+            title={`By ${(crop.parent_unit_label || "group").toLowerCase()}`}
+            hint={`This season per hectare, so a small ${(crop.parent_unit_label || "group").toLowerCase()} compares fairly with a big one.`}
           >
-            <GroupComparison blocks={blocks} groupLabel={crop.parent_unit_label || "Section"} uom={uom} color={accent} />
+            <GroupComparison blocks={blocks} groupLabel={crop.parent_unit_label || "Group"} uom={uom} color={accent} />
           </Panel>
         )}
         <Panel title="Upcoming tasks" hint="Open work due soonest.">

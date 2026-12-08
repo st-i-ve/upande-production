@@ -115,7 +115,7 @@ export function Grading() {
               <>
                 <GradeLegend grades={data.grades} accent={accent} />
                 <GradeBars rows={data.by_crop?.length ? data.by_crop : data.by_item} grades={data.grades} accent={accent} testId="by-item" />
-                {!!data.by_crop?.length && <div className="px-5 pb-4"><GroupRollup rows={data.by_crop.map((b) => ({ field_crop: b.key, uom: "Kg", qty: b.received_kg }))} crops={crop.field_crops} label="Received by crop group" /></div>}
+                {!!data.by_crop?.length && <div className="px-5 pb-4"><GroupRollup rows={data.by_crop.map((b) => ({ field_crop: b.key, uom: "Kg", qty: b.received_kg }))} crops={crop.field_crops} label="Received by crop category" /></div>}
               </>
             )}
           </Card>

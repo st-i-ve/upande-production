@@ -22,7 +22,7 @@ export function ReviewScreen({
   return (
     <div className="flex min-w-0 flex-col gap-4" data-testid="review">
       <p className="max-w-[68ch] text-[13px] text-[var(--sd-muted)]">
-        This site already has data, so the setup was read from it. Check each section's crops and what each crop does; change anything that is wrong.
+        This site already has data, so the setup was read from it. Check each crop group's crops and what each crop does; change anything that is wrong.
       </p>
       {data.sections.map((s) => (
         <section key={s.name} className="flex min-w-0 flex-col gap-3 rounded-[var(--sd-radius-lg)] bg-[var(--sd-card)] p-4 shadow-[var(--sd-shadow-1)]" data-testid={`review-section-${s.name}`}>
@@ -39,8 +39,8 @@ export function ReviewScreen({
             </div>
             {canEdit && (
               <div className="flex flex-wrap gap-2">
-                <Button variant="outline" size="sm" aria-label={`Edit section ${s.crop_name || s.name}`} onClick={() => onEdit(STEP.sections)}>
-                  <Pencil className="h-3.5 w-3.5" /> Section
+                <Button variant="outline" size="sm" aria-label={`Edit crop group ${s.crop_name || s.name}`} onClick={() => onEdit(STEP.sections)}>
+                  <Pencil className="h-3.5 w-3.5" /> Crop group
                 </Button>
                 <Button variant="outline" size="sm" aria-label={`Edit crops of ${s.crop_name || s.name}`} onClick={() => onEdit(STEP.crops)}>
                   <Pencil className="h-3.5 w-3.5" /> Crops
@@ -50,7 +50,7 @@ export function ReviewScreen({
           </div>
           {s.crops.length === 0 ? (
             <div className="flex flex-col gap-1">
-              <p className="text-[12.5px] text-[var(--sd-muted)]">No crops placed in this section. Its pages follow the section's own settings:</p>
+              <p className="text-[12.5px] text-[var(--sd-muted)]">No crops placed in this crop group. Its pages follow the crop group's own settings:</p>
               <PropertyChips keys={tickedKeys(s.properties, catalog)} catalog={catalog} />
             </div>
           ) : (

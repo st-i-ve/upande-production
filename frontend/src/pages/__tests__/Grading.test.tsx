@@ -103,7 +103,7 @@ describe("Grading", () => {
     await waitFor(() => expect(get).toHaveBeenCalledTimes(2));
   });
 
-  it("rolls received kg up per crop group", async () => {
+  it("rolls received kg up per crop category", async () => {
     get.mockResolvedValue({ ...payload(), field_crops: ["Cabbage", "Potato"], by_crop: [bucket("Cabbage", 4000, 1000, 250), bucket("Potato", 2300, 2200, 250)] } as never);
     const FV = {
       ...CROP, has_field_crops: 1,

@@ -100,9 +100,9 @@ describe("FieldCropsPanel", () => {
 
   it("adds a group", async () => {
     renderPage(<FieldCropsPanel canEdit />);
-    fireEvent.click(await screen.findByRole("button", { name: /New group/ }));
-    fireEvent.change(await screen.findByLabelText("Group name"), { target: { value: "Fodder Crops" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save group" }));
+    fireEvent.click(await screen.findByRole("button", { name: /New category/ }));
+    fireEvent.change(await screen.findByLabelText("Category name"), { target: { value: "Fodder Crops" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save category" }));
     await waitFor(() => expect(fc.saveCropGroup).toHaveBeenCalled());
     expect(vi.mocked(fc.saveCropGroup).mock.calls[0][0]).toMatchObject({ group_name: "Fodder Crops" });
   });
@@ -111,11 +111,11 @@ describe("FieldCropsPanel", () => {
     renderPage(<FieldCropsPanel canEdit={false} />);
     await screen.findByRole("button", { name: "Floriculture" });
     expect(screen.queryByRole("button", { name: /New crop/ })).toBeNull();
-    expect(screen.queryByRole("button", { name: /New group/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /New category/ })).toBeNull();
     expect(screen.queryByRole("button", { name: /Edit Rose/ })).toBeNull();
   });
 
-  describe("In this section", () => {
+  describe("In this crop group", () => {
     beforeEach(() => {
       vi.mocked(setSectionCrops).mockReset().mockImplementation(async (section, crops) => ({ section, crops }));
     });
@@ -124,8 +124,8 @@ describe("FieldCropsPanel", () => {
       const changed = vi.fn();
       renderPage(<FieldCropsPanel canEdit section="Test Section A" sectionCrops={["Cabbage"]} onSectionCropsChange={changed} />);
       fireEvent.click(await screen.findByRole("button", { name: "Vegetable Crops" }));
-      const cabbage = await screen.findByRole("switch", { name: "Cabbage in this section" });
-      const potato = screen.getByRole("switch", { name: "Potato in this section" });
+      const cabbage = await screen.findByRole("switch", { name: "Cabbage in this crop group" });
+      const potato = screen.getByRole("switch", { name: "Potato in this crop group" });
       expect(cabbage.getAttribute("aria-checked")).toBe("true");
       expect(potato.getAttribute("aria-checked")).toBe("false");
       fireEvent.click(potato);
@@ -138,11 +138,11 @@ describe("FieldCropsPanel", () => {
     it("is for managers only, and hidden while the section's crops are unknown", async () => {
       const { unmount } = renderPage(<FieldCropsPanel canEdit={false} section="Test Section A" sectionCrops={["Rose"]} />);
       await screen.findByText("Rose");
-      expect(screen.queryByRole("switch", { name: /in this section/ })).toBeNull();
+      expect(screen.queryByRole("switch", { name: /in this crop group/ })).toBeNull();
       unmount();
       renderPage(<FieldCropsPanel canEdit section="Test Section A" sectionCrops={null} />);
       await screen.findByText("Rose");
-      expect(screen.queryByRole("switch", { name: /in this section/ })).toBeNull();
+      expect(screen.queryByRole("switch", { name: /in this crop group/ })).toBeNull();
     });
   });
 });
