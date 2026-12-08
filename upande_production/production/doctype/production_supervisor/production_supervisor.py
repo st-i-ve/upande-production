@@ -40,5 +40,8 @@ def follow_rename(old: str, new: str) -> None:
 	if frappe.db.exists("Production Supervisor", new):
 		frappe.log_error(title=f"Production Supervisor {old} not renamed: {new} already exists")
 		return
-	frappe.rename_doc("Production Supervisor", old, new, force=True, ignore_permissions=True, show_alert=False,
-		rebuild_search=False)
+	# the model function, not frappe.rename_doc: whoever renames the Employee in HR may not edit supervisors
+	from frappe.model.rename_doc import rename_doc
+
+	rename_doc(doctype="Production Supervisor", old=old, new=new, force=True, ignore_permissions=True,
+		show_alert=False, rebuild_search=False)

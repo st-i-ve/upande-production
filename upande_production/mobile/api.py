@@ -447,12 +447,28 @@ def productionListOperations():
 	err = _require(data, "crop")
 	if err:
 		return _fail(err)
-	_run("productionListOperations", lambda: frappe.get_all(
-		"Field Operation", filters={"crop": _s(data, "crop")},
-		fields=["name", "operation_name", "category", "work_uom", "daily_target", "target_uom", "is_harvest",
-			"activity_type", "color"],
-		order_by="operation_name asc",
-	))
+
+	def go():
+		# each row lists the crops it is kept for (empty: every crop); with a `unit`, only the ones for its crops
+		from upande_production.production.logic import operation_crops
+
+		rows = frappe.get_all(
+			"Field Operation", filters={"crop": _s(data, "crop")},
+			fields=["name", "operation_name", "category", "work_uom", "daily_target", "target_uom", "is_harvest",
+				"activity_type", "color"],
+			order_by="operation_name asc",
+		)
+		narrowed = operation_crops.crops_by_operation([r.name for r in rows])
+		growing = operation_crops.unit_crops(_s(data, "unit")) if _s(data, "unit") else set()
+		out = []
+		for r in rows:
+			r["field_crops"] = narrowed.get(r.name, [])
+			if growing and r["field_crops"] and not growing & set(r["field_crops"]):
+				continue
+			out.append(r)
+		return out
+
+	_run("productionListOperations", go)
 
 
 @frappe.whitelist()

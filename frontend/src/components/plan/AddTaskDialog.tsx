@@ -24,6 +24,14 @@ export interface OperationOption {
   name: string;
   operation_name: string;
   work_uom: string | null;
+  /** The crops it is kept for; empty or absent: every crop in the group. */
+  field_crops?: string[];
+}
+
+/** The operations that fit a unit growing `crops` (none known: every operation). */
+export function operationsFor<T extends OperationOption>(operations: T[], crops: string[]): T[] {
+  if (!crops.length) return operations;
+  return operations.filter((o) => !o.field_crops?.length || o.field_crops.some((c) => crops.includes(c)));
 }
 
 /** Plan one more task in the chosen week. */
@@ -88,18 +96,26 @@ export function AddTaskDialog({
         .filter((u) => !u.is_group)
         .flatMap((u) => {
           const running = usesCycles ? (u.cycles ?? []) : [];
-          if (!running.length) return [{ value: u.name, label: u.item ? `${u.name} · ${u.item}` : u.name, short: u.name, unit: u.name, cycle: usesCycles ? (u.current_cycle ?? null) : null }];
+          const crops = [...new Set([u.field_crop, ...(u.cycles ?? []).map((c) => c.field_crop)].filter((c): c is string => !!c))];
+          if (!running.length) return [{ value: u.name, label: u.item ? `${u.name} · ${u.item}` : u.name, short: u.name, unit: u.name, cycle: usesCycles ? (u.current_cycle ?? null) : null, crops }];
           return running.map((c) => {
             const what = c.variety || c.item || c.name;
-            return { value: c.name, label: `${u.name} · ${what}${running.length > 1 ? ` (${c.name})` : ""}`, short: `${u.name} · ${what}`, unit: u.name, cycle: c.name };
+            return { value: c.name, label: `${u.name} · ${what}${running.length > 1 ? ` (${c.name})` : ""}`, short: `${u.name} · ${what}`, unit: u.name, cycle: c.name, crops: c.field_crop ? [c.field_crop] : crops };
           });
         }),
     [units, usesCycles],
   );
+  // Only the operations kept for the picked unit's crop ("Napier trimming" is not offered on an avocado block).
+  const unitCrops = useMemo(() => unitOptions.find((o) => o.value === unit)?.crops ?? [], [unitOptions, unit]);
+  const fitting = useMemo(() => operationsFor(operations, unitCrops), [operations, unitCrops]);
   const opOptions = useMemo(
-    () => operations.map((o) => ({ value: o.name, label: o.operation_name || o.name, short: o.operation_name || o.name })),
-    [operations],
+    () => fitting.map((o) => ({ value: o.name, label: o.operation_name || o.name, short: o.operation_name || o.name })),
+    [fitting],
   );
+  // a unit change that rules the chosen operation out clears it
+  useEffect(() => {
+    if (operation && operations.length && !fitting.some((o) => o.name === operation)) setOperation("");
+  }, [fitting, operation, operations.length]);
   const op = operations.find((o) => o.name === operation);
   const ready = !!unit && !!operation && !!due;
 

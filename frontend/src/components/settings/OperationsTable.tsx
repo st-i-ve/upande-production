@@ -5,6 +5,8 @@ import { useToast } from "@/components/Toast";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
+import { CheckCircle } from "@/components/ui/check-circle";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { saveOperation, type Row } from "@/lib/api";
 import { isError } from "@/lib/frappe";
 import { cn, matchesQuery } from "@/lib/utils";
@@ -27,6 +29,13 @@ interface Draft {
   is_harvest: boolean;
   activity_type: string;
   color: string;
+  /** The crops it is kept for; empty: every crop in the group. */
+  field_crops: string[];
+}
+
+export interface CropChoice {
+  value: string;
+  label: string;
 }
 
 function toDraft(r: Row): Draft {
@@ -41,6 +50,7 @@ function toDraft(r: Row): Draft {
     is_harvest: !!Number(r.is_harvest ?? 0),
     activity_type: String(r.activity_type ?? "Cultural"),
     color: String(r.color ?? ""),
+    field_crops: Array.isArray(r.field_crops) ? (r.field_crops as string[]) : [],
   };
 }
 
@@ -52,7 +62,39 @@ const same = (a: Draft, b: Draft) =>
   a.target_uom === b.target_uom &&
   a.is_harvest === b.is_harvest &&
   a.activity_type === b.activity_type &&
-  a.color === b.color;
+  a.color === b.color &&
+  a.field_crops.join("|") === b.field_crops.join("|");
+
+const cropsText = (crops: string[], choices: CropChoice[]) =>
+  crops.length ? crops.map((c) => choices.find((x) => x.value === c)?.label ?? c).join(", ") : "All crops";
+
+/** Which crops of the group an operation is for; none ticked means all of them. */
+function CropsPicker({ value, choices, onChange, name }: { value: string[]; choices: CropChoice[]; onChange: (v: string[]) => void; name: string }) {
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button size="sm" variant="outline" className="h-8 max-w-[12rem] justify-start truncate rounded-full px-3 text-[12px] font-normal" aria-label={`Crops for ${name || "new operation"}`}>
+          <span className="truncate">{cropsText(value, choices)}</span>
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent className="w-60">
+        <p className="mb-2 text-[11.5px] text-[var(--sd-muted)]">Tick the crops this is done on. None ticked: every crop.</p>
+        <ul className="flex flex-col gap-1.5">
+          {choices.map((c) => (
+            <li key={c.value} className="flex items-center gap-2 text-[13px]">
+              <CheckCircle
+                label={c.label}
+                checked={value.includes(c.value)}
+                onCheckedChange={(on) => onChange(on ? [...value, c.value] : value.filter((x) => x !== c.value))}
+              />
+              {c.label}
+            </li>
+          ))}
+        </ul>
+      </PopoverContent>
+    </Popover>
+  );
+}
 
 const TH = "px-3 py-2.5 font-medium";
 
@@ -67,7 +109,10 @@ export function OperationsTable({
   onSaved,
   query = "",
   category = "",
+  cropChoices = [],
 }: {
+  /** The crops in the group; with more than one, each operation can be kept for some of them. */
+  cropChoices?: CropChoice[];
   query?: string;
   category?: string;
   crop: string;
@@ -95,7 +140,7 @@ export function OperationsTable({
   const add = () => {
     counter.current += 1;
     setFresh((f) => [
-      { key: `new-${counter.current}`, operation_name: "", category: "Other", work_uom: "", daily_target: "", target_uom: "", is_harvest: false, activity_type: "Cultural", color: "" },
+      { key: `new-${counter.current}`, operation_name: "", category: "Other", work_uom: "", daily_target: "", target_uom: "", is_harvest: false, activity_type: "Cultural", color: "", field_crops: [] },
       ...f,
     ]);
   };
@@ -111,6 +156,7 @@ export function OperationsTable({
       activity_type: d.activity_type || "Cultural",
       color: d.color || undefined,
     };
+    if (pickCrops) payload.field_crops = d.field_crops;
     // A daily target is a yardstick for casual labour; blank clears it.
     payload.daily_target = d.daily_target === "" ? 0 : Number(d.daily_target);
     payload.target_uom = d.target_uom.trim() || undefined;
@@ -126,6 +172,7 @@ export function OperationsTable({
     onSaved();
   }
 
+  const pickCrops = cropChoices.length > 1;
   const everything = [...fresh, ...drafts];
   // New (unsaved) rows always show so a filter never hides what is being typed.
   const all = everything.filter(
@@ -149,6 +196,7 @@ export function OperationsTable({
               <th className={TH}>Work unit</th>
               <th className={`${TH} text-right`}>Daily target</th>
               <th className={TH}>Harvest</th>
+              {pickCrops && <th className={TH}>Crops</th>}
             </tr>
           </thead>
           <tbody>
@@ -165,6 +213,7 @@ export function OperationsTable({
                   {d.daily_target ? `${d.daily_target} ${d.target_uom || d.work_uom}`.trim() : "—"}
                 </td>
                 <td className="px-3 py-2.5 text-[var(--sd-muted)]">{d.is_harvest ? "Yes" : "No"}</td>
+                {pickCrops && <td className="px-3 py-2.5 text-[var(--sd-muted)]">{cropsText(d.field_crops, cropChoices)}</td>}
               </tr>
             ))}
           </tbody>
@@ -194,6 +243,7 @@ export function OperationsTable({
                 <th className={TH}>Work unit</th>
                 <th className={`${TH} text-right`}>Daily target</th>
                 <th className={TH}>Harvest</th>
+                {pickCrops && <th className={TH}>Crops</th>}
                 <th className={TH} />
               </tr>
             </thead>
@@ -228,6 +278,11 @@ export function OperationsTable({
                     <td className="px-3 py-2">
                       <Switch aria-label="Harvest operation" checked={d.is_harvest} onCheckedChange={(v) => patch(d.key, { is_harvest: v })} />
                     </td>
+                    {pickCrops && (
+                      <td className="px-3 py-2">
+                        <CropsPicker name={d.operation_name} value={d.field_crops} choices={cropChoices} onChange={(v) => patch(d.key, { field_crops: v })} />
+                      </td>
+                    )}
                     <td className="px-3 py-2 text-right">
                       <Button size="sm" variant="outline" className="h-8 rounded-full px-3 text-[12px]" disabled={!dirty || !valid || busy === d.key} onClick={() => save(d)} aria-label={`Save ${d.operation_name || "new operation"}`}>
                         {busy === d.key ? "Saving…" : "Save"}

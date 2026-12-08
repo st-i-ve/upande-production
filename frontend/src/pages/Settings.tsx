@@ -163,6 +163,8 @@ export function Settings() {
     [ops],
   );
 
+  // the group's crops: with more than one, each operation can be kept for some of them
+  const cropChoices = useMemo(() => (crop.field_crops ?? []).map((c) => ({ value: c.name, label: c.crop_name || c.name })), [crop.field_crops]);
   const opOptions = useMemo(() => (ops ?? []).map((o) => ({ value: String(o.name), label: String(o.operation_name ?? o.name) })), [ops]);
   const visibleVarieties = useMemo(
     () => (varieties ?? []).filter((v) => !q || matchesQuery(`${v.variety_name} ${v.item}`, q)),
@@ -348,7 +350,7 @@ export function Settings() {
               {!ops ? (
                 <RowsSkeleton rows={6} />
               ) : (
-                <OperationsTable crop={crop.name} rows={ops} canEdit={canManage} onSaved={load} query={q} category={category} />
+                <OperationsTable crop={crop.name} rows={ops} canEdit={canManage} onSaved={load} query={q} category={category} cropChoices={cropChoices} />
               )}
             </CardContent>
           </Card>

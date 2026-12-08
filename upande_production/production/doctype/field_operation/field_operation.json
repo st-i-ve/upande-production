@@ -7,6 +7,7 @@
  "engine": "InnoDB",
  "field_order": [
   "crop",
+  "field_crops",
   "operation_name",
   "category",
   "activity_type",
@@ -26,6 +27,13 @@
    "options": "Production Section",
    "reqd": 1,
    "in_standard_filter": 1
+  },
+  {
+   "fieldname": "field_crops",
+   "fieldtype": "Table MultiSelect",
+   "label": "Only for these crops",
+   "options": "Production Section Crop",
+   "description": "Leave blank for every crop in the crop group."
   },
   {
    "fieldname": "operation_name",

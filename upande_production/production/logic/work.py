@@ -2,7 +2,7 @@ import frappe
 from frappe import _
 from frappe.utils import now_datetime, today
 
-from upande_production.production.logic import labour, rules, task_approval, wm_bridge
+from upande_production.production.logic import labour, operation_crops, rules, task_approval, wm_bridge
 
 STATUSES = ("Open", "In Progress", "Done", "Partly Done", "Skipped")
 
@@ -129,6 +129,7 @@ def record_task_work(plan, task, status, entries, note="", work_date=None, overr
 
 def record_unplanned_work(unit, operation, entries, work_date, note="", override_reason=None) -> list[str]:
 	labour.refuse_if_connected(_("Unplanned work"))
+	operation_crops.refuse_if_wrong_crop(operation, unit)
 	work_date = work_date or today()
 	stamp = rules.enforce(rules.check(unit=unit, operation=operation, on_date=work_date), override_reason)
 	work_uom = frappe.db.get_value("Field Operation", operation, "work_uom")

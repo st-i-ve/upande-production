@@ -5,7 +5,7 @@ from frappe import _
 from frappe.utils import flt
 
 from upande_production.api.envelope import as_dict, run
-from upande_production.production.logic import crop_groups, crop_properties, field_crops
+from upande_production.production.logic import crop_groups, crop_properties, field_crops, operation_crops
 from upande_production.production.logic import analytics, bands, blockcost, cycle_chain, labourers, plans, plugins, rules, stages, supervisors, work
 from upande_production.production.logic import drymatter as drymatter_logic
 from upande_production.production.logic import task_schedule
@@ -426,7 +426,9 @@ def get_plan(crop, farm, year, week):
 
 
 def _task_rules(vals, override_reason=None, exclude_task=None) -> dict:
-	"""Activity rules for a task being added or moved: Block refuses, Warn needs override_reason."""
+	"""Activity rules for a task being added or moved: Block refuses, Warn needs override_reason. An operation kept
+	for other crops than the unit grows is refused first (no override)."""
+	operation_crops.refuse_if_wrong_crop(vals.get("operation"), vals.get("unit"), vals.get("cycle") or None)
 	if not (vals.get("operation") and vals.get("unit") and vals.get("due_date")):
 		return {}
 	breaches = rules.check(cycle=vals.get("cycle") or None, unit=vals["unit"], operation=vals["operation"],
@@ -727,12 +729,19 @@ def save_commitment(data):
 @run
 def list_operations(crop):
 	_need("Field Operation")
-	return {"rows": frappe.get_all("Field Operation", filters={"crop": crop}, fields=["*"], order_by="operation_name asc")}
+	rows = frappe.get_all("Field Operation", filters={"crop": crop}, fields=["*"], order_by="operation_name asc")
+	narrowed = operation_crops.crops_by_operation([r.name for r in rows])
+	for r in rows:
+		r["field_crops"] = narrowed.get(r.name, [])  # empty: every crop in the group
+	return {"rows": rows}
 
 
 @frappe.whitelist(methods=["POST"])
 @run
 def save_operation(data):
+	data = dict(as_dict(data) or {})
+	if "field_crops" in data:  # a plain list of crop names from the app, as list_operations sends it
+		data["field_crops"] = [c if isinstance(c, dict) else {"field_crop": c} for c in (data["field_crops"] or [])]
 	return {"name": _save("Field Operation", data).name}
 
 
