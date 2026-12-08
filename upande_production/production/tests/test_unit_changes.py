@@ -185,6 +185,7 @@ class TestUnitChanges(IntegrationTestCase):
 		self.assertTrue(frappe.db.exists("Cost Center", old_cc))
 
 	def test_split_reopens_cycles_by_default(self):
+		stage = frappe.db.get_value(CYCLE, self.cycle, "current_stage")
 		res = self.split()
 		old = frappe.get_doc(CYCLE, self.cycle)
 		self.assertEqual((old.status, old.unit, old.close_reason), ("Closed", self.unit, "Unit changed"))
@@ -198,7 +199,7 @@ class TestUnitChanges(IntegrationTestCase):
 		self.assertEqual((by_unit[b].area_ha, by_unit[b].plant_count), (2, 200))
 		for c in copies:
 			self.assertEqual((c.status, getdate(c.start_date), c.protocol, c.item), ("Active", getdate(self.start), self.protocol, self.item))
-			self.assertEqual(c.current_stage, old.get("current_stage") or c.current_stage)
+			self.assertEqual(c.current_stage, stage)
 		self.assertEqual(sorted(res["cycles_opened"]), sorted(c.name for c in copies))
 
 	def test_split_proportional_sizes_copies_by_share(self):
