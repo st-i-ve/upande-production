@@ -5,8 +5,8 @@ bench --site mutara.local execute upande_production.production.demo.harvest_seed
 Sets up the harvest warehouse, the crate crops' average crate weights, 400 numbered crates
 (C-0001..C-0400, the QR ids), two harvest teams (leaders from the Production Supervisors, pickers from
 the Casual Labourers), then enters a few harvests today (crates per picker): PH1-B1 (two batches) and two
-fruit & vegetable blocks. Each posts its Harvesting stock entry, Production Harvest, picker work drafts and, on
-PH1-B1, an Avocado Harvest Log row. With a post-harvest app installed the crates are scanned and closed instead
+fruit & vegetable blocks. Each posts its Harvesting stock entry, Production Harvest (with its pickers and crates)
+and picker work drafts. With a post-harvest app installed the crates are scanned and closed instead
 (and one crate load stays open). Run after avocado_seed (all.py does).
 """
 

@@ -349,10 +349,7 @@ def _score_early(ctx, season):
 	"""Per-block estimate (typed Early forecasts) against delivered kilograms this season."""
 	names = ctx.names
 	est = {}
-	for e in frappe.get_all(avocadoapi.MANUAL_FORECAST_DOCTYPE,
-							filters={"season": season, "crop": "Early"},
-							fields=["orchard_block", "expected_kg"],
-							order_by="entry_date desc, creation desc", limit_page_length=0):
+	for e in avocadoapi._manual_entries(season, "Early"):  # newest first
 		if e.orchard_block in names and e.orchard_block not in est:
 			est[e.orchard_block] = flt(e.expected_kg)
 	act = {}
@@ -1218,9 +1215,11 @@ def save_dry_matter(readings, orchard_block=None, planting_area=None, week_numbe
 
 @frappe.whitelist(methods=["POST"])
 @run
+@avocado_model.scoped
 def save_manual_forecast(orchard_block, expected_kg, season=None, crop="Whole Season",
-						 price_per_kg=None, notes=None):
-	"""Type a block's forecast for a season. One entry per block/season/crop: saving again updates it."""
+						 price_per_kg=None, notes=None, section=None):
+	"""Type a block's forecast for a season: a Manual Crop Forecast on the block's unit. One entry per
+	block/season/crop: saving again updates it."""
 	_need_write()
 	kg = _num(expected_kg)
 	if not orchard_block or kg is None or kg < 0:
@@ -1228,45 +1227,32 @@ def save_manual_forecast(orchard_block, expected_kg, season=None, crop="Whole Se
 	if not avocadoapi.block_row(orchard_block):
 		frappe.throw(f"There is no block {orchard_block}.")
 	season = cint(season) or getdate(nowdate()).year
-	crop = crop if crop in ("Whole Season", "Early", "Late") else "Whole Season"
-	dt = avocadoapi.MANUAL_FORECAST_DOCTYPE
-	name = frappe.db.exists(dt, {"orchard_block": orchard_block, "season": season, "crop": crop})
-	doc = frappe.get_doc(dt, name) if name else frappe.new_doc(dt)
-	doc.update({"orchard_block": orchard_block, "season": season, "crop": crop,
-				"expected_kg": kg, "price_per_kg": _num(price_per_kg) or None,
-				"entry_date": nowdate(), "notes": notes})
-	doc.save(ignore_permissions=True)
-	return {"ok": True, "name": doc.name, "created": not name, "block": orchard_block,
+	crop = crop if crop in avocadoapi.CROP_PARTS else "Whole Season"
+	doc, created = avocadoapi.save_manual_entry(orchard_block, kg, season, crop, price_per_kg=_num(price_per_kg),
+												notes=notes)
+	return {"ok": True, "name": doc.name, "created": created, "block": orchard_block,
 			"season": season, "crop": crop, "expected_kg": kg}
 
 
 @frappe.whitelist(methods=["POST"])
 @run
-def save_season_budget(season, months, budget_price_per_kg=None, crop="Whole Season", notes=None):
-	"""Set the season budget. `months` is [{month, budget_kg}]; the total is their sum."""
+@avocado_model.scoped
+def save_season_budget(season, months, budget_price_per_kg=None, crop="Whole Season", notes=None, section=None):
+	"""Set the season budget. `months` is [{month, budget_kg}]; the total is their sum. Kept as an ERPNext Budget on
+	the crop group's cost centre (production/logic/production_budget.py): the kilograms and the price on its
+	production target fields, the money (kg x price) as the budget amount. A budget is for the whole season."""
+	from upande_production.production.logic import production_budget
+
 	_need_write()
 	season = cint(season)
 	if not season:
 		frappe.throw("Say which season the budget is for.")
-	crop = crop if crop in ("Whole Season", "Early", "Late") else "Whole Season"
 	months = as_dict(months) if not isinstance(months, list) else months
-	months = [m for m in (months or []) if _num(m.get("budget_kg")) is not None]
-	# The doctype only ever totals its months, so a bare total has nowhere to live.
+	months = [{"month": m.get("month"), "qty": _num(m.get("budget_kg"))} for m in (months or [])
+			  if _num(m.get("budget_kg")) is not None]
 	if not months:
 		frappe.throw("A budget is built month by month: give at least one month with kilograms.")
-	total = sum(_num(m["budget_kg"]) for m in months)
-	price = _num(budget_price_per_kg)
-	dt = avocadoapi.MANUAL_BUDGET_DOCTYPE
-	name = frappe.db.exists(dt, {"season": season, "crop": crop})
-	doc = frappe.get_doc(dt, name) if name else frappe.new_doc(dt)
-	doc.season, doc.crop, doc.entry_date, doc.notes = season, crop, nowdate(), notes
-	doc.budget_price_per_kg = price or None
-	doc.budget_kg = total
-	doc.budget_value = round(total * price, 0) if price else None
-	doc.set("months", [])
-	for m in months:
-		doc.append("months", {"month": m["month"], "budget_kg": _num(m["budget_kg"]),
-							  "budget_value": round(_num(m["budget_kg"]) * price, 0) if price else None})
-	doc.save(ignore_permissions=True)
-	return {"ok": True, "name": doc.name, "created": not name, "season": season, "crop": crop,
-			"budget_kg": total}
+	section_name = avocado_model.section_for()
+	doc = production_budget.save(section_name, season, months, _num(budget_price_per_kg), notes=notes)
+	return {"ok": True, "name": doc.name, "created": doc.creation == doc.modified, "season": season,
+			"crop": "Whole Season", "budget_kg": doc.production_qty}

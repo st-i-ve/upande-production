@@ -42,15 +42,9 @@ PERMS = [
 	(("Production Protocol",), FULL, None),
 	(("Production Activity Rule",), FULL, None),
 	(("Pivot Irrigation Run",), FULL, None),
-	# the avocado yield module
-	(("Avocado Harvest Log",), FULL, None),
-	(("Avocado Production Forecast",), FULL, None),
-	(("Avocado Production Budget",), FULL, None),
-	(("Avocado Yield Block",), FULL, None),
-	(("Avocado Yield History",), FULL, None),
-	(("Avocado Maturity Test",), FULL, None),
-	(("Avocado Ripening Test",), FULL, None),
-	(("Avocado Fruit Count",), FULL, None),
+	(("Sampling Record",), FULL, None),
+	# the season's production budget (a draft ERPNext Budget on the crop group's cost centre)
+	(("Budget",), FULL, None),
 	# the stock the harvest flow posts
 	(("Stock Entry",), SUBMIT, None),
 	(("Stock Ledger Entry",), READ_REPORT, None),

@@ -19,7 +19,18 @@
   "sampled_yield",
   "uom",
   "unit_population",
-  "est_unit_yield"
+  "est_unit_yield",
+  "count_section",
+  "count_per_plant",
+  "avg_piece_weight_g",
+  "expected_loss_pct",
+  "count_col",
+  "sampled_by",
+  "latitude",
+  "longitude",
+  "photo",
+  "notes",
+  "source_record"
  ],
  "fields": [
   {
@@ -108,11 +119,77 @@
    "fieldtype": "Float",
    "label": "Est Unit Yield",
    "read_only": 1
+  },
+  {
+   "fieldname": "count_section",
+   "fieldtype": "Section Break",
+   "label": "Count",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "count_per_plant",
+   "fieldtype": "Float",
+   "label": "Count per plant",
+   "non_negative": 1,
+   "description": "Fruit, heads or pods counted per sampled plant."
+  },
+  {
+   "fieldname": "avg_piece_weight_g",
+   "fieldtype": "Float",
+   "label": "Average piece weight (g)",
+   "non_negative": 1
+  },
+  {
+   "fieldname": "expected_loss_pct",
+   "fieldtype": "Percent",
+   "label": "Expected loss %",
+   "description": "Share of the counted crop expected to drop or be lost before harvest. Not taken off the sampled yield."
+  },
+  {
+   "fieldname": "count_col",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "sampled_by",
+   "fieldtype": "Link",
+   "label": "Sampled by",
+   "options": "Employee"
+  },
+  {
+   "fieldname": "latitude",
+   "fieldtype": "Float",
+   "label": "Latitude",
+   "precision": "6"
+  },
+  {
+   "fieldname": "longitude",
+   "fieldtype": "Float",
+   "label": "Longitude",
+   "precision": "6"
+  },
+  {
+   "fieldname": "photo",
+   "fieldtype": "Attach Image",
+   "label": "Photo"
+  },
+  {
+   "fieldname": "notes",
+   "fieldtype": "Small Text",
+   "label": "Notes"
+  },
+  {
+   "fieldname": "source_record",
+   "fieldtype": "Data",
+   "label": "Copied from",
+   "read_only": 1,
+   "no_copy": 1,
+   "depends_on": "source_record",
+   "description": "The record this one was copied from when a crop-specific doctype was retired (doctype: name)."
   }
  ],
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-12-08 18:00:00.000000",
+ "modified": "2026-12-08 21:00:00.000000",
  "modified_by": "Administrator",
  "module": "Production",
  "name": "Yield Sample",

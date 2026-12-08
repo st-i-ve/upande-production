@@ -22,7 +22,9 @@
   "target_pct",
   "ready",
   "samples_section",
-  "samples"
+  "samples",
+  "notes",
+  "source_record"
  ],
  "fields": [
   {
@@ -62,6 +64,13 @@
    "reqd": 1,
    "default": "Today",
    "in_list_view": 1
+  },
+  {
+   "fieldname": "stage",
+   "fieldtype": "Data",
+   "label": "Cycle stage",
+   "read_only": 1,
+   "description": "The cycle's stage on the test date (set from the cycle)."
   },
   {
    "fieldname": "tested_on",
@@ -130,16 +139,23 @@
    "options": "Dry Matter Sample"
   },
   {
-   "fieldname": "stage",
+   "fieldname": "notes",
+   "fieldtype": "Small Text",
+   "label": "Notes"
+  },
+  {
+   "fieldname": "source_record",
    "fieldtype": "Data",
-   "label": "Cycle stage",
+   "label": "Copied from",
    "read_only": 1,
-   "description": "The cycle's stage on the test date (set from the cycle)."
+   "no_copy": 1,
+   "depends_on": "source_record",
+   "description": "The record this one was copied from when a crop-specific doctype was retired (doctype: name)."
   }
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-08 18:00:00.000000",
+ "modified": "2026-12-08 21:00:00.000000",
  "modified_by": "Administrator",
  "module": "Production",
  "name": "Dry Matter Test",

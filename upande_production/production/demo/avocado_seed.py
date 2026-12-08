@@ -2,26 +2,22 @@
 
 bench --site mutara.local execute upande_production.production.demo.avocado_seed.run
 
-Fills what the Avocado Yield doctypes need so every section of the five pages has
-content: dry matter visits rising through the 24% export floor, harvest and grade
-logs for the delivered early crop, yield history, typed forecasts, a season budget,
-fruit counts, sick trees and gaps, and the picker crew. Blocks A and B already exist
-from the main demo seed. The farm has only those two blocks: earlier versions of this
-seed also made demo blocks C, D and E; run() now removes them and everything hung on
-them. Each block's boundary is copied from its Production Unit's geojson.
+Fills the generic records the tree-model pages read so every section of the five pages has
+content: dry matter visits rising through the 24% export floor (Dry Matter Tests), the
+delivered early crop's picks and grade split (Production Harvest, Harvest Grading Log), the
+seasons before it (Production Harvest period totals), typed forecasts (Manual Crop Forecasts),
+a season budget (ERPNext Budget), fruit counts (Yield Samples), sick trees and gaps (on the
+Production Units) and the picker crew. The blocks are the real surveyed units.
 
 Every invented figure is in DEMO below. Dates are relative to today so the data
 never goes stale: dry matter visits are the last eight weeks, the early crop is
 fixed to May-June of the season.
 """
 
-import json
 import random
 
 import frappe
-from frappe.utils import add_days, cint, flt, getdate, nowdate
-
-from upande_production.production.logic.units import unit_filter
+from frappe.utils import add_days, flt, getdate, nowdate
 
 DEMO = {
 	"seed": 20261028,
@@ -94,168 +90,137 @@ def _load():
 						   "days_ago": 150, "kg": 9000, "pickers": 6}
 
 
-from upande_production.production.logic.harvest import BATCH_LOG_PREFIX  # noqa: E402
+from upande_production.api.avocado_model import load_model, scope as with_scope  # noqa: E402
 
-HARVEST_DT = "Avocado Harvest Log"
-MATURITY_DT = "Avocado Maturity Test"
+SEED_TAG = "Demo (avocado_seed)"  # in the notes of every record this seed makes, so a rerun finds its own
 
 
 def _rng(key):
 	return random.Random(f"{DEMO['seed']}:{key}")
 
 
-def _upsert_block(code, spec, farm):
-	if frappe.db.exists("Avocado Yield Block", code):
-		doc = frappe.get_doc("Avocado Yield Block", code)
-	else:
-		doc = frappe.new_doc("Avocado Yield Block")
-		doc.block_code = code
-	vals = {k: v for k, v in spec.items() if k not in ("item", "area_ha")}
-	doc.update({"farm": farm, "status": "Active", "trees_per_ha": BASE["avocado"]["trees_per_ha"], **vals})
-	# the area is the survey's: it comes from the unit, never from here
-	unit = real_blocks.avocado_unit(code)
-	doc.area_ha = frappe.db.get_value("Production Unit", unit, "area_ha") if unit else spec["area_ha"]
-	doc.save(ignore_permissions=True)
+def _unit(code):
+	return real_blocks.avocado_unit(code)
 
 
-# Demo blocks an earlier version of this seed created (the demo's own A and B are retired units now).
-REMOVED_BLOCKS = ("C", "D", "E")
-# doctype -> field holding the block code
-BLOCK_CHILDREN = {
-	"Avocado Maturity Test": "orchard_block",
-	"Avocado Harvest Log": "orchard_block",
-	"Avocado Production Forecast": "orchard_block",
-	"Avocado Fruit Count": "orchard_block",
-	"Avocado Yield History": "block_code",
-}
+def _tag(key):
+	return f"{SEED_TAG} {key}"
 
 
-def remove_demo_blocks():
-	"""Delete blocks C, D, E and every record hung on them. Idempotent."""
-	removed = 0
-	for code in REMOVED_BLOCKS:
-		for dt, field in BLOCK_CHILDREN.items():
-			for name in frappe.get_all(dt, filters={field: code}, pluck="name", limit_page_length=0):
-				frappe.delete_doc(dt, name, force=True, ignore_permissions=True)
-				removed += 1
-		if frappe.db.exists("Avocado Yield Block", code):
-			frappe.delete_doc("Avocado Yield Block", code, force=True, ignore_permissions=True)
-			removed += 1
-	return removed
-
-
-def seed_boundaries():
-	"""Each block's outline from its warehouse (the survey), as a Feature, with the centroid and the surveyed area."""
-	done = 0
-	for code in DEMO["blocks"]:
-		unit = real_blocks.avocado_unit(code)
-		if not unit:
-			continue
-		raw = frappe.db.get_value("Production Unit", unit, "geojson")
-		feat = real_blocks.as_feature(raw)
-		if not feat:
-			continue
-		lat, lon = real_blocks.centroid(feat)
-		props = feat.get("properties") or {}
-		frappe.db.set_value("Avocado Yield Block", code, {
-			"geojson": json.dumps(feat, separators=(",", ":")), "centroid_lat": lat, "centroid_lon": lon,
-			"mapped_area_m2": flt(props.get("area_m2")) or flt(frappe.db.get_value("Production Unit", unit, "area_ha")) * 10000})
-		done += 1
-	return done
+def _mine(doctype, key):
+	return frappe.db.get_value(doctype, {"notes": _tag(key)}, "name")
 
 
 def seed_blocks():
+	"""Sick trees, gaps and the planting date of each block: on its Production Unit and running cycle."""
 	for code, spec in DEMO["blocks"].items():
-		_upsert_block(code, spec, DEMO["farm"])
+		unit = _unit(code)
+		if not unit:
+			continue
+		frappe.db.set_value("Production Unit", unit, {"sick_plants": spec["sick_trees"], "gaps_to_infill": spec["to_infill"]},
+			update_modified=False)
+		planted = f"{spec['planting_year']}-01-01"
+		for cyc in frappe.get_all("Production Crop Cycle", filters={"unit": unit, "status": ("in", ["Active", "Harvesting"]),
+				"planting_date": ("is", "not set")}, pluck="name"):
+			frappe.db.set_value("Production Crop Cycle", cyc, "planting_date", planted, update_modified=False)
 
 
 def _dm(start, gain, i, size):
 	return round(start + gain * i + DEMO["size_offsets"][size], 2)
 
 
-def _maturity_test(block, date, size, dm, planting_year, weeks_note=None):
-	if frappe.db.exists(MATURITY_DT, {"orchard_block": block, "test_date": date,
-									  "fruit_count_size": size}):
-		return False
-	frappe.get_doc({
-		"doctype": MATURITY_DT, "naming_series": "AMT-.YYYY.-.####", "orchard_block": block,
-		"planting_year": planting_year, "week_number": getdate(date).isocalendar()[1],
-		"test_date": date, "fruit_count_size": size,
-		"moisture_pct": round(1 - dm / 100.0, 4), "source": "avocado_seed",
-		"notes": weeks_note,
-	}).insert(ignore_permissions=True)
-	return True
-
-
 def seed_dry_matter():
-	"""Eight weekly visits per sampled block ending a week ago, four fruit sizes each. Dates are relative to
-	today, so the seed's own tests (source = avocado_seed) that no longer fall on a wanted date are dropped
-	and the missing ones written; a second run on the same day changes nothing."""
+	"""Eight weekly visits per sampled block ending a week ago, a Dry Matter Test each with four fruit sizes. Dates
+	are relative to today, so the seed's own tests that no longer fall on a wanted date are dropped and the missing
+	ones written; a second run on the same day changes nothing."""
 	today = getdate(nowdate())
 	n = DEMO["dm_visits"]
 	wanted = {}
 	for k, (block, (start, gain)) in enumerate(DEMO["dry_matter"].items()):
-		py = DEMO["blocks"][block]["planting_year"]
+		unit = _unit(block)
+		if not unit:
+			continue
 		later = 4 if k % 2 else 0  # every other block was visited again a few days ago, so not all are due
 		for i in range(n):
 			date = str(add_days(today, -7 * (n - i) + later))
-			for size in DEMO["size_offsets"]:
-				wanted[(block, date, size)] = (_dm(start, gain, i, size), py)
-	for t in frappe.get_all(MATURITY_DT, filters={"source": "avocado_seed"},
-			fields=["name", "orchard_block", "test_date", "fruit_count_size"], limit_page_length=0):
-		if (t.orchard_block, str(t.test_date), cint(t.fruit_count_size)) not in wanted:
-			frappe.delete_doc(MATURITY_DT, t.name, force=True, ignore_permissions=True)
+			wanted[(unit, date)] = [(size, _dm(start, gain, i, size)) for size in DEMO["size_offsets"]]
+	for t in frappe.get_all("Dry Matter Test", filters={"notes": ("like", f"{SEED_TAG}%")},
+			fields=["name", "unit", "test_date"], limit_page_length=0):
+		if (t.unit, str(t.test_date)) not in wanted:
+			frappe.delete_doc("Dry Matter Test", t.name, force=True, ignore_permissions=True)
 	made = 0
-	for (block, date, size), (dm, py) in wanted.items():
-		made += _maturity_test(block, date, size, dm, py)
+	for (unit, date), sizes in wanted.items():
+		if frappe.db.exists("Dry Matter Test", {"unit": unit, "test_date": date, "notes": ("like", f"{SEED_TAG}%")}):
+			continue
+		frappe.get_doc({
+			"doctype": "Dry Matter Test", "unit": unit, "test_date": date, "notes": _tag(f"dm {unit} {date}"),
+			"samples": [{"sample_no": i, "count_size": size, "dry_matter_pct": dm}
+				for i, (size, dm) in enumerate(sizes, start=1)],
+		}).insert(ignore_permissions=True)
+		made += 1
 	return made
 
 
 def seed_fruit_counts():
+	"""A fruit count a week ago on each sampled block: a Yield Sample on 40 trees with the fruit per tree and weight."""
 	today = getdate(nowdate())
 	made = 0
 	for block, (fpt, grams, drop) in DEMO["fruit_counts"].items():
-		ref = f"avocado-seed-count-{block}"
-		if frappe.db.exists("Avocado Fruit Count", {"client_ref": ref}):
+		unit, key = _unit(block), f"count {block}"
+		if not unit or _mine("Yield Sample", key):
 			continue
 		frappe.get_doc({
-			"doctype": "Avocado Fruit Count", "naming_series": "AFC-.YYYY.-.####",
-			"orchard_block": block, "count_date": add_days(today, -7), "trees_counted": 40,
-			"fruit_per_tree": fpt, "avg_fruit_weight_g": grams, "drop_pct": drop,
-			"client_ref": ref,
+			"doctype": "Yield Sample", "sample_date": add_days(today, -7), "unit": unit, "sample_basis": "Trees",
+			"sample_size": 40, "sampled_yield": round(40 * fpt * grams / 1000.0, 1), "uom": "Kg",
+			"count_per_plant": fpt, "avg_piece_weight_g": grams, "expected_loss_pct": drop, "notes": _tag(key),
 		}).insert(ignore_permissions=True)
 		made += 1
 	return made
 
 
 def seed_history():
+	"""Delivered seasons before the picks: 2024 as one year, the 2025 late crop. Each one Production Harvest for its
+	period (harvest_date .. harvest_to); the 2026 early crop is its picks (seed_harvest_logs)."""
 	made = 0
 	for block, parts in DEMO["history"].items():
+		unit = _unit(block)
+		if not unit:
+			continue
 		trees = DEMO["blocks"][block]["bearing_trees"]
 		for (year, part), (kg, start, end) in parts.items():
-			name = f"{block}-{year}-{part}"
-			if frappe.db.exists("Avocado Yield History", name):
-				frappe.db.set_value("Avocado Yield History", name,
-									{"kg_harvested": kg, "harvest_start": start, "harvest_end": end})
+			if (year, part) == (DEMO["season"], "Early"):
 				continue
-			doc = frappe.get_doc({
-				"doctype": "Avocado Yield History", "block_code": block, "year": year,
-				"season_part": part, "farm": DEMO["farm"], "kg_harvested": kg, "trees": trees,
-				"harvest_start": start, "harvest_end": end,
-				"window_basis": "the dates on the harvest sheet" if start else None,
-				"source": "avocado_seed",
-			})
-			doc.insert(ignore_permissions=True)
+			key = f"history {block} {year} {part}"
+			vals = {"harvest_date": start or f"{year}-01-01", "harvest_to": end or f"{year}-12-31", "qty": kg}
+			name = _mine("Production Harvest", key)
+			if name:
+				frappe.db.set_value("Production Harvest", name, vals, update_modified=False)
+				continue
+			frappe.get_doc({
+				"doctype": "Production Harvest", "unit": unit, "item": DEMO["blocks"][block]["item"], "uom": "Kg",
+				"plants_harvested": trees, "flowering_season": "" if part == "Year" else part,
+				"price_per_uom": DEMO["price_per_kg"], "notes": _tag(key), **vals,
+			}).insert(ignore_permissions=True)
 			made += 1
 	return made
 
 
+def _ensure_grades():
+	from upande_production.patches.retire_avocado_doctypes import ensure_grades
+
+	ensure_grades(load_model()["crop"])
+
+
 def seed_harvest_logs():
+	"""The 2026 early crop, picked: eight Production Harvests per block (pickers, trees, crates, fruit weight, dry
+	matter) and the packed grade split of each (a Harvest Grading Log), plus one bad row (several days keyed as one)."""
 	h = DEMO["harvest"]
 	season = DEMO["season"]
+	_ensure_grades()
 	made = 0
 	for block, parts in DEMO["history"].items():
-		if (season, "Early") not in parts:
+		unit = _unit(block)
+		if not unit or (season, "Early") not in parts:
 			continue
 		kg_total, start, end = parts[(season, "Early")]
 		spec = DEMO["blocks"][block]
@@ -268,125 +233,75 @@ def seed_harvest_logs():
 		scale = kg_total / sum(weights)
 		for i in range(h["picks"]):
 			day = add_days(d0, round(span * i / (h["picks"] - 1)))
-			ref = f"avocado-seed-harvest-{block}-{i}"
-			have = frappe.db.get_value(HARVEST_DT, {"client_ref": ref}, ["name", "harvest_date"], as_dict=True)
-			if have:
-				if getdate(have.harvest_date) != getdate(day):  # the window moved: the pick moves with it
-					frappe.db.set_value(HARVEST_DT, have.name, "harvest_date", day, update_modified=False)
-				continue
+			key = f"harvest {block} {i}"
 			kg = round(weights[i] * scale, 0)
 			rate = r.uniform(*h["kg_per_picker_day"])
+			grams, dm = round(r.uniform(*h["fruit_weight_g"])), round(r.uniform(*h["dm_pct"]), 1)
 			g1 = round(kg * h["grade_1"] * r.uniform(0.96, 1.04), 0)
 			g2 = round(kg * h["grade_2"] * r.uniform(0.95, 1.05), 0)
+			have = _mine("Production Harvest", key)
+			if have:
+				if getdate(frappe.db.get_value("Production Harvest", have, "harvest_date")) != getdate(day):
+					frappe.db.set_value("Production Harvest", have, "harvest_date", day, update_modified=False)
+				continue
 			frappe.get_doc({
-				"doctype": HARVEST_DT, "naming_series": "AHL-.YYYY.-.####", "harvest_date": day,
-				"orchard_block": block, "farm": DEMO["farm"], "variety": spec["variety"],
-				"total_kg": kg, "trees_harvested": round(spec["bearing_trees"] / h["picks"]),
-				"pickers_count": max(round(kg / rate), 1), "bins_harvested": round(kg / 380),
-				"avg_fruit_weight_g": round(r.uniform(*h["fruit_weight_g"])),
-				"dry_matter_pct": round(r.uniform(*h["dm_pct"]), 1),
-				"grade_1_kg": g1, "grade_2_kg": g2, "reject_kg": max(kg - g1 - g2, 0),
-				"status": "Packed", "client_ref": ref,
+				"doctype": "Production Harvest", "harvest_date": day, "unit": unit, "item": spec["item"], "qty": kg,
+				"uom": "Kg", "flowering_season": "Early", "plants_harvested": round(spec["bearing_trees"] / h["picks"]),
+				"pickers": max(round(kg / rate), 1), "containers": round(kg / 380), "avg_piece_weight_g": grams,
+				"dry_matter_pct": dm, "price_per_uom": DEMO["price_per_kg"], "notes": _tag(key),
+			}).insert(ignore_permissions=True)
+			frappe.get_doc({
+				"doctype": "Harvest Grading Log", "unit": unit, "item": spec["item"], "grading_date": day,
+				"received_kg": kg, "lines": [{"grade": "Grade 1", "kg": g1}, {"grade": "Grade 2", "kg": g2}],
+				"rejects_kg": max(kg - g1 - g2, 0), "reject_reason": "Undersize", "notes": _tag(key),
 			}).insert(ignore_permissions=True)
 			made += 1
 	bad = DEMO["bad_harvest"]
-	ref = f"avocado-seed-harvest-bad-{bad['block']}"
-	if not frappe.db.exists(HARVEST_DT, {"client_ref": ref}):
+	unit, key = _unit(bad["block"]), f"harvest bad {bad['block']}"
+	if unit and not _mine("Production Harvest", key):
 		frappe.get_doc({
-			"doctype": HARVEST_DT, "naming_series": "AHL-.YYYY.-.####",
-			"harvest_date": add_days(getdate(nowdate()), -bad["days_ago"]),
-			"orchard_block": bad["block"], "farm": DEMO["farm"], "total_kg": bad["kg"],
-			"pickers_count": bad["pickers"], "status": "Packed", "client_ref": ref,
-			"notes": "Several days keyed as one row.",
+			"doctype": "Production Harvest", "harvest_date": add_days(getdate(nowdate()), -bad["days_ago"]),
+			"unit": unit, "item": DEMO["blocks"][bad["block"]]["item"], "qty": bad["kg"], "uom": "Kg",
+			"pickers": bad["pickers"], "notes": _tag(key),  # several days keyed as one row
 		}).insert(ignore_permissions=True)
 		made += 1
 	return made
 
 
 def seed_manual():
-	season, today = DEMO["season"], nowdate()
+	"""Typed forecasts (Manual Crop Forecasts: the early crop's estimate and the whole season) and the season's
+	budget (an ERPNext Budget on the crop group's cost centre, with its kilograms)."""
+	from upande_production.api import avocadoapi
+	from upande_production.production.logic import production_budget
+
+	season = DEMO["season"]
 	made = 0
-	rows = [("Early", DEMO["early_estimates"]), ("Whole Season", DEMO["typed_forecasts"])]
-	for crop, per_block in rows:
-		for block, kg in per_block.items():
-			name = frappe.db.exists("Avocado Production Forecast",
-									{"orchard_block": block, "season": season, "crop": crop})
-			doc = (frappe.get_doc("Avocado Production Forecast", name) if name
-				   else frappe.new_doc("Avocado Production Forecast"))
-			doc.update({"naming_series": "APF-.YYYY.-.####", "orchard_block": block,
-						"season": season, "crop": crop, "expected_kg": kg,
-						"price_per_kg": DEMO["price_per_kg"], "entry_date": today,
-						"client_ref": doc.client_ref or f"avocado-seed-forecast-{crop}-{block}"})
-			doc.save(ignore_permissions=True)
-			made += 0 if name else 1
+	section = load_model()["crop"]
+	with with_scope(section):
+		for crop, per_block in (("Early", DEMO["early_estimates"]), ("Whole Season", DEMO["typed_forecasts"])):
+			for block, kg in per_block.items():
+				if not avocadoapi.block_row(block):
+					continue
+				_doc, created = avocadoapi.save_manual_entry(block, kg, season, crop, price_per_kg=DEMO["price_per_kg"])
+				made += 1 if created else 0
 	b = DEMO["budget"]
-	name = frappe.db.exists("Avocado Production Budget", {"season": season, "crop": "Whole Season"})
-	doc = (frappe.get_doc("Avocado Production Budget", name) if name
-		   else frappe.new_doc("Avocado Production Budget"))
-	doc.update({"naming_series": "APB-.YYYY.-.####", "season": season, "crop": "Whole Season",
-				"entry_date": add_days(getdate(today), -60), "budget_price_per_kg": b["price_per_kg"],
-				"notes": "Season target agreed ahead of the early crop.",
-				"client_ref": doc.client_ref or "avocado-seed-budget"})
-	doc.set("months", [])
 	early = sum(p[(season, "Early")][0] for p in DEMO["history"].values() if (season, "Early") in p)
-	for month, share in b["months"]:
-		doc.append("months", {"month": month, "budget_kg": round(early * b["target_x_early"] * share, -2)})
-	doc.save(ignore_permissions=True)
-	return made + (0 if name else 1)
+	months = [{"month": month, "qty": round(early * b["target_x_early"] * share, -2)} for month, share in b["months"]]
+	existed = production_budget._find(section, season)
+	try:
+		production_budget.save(section, season, months, b["price_per_kg"],
+			notes="Season target agreed ahead of the early crop.")
+		made += 0 if existed else 1
+	except frappe.ValidationError as e:  # no fiscal year, cost centre or income account on this site
+		frappe.local.message_log = []
+		print(f"avocado_seed: no season budget ({e})")
+	return made
 
 
-# -- one source of truth: mirror into the generic Production Harvest / Forecast -----------
-
-def _generic_item(code):
-	return DEMO["blocks"][code]["item"] if code in DEMO["blocks"] else "Hass Avocado"
+# -- the generic forecast the pages and the overview read -------------------------------------------
 
 BUYER = "Kakuzi Export"
 COVER = (0.70, 0.90)  # buyer commitments cover this share of the forecast week
-
-
-def _plausible(h):
-	from upande_production.api.avocado_model import load_model
-	from upande_production.api.avocadolabour import is_plausible
-	return is_plausible(h, load_model())
-
-
-def _unit_cycle(unit):
-	return frappe.db.get_value("Production Crop Cycle", {"unit": unit, "status": ("in", ["Harvesting", "Active"])}, "name")
-
-
-def mirror_harvests():
-	"""Every valid Avocado Harvest Log becomes a Production Harvest on its block's unit."""
-	price = DEMO["price_per_kg"]
-	logs = frappe.get_all(HARVEST_DT, fields=["name", "orchard_block", "harvest_date", "total_kg",
-		"pickers_count", "grade_1_kg", "grade_2_kg", "client_ref"], limit_page_length=0)
-	keep, made = set(), 0
-	for h in logs:
-		if (h.client_ref or "").startswith(BATCH_LOG_PREFIX):
-			continue  # a Harvest Batch writes its own Production Harvest; mirroring the log would count it twice
-		unit = real_blocks.avocado_unit(h.orchard_block)
-		if not h.harvest_date or not unit or not _plausible(h):
-			continue
-		g1, g2 = flt(h.grade_1_kg), flt(h.grade_2_kg)
-		grade = "Class 1" if g1 >= g2 and g1 else ("Class 2" if g2 else "Class 1")
-		item = _generic_item(h.orchard_block)
-		vals = {"harvest_date": h.harvest_date, "unit": unit, "crop": "Avocado", "cycle": _unit_cycle(unit),
-				"item": item, "qty": flt(h.total_kg), "uom": "Kg", "grade": grade, "price_per_uom": price}
-		# the log's own name is the identity: unit + date + qty (a log is one dated event)
-		name = frappe.db.exists("Production Harvest", {"unit": unit, "harvest_date": h.harvest_date, "qty": flt(h.total_kg)})
-		if name:
-			doc = frappe.get_doc("Production Harvest", name)
-			doc.update(vals)
-			doc.save(ignore_permissions=True)
-		else:
-			doc = frappe.get_doc({"doctype": "Production Harvest", **vals})
-			doc.insert(ignore_permissions=True)
-			made += 1
-		keep.add(doc.name)
-	stale = [n for n in frappe.get_all("Production Harvest", filters=unit_filter({"crop": "Avocado", "harvest_batch": ("is", "not set")}),
-									   pluck="name", limit_page_length=0) if n not in keep]
-	for n in stale:
-		frappe.delete_doc("Production Harvest", n, force=True, ignore_permissions=True)
-	return made, len(stale)
 
 
 def mirror_forecast():
@@ -432,11 +347,9 @@ def mirror_commitments(week_totals):
 
 
 def seed_generic_mirror():
-	harvests, dropped = mirror_harvests()
 	totals = mirror_forecast()
 	commitments = mirror_commitments(totals)
-	return {"harvests_mirrored_new": harvests, "stale_avocado_harvests_removed": dropped,
-			"forecast_weeks": len(totals), "commitments_new": commitments}
+	return {"forecast_weeks": len(totals), "commitments_new": commitments}
 
 
 def seed_prefs():
@@ -475,13 +388,12 @@ def seed_crew():
 def run(commit=True):
 	frappe.flags.in_seed = True
 	_load()
-	out = {"demo_block_records_removed": remove_demo_blocks()}
+	out = {}
 	seed_blocks()
-	out["boundaries_copied"] = seed_boundaries()
 	out["dry_matter_tests_created"] = seed_dry_matter()
 	out["fruit_counts_created"] = seed_fruit_counts()
-	out["history_rows_created"] = seed_history()
-	out["harvest_logs_created"] = seed_harvest_logs()
+	out["history_totals_created"] = seed_history()
+	out["harvests_created"] = seed_harvest_logs()
 	out["manual_or_budget_created"] = seed_manual()
 	out.update(seed_generic_mirror())
 	seed_prefs()

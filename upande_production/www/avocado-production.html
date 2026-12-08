@@ -465,8 +465,8 @@ function renderBudget(b, forecastKg, price) {
   if (!b || !b.set) {
     el.innerHTML = "<div class='budget-empty'>No budget has been set for " +
       (b && b.season ? b.season : "this season") +
-      " yet. Add one from the <a href='/app/avocado-production-budget/new'>Tree " +
-      "Production Budget</a> list, or from the phone app.</div>";
+      " yet. Add one from the <a href='/app/budget/new'>Budget</a> " +
+      "list (a production target on the crop group's cost centre), or from the phone app.</div>";
     return;
   }
   var diff = forecastKg - b.budget_kg;
@@ -501,7 +501,7 @@ function renderBudget(b, forecastKg, price) {
       "</tbody></table></div>"
     : "<div class='note'>No months have been broken out yet — the total above is " +
       (b.budget_kg ? "typed as one figure" : "empty") + ". Add monthly rows from the " +
-      "<a href='/app/avocado-production-budget'>Tree Production Budget</a> list for the " +
+      "<a href='/app/budget'>Budget</a> list for the " +
       "month-by-month view.</div>";
 
   el.innerHTML = "<div class='figs'>" + figs.join("") + "</div>" + monthTable +
@@ -533,7 +533,7 @@ function renderMode() {
           (manual.entries === 1 ? "" : "s") + " of " + (auto.blocks || 0) +
           " orchard blocks. Switch to Automatic for the estate's calculated forecast."
         : "No manual forecasts have been entered yet for this season — add them from the " +
-          "<a href='/app/avocado-production-forecast/new'>Tree Production Forecast</a> list, " +
+          "<a href='/app/crop-forecast/new'>Crop Forecast</a> list (source Manual), " +
           "or from the phone app in the field. Switch to Automatic to see the calculated forecast.");
 
   render(view);
