@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Lock, Plus, Wand2 } from "lucide-react";
 import { CropPropertiesEditor } from "@/components/onboarding/CropPropertiesEditor";
+import { ForecastMethodsPanel } from "@/components/settings/ForecastMethodsPanel";
 import { SamplingSetup } from "@/components/sampling/SamplingSetup";
 import { getPropertyCatalog, type PropertyDef } from "@/lib/crop-properties-api";
 import { getOnboarding } from "@/lib/onboarding-api";
@@ -52,7 +53,7 @@ import { sectionLayout } from "@/lib/properties";
 
 /** The tabs a beds section's Settings has: its crops, what they do and how they are sampled (its work is set up in the
  *  flower pages). */
-const BEDS_TABS = ["crops", "properties", "sampling"];
+const BEDS_TABS = ["crops", "properties", "sampling", "forecast"];
 
 /**
  * Operations (with their default daily targets) and protocols for the crop, laid out
@@ -261,6 +262,7 @@ export function Settings() {
               {(withCrops || canManage) && <TabsTrigger value="crops">Crops</TabsTrigger>}
               <TabsTrigger value="properties">Crop properties</TabsTrigger>
               <TabsTrigger value="sampling">Sampling</TabsTrigger>
+              <TabsTrigger value="forecast">Forecast</TabsTrigger>
             </TabsList>
           ) : (
           <TabsList>
@@ -272,6 +274,7 @@ export function Settings() {
             <TabsTrigger value="sampling">Sampling</TabsTrigger>
             <TabsTrigger value="rules">Activity rules</TabsTrigger>
             <TabsTrigger value="labour">Labour</TabsTrigger>
+            <TabsTrigger value="forecast">Forecast</TabsTrigger>
             <TabsTrigger value="model">Crop model</TabsTrigger>
             <TabsTrigger value="links">Block links</TabsTrigger>
             <TabsTrigger value="bands">Bands</TabsTrigger>
@@ -516,6 +519,21 @@ export function Settings() {
             <CardContent>
               <LabourPayPanel canEdit={canManage} />
             </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="forecast" className="mt-0">
+          <Card>
+            <CardHeaderRow>
+              <CardHeading>
+                <CardTitle>Forecast</CardTitle>
+                <CardDescription>
+                  How each crop's weekly forecast is worked out. A method missing its inputs cannot be picked; hover it to see what is
+                  missing. Open a crop to set a variety apart.
+                </CardDescription>
+              </CardHeading>
+            </CardHeaderRow>
+            <CardContent>{tab === "forecast" && <ForecastMethodsPanel />}</CardContent>
           </Card>
         </TabsContent>
 

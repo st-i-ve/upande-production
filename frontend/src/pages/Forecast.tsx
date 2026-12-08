@@ -21,6 +21,10 @@ import { forecastSummary, listUnits, type ForecastSummary, type ForecastTotals }
 import { FilterSelect } from "@/components/FilterSelect";
 import { useVarietyFilter } from "@/lib/use-varieties";
 import { useCurrentCrop, viewLabel } from "@/lib/crops";
+import { ListChecks, RefreshCcw } from "lucide-react";
+import { ToolbarButton } from "@/components/ToolbarButton";
+import { ForecastReviewModal } from "@/components/forecast/ForecastReviewModal";
+import { regenerateForecast } from "@/lib/forecast-api";
 import { isError } from "@/lib/frappe";
 import { qty } from "@/lib/format";
 import { hasFieldCrops } from "@/lib/field-crops";
@@ -108,6 +112,22 @@ export function Forecast() {
   const uom = byCrop ? "" : data?.uom || crop.yield_uom || "";
   const unitLabel = crop.unit_label || "Unit";
   const canEdit = crop.boot.can_plan || crop.boot.can_manage;
+  const canManage = !!crop.boot.can_manage;
+  const [reviewing, setReviewing] = useState(false);
+  const [regenerating, setRegenerating] = useState(false);
+
+  async function regenerate() {
+    setRegenerating(true);
+    const r = await regenerateForecast(crop.name, farm, block);
+    setRegenerating(false);
+    if (isError(r)) {
+      toast(r.error, "error");
+      return;
+    }
+    const skipped = r.skipped.length ? `, ${r.skipped.length} skipped` : "";
+    toast(`${r.written} forecast${r.written === 1 ? "" : "s"} regenerated${r.locked ? `, ${r.locked} locked left alone` : ""}${skipped}`, "ok");
+    await load();
+  }
   const varietyUnits = useMemo(
     () =>
       (data?.units ?? []).filter(
@@ -213,6 +233,14 @@ export function Forecast() {
           <>
             <ClearFiltersPill active={dirty} onClear={clear} />
             <RefreshButton onClick={load} loading={loading} label="the forecast" />
+            <ToolbarButton onClick={() => setReviewing(true)}>
+              <ListChecks className="h-4 w-4" /> Review
+            </ToolbarButton>
+            {canManage && (
+              <ToolbarButton onClick={() => void regenerate()} disabled={regenerating}>
+                <RefreshCcw className={regenerating ? "h-4 w-4 animate-spin" : "h-4 w-4"} /> Regenerate
+              </ToolbarButton>
+            )}
           </>
         }
       >
@@ -334,6 +362,18 @@ export function Forecast() {
             </CardContent>
           </Card>
         </TabsContent>
+        {reviewing && (
+          <ForecastReviewModal
+            crop={crop.name}
+            farm={farm}
+            block={block}
+            farms={farms}
+            blocks={data?.blocks ?? []}
+            unitLabel={unitLabel}
+            onClose={() => setReviewing(false)}
+            onChanged={load}
+          />
+        )}
       </PageShell>
     </Tabs>
   );
