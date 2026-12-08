@@ -42,6 +42,8 @@ export interface ApprovalGroup {
   crop: string;
   unit: string;
   unit_name: string;
+  /** The block's farm. */
+  farm?: string | null;
   operation: string;
   operation_name: string;
   /** The operation's colour, for the activity dot. */
@@ -104,6 +106,8 @@ export interface ApprovalFilters {
   status?: ApprovalStatus;
   fromDate?: string | null;
   toDate?: string | null;
+  /** Work on this farm's blocks. */
+  farm?: string | null;
   unit?: string | null;
   operation?: string | null;
   /** User id of the keying supervisor. */
@@ -121,6 +125,7 @@ export const listApprovals = (crop: string | null, f: ApprovalFilters = {}) =>
     status: f.status ?? "Pending",
     from_date: f.fromDate ?? null,
     to_date: f.toDate ?? null,
+    farm: f.farm ?? null,
     unit: f.unit ?? null,
     operation: f.operation ?? null,
     supervisor: f.supervisor ?? null,

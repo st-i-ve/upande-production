@@ -354,6 +354,20 @@ class TestApprovalChain(IntegrationTestCase):
 		self.assertFalse(approvals.needs_check(frappe.get_doc("Casual Labour Work", e)))
 		self.assertEqual(self._as(self.mgr, approvals.approve, [e]), {"approved": [e]})
 
+	def test_list_filters_by_the_blocks_farm(self):
+		_, _, e = self._worked(self.mgr)
+		frappe.set_user(self.mgr)
+
+		def listed(farm):
+			res = approvals.list_approvals(crop=self.crop.name, queue="approve", all_teams=1, farm=farm)
+			return [n for g in res["groups"] for n in g["names"]], res["groups"]
+
+		names, groups = listed(self.farm.name)
+		self.assertIn(e, names)
+		self.assertEqual({g["farm"] for g in groups}, {self.farm.name})
+		self.assertNotIn(e, listed("No Such Farm")[0])
+		frappe.set_user("Administrator")
+
 	def test_send_back_from_checked_and_resubmit_clears_check(self):
 		_, task, e = self._worked(self.asst)
 		self._as(self.asst, approvals.check, [e])

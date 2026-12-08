@@ -83,6 +83,7 @@ export function Approvals() {
   const queue = assistant ? "check" : crop.boot.is_manager ? "approve" : null;
   const [tab, setTab] = useState<Tab>(assistant ? "check" : "pending");
   const [range, setRange] = useState<DateRange>(EMPTY_RANGE);
+  const [farm, setFarm] = useState("");
   const [unit, setUnit] = useState("");
   const [operation, setOperation] = useState("");
   const [supervisor, setSupervisor] = useState("");
@@ -95,7 +96,7 @@ export function Approvals() {
   const [sending, setSending] = useState(false);
   const [unchecked, setUnchecked] = useState<ApprovalGroup[] | null>(null);
   const [approving, setApproving] = useState(false);
-  const [opts, setOpts] = useState({ units: new Map<string, string>(), ops: new Map<string, string>(), sups: new Map<string, string>() });
+  const [opts, setOpts] = useState({ units: new Map<string, string>(), ops: new Map<string, string>(), sups: new Map<string, string>(), farmOf: new Map<string, string>() });
   const [protos, setProtos] = useState<PendingProtocol[] | null>(null);
   const [protoBusy, setProtoBusy] = useState<Set<string>>(new Set());
   const [cycleCount, setCycleCount] = useState<number | null>(null);
@@ -113,12 +114,12 @@ export function Approvals() {
   const canAllTeams = isManager && !assistant;
   const filters = useMemo(
     () => ({
-      fromDate: range.from || null, toDate: range.to || null, unit: unit || null, operation: operation || null, supervisor: supervisor || null,
+      fromDate: range.from || null, toDate: range.to || null, farm: farm || null, unit: unit || null, operation: operation || null, supervisor: supervisor || null,
       ...(canAllTeams && allTeams ? { allTeams: true } : {}),
     }),
-    [range, unit, operation, supervisor, canAllTeams, allTeams],
+    [range, farm, unit, operation, supervisor, canAllTeams, allTeams],
   );
-  const dirty = !!(range.from || range.to || unit || operation || supervisor);
+  const dirty = !!(range.from || range.to || farm || unit || operation || supervisor);
   const needsOther = tab === "sent" || tab === "approved";
 
   const load = useCallback(async () => {
@@ -140,10 +141,11 @@ export function Approvals() {
     if (o && !isError(o)) setOther(o as ApprovalList);
     const lists = [p, o].filter((r): r is ApprovalList => !!r && !isError(r));
     setOpts((prev) => {
-      const next = { units: new Map(prev.units), ops: new Map(prev.ops), sups: new Map(prev.sups) };
+      const next = { units: new Map(prev.units), ops: new Map(prev.ops), sups: new Map(prev.sups), farmOf: new Map(prev.farmOf) };
       for (const l of lists)
         for (const g of l.groups) {
           next.units.set(g.unit, g.unit_name);
+          if (g.farm) next.farmOf.set(g.unit, g.farm);
           next.ops.set(g.operation, g.operation_name);
           next.sups.set(g.submitted_by, g.submitted_by_name || g.submitted_by);
         }
@@ -290,11 +292,15 @@ export function Approvals() {
   const selectable = !labourInWm && (tab === "check" || tab === "pending" || tab === "stale");
   const clear = () => {
     setRange(EMPTY_RANGE);
+    setFarm("");
     setUnit("");
     setOperation("");
     setSupervisor("");
   };
   const sorted = (m: Map<string, string>) => [...m].map(([value, label]) => ({ value, label })).sort((a, b) => a.label.localeCompare(b.label));
+  // Farms the listed work sits on (plus the chosen one, so it can be cleared); blocks follow the chosen farm.
+  const farmOptions = [...new Set([...opts.farmOf.values(), ...(farm ? [farm] : [])])].sort();
+  const unitOptions = sorted(farm ? new Map([...opts.units].filter(([u]) => opts.farmOf.get(u) === farm)) : opts.units);
   const c = counts;
 
   return (
@@ -333,7 +339,8 @@ export function Approvals() {
       actions={
         <>
           <DateRangePicker label="Period" value={range} onChange={setRange} />
-          <FilterSelect label="Block" allLabel="All blocks" value={unit} onChange={setUnit} options={sorted(opts.units)} />
+          <FilterSelect label="Farm" allLabel="All farms" value={farm} onChange={(v) => { setFarm(v); setUnit(""); }} options={farmOptions} />
+          <FilterSelect label="Block" allLabel="All blocks" value={unit} onChange={setUnit} options={unitOptions} />
           <FilterSelect label="Operation" allLabel="All operations" value={operation} onChange={setOperation} options={sorted(opts.ops)} />
           <FilterSelect label="Supervisor" allLabel="All supervisors" value={supervisor} onChange={setSupervisor} options={sorted(opts.sups)} />
           {canAllTeams && (

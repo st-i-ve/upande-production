@@ -85,6 +85,18 @@ describe("Approvals", () => {
     await waitFor(() => expect(vi.mocked(listApprovals).mock.calls.at(-1)?.[1]).toMatchObject({ allTeams: true }));
   });
 
+  it("filters by farm: asks the server and narrows the block list to that farm", async () => {
+    lists.Pending = [group("a", { farm: "North" }), group("b", { unit: "B2", unit_name: "Block 2", farm: "South" })];
+    renderPage(<Approvals />, { is_manager: true });
+    await screen.findByTestId("approval-card-a");
+    fireEvent.click(screen.getByRole("combobox", { name: "Farm" }));
+    fireEvent.click(await screen.findByRole("option", { name: "South" }));
+    await waitFor(() => expect(vi.mocked(listApprovals).mock.calls.at(-1)?.[1]).toMatchObject({ farm: "South" }));
+    fireEvent.click(screen.getByRole("combobox", { name: "Block" }));
+    expect(await screen.findByRole("option", { name: "Block 2" })).toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: "Block 1" })).toBeNull();
+  });
+
   it("no All teams toggle for someone who is not a manager", async () => {
     renderPage(<Approvals />);
     await screen.findByTestId("approval-card-a");

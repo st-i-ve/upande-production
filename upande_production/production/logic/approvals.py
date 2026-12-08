@@ -186,7 +186,7 @@ def _rule_status(rows) -> str:
 
 def list_approvals(
 	crop=None, status="Pending", from_date=None, to_date=None, unit=None, operation=None, supervisor=None,
-	queue=None, all_teams=0,
+	queue=None, all_teams=0, farm=None,
 ) -> dict:
 	if status not in STATUSES:
 		frappe.throw(_("Invalid status {0}").format(status), frappe.ValidationError)
@@ -198,6 +198,9 @@ def list_approvals(
 		if val:
 			cond.append(f"{col} = %({col})s")
 			args[col] = val
+	if farm:  # work carries no farm: its block's farm decides
+		cond.append("unit in (select name from `tabProduction Unit` where farm = %(farm)s)")
+		args["farm"] = farm
 	if from_date:
 		cond.append("work_date >= %(frm)s")
 		args["frm"] = from_date
@@ -261,7 +264,9 @@ def list_approvals(
 			fields=["name", "full_name"],
 		)
 	}
-	unit_names = dict(frappe.get_all("Production Unit", fields=["name", "unit_name"], as_list=True))
+	unit_rows = frappe.get_all("Production Unit", fields=["name", "unit_name", "farm"])
+	unit_names = {u.name: u.unit_name for u in unit_rows}
+	unit_farms = {u.name: u.farm for u in unit_rows}
 	op_names = dict(frappe.get_all("Field Operation", fields=["name", "operation_name"], as_list=True))
 	op_colors = dict(frappe.get_all("Field Operation", fields=["name", "color"], as_list=True))
 
@@ -298,6 +303,7 @@ def list_approvals(
 			"crop": first.crop,
 			"unit": first.unit,
 			"unit_name": unit_names.get(first.unit) or first.unit,
+			"farm": unit_farms.get(first.unit),
 			"operation": first.operation,
 			"operation_name": op_names.get(first.operation) or first.operation,
 			"color": op_colors.get(first.operation) or None,
