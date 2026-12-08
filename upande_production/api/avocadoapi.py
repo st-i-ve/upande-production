@@ -357,6 +357,29 @@ def data_quality(blocks, model=None):
 	return issues
 
 
+def block_coverage(units, block_names, source=None):
+	"""The section's live units the tree model cannot size, as data_quality issues.
+
+	`units` are [{name, avocado_block_code}] of the model's section, `block_names` the live rows of the block
+	master. A unit with no block code, or with a code the master has no row for, gets no figure from the model:
+	the forecast generator then sizes it on the trees' age curve instead. Without this check a block master
+	that still describes retired blocks (new units, new codes) answers with no blocks and says nothing.
+	"""
+	names = set(block_names or [])
+	source = source or "the block master"
+	out = []
+	for u in units or []:
+		code = u.get("avocado_block_code")
+		if not code:
+			out.append({"block": u["name"], "unit": u["name"], "issue": "no block code",
+						"detail": f"unit {u['name']} has no block code, so the tree model cannot size it"})
+		elif code not in names:
+			out.append({"block": code, "unit": u["name"], "issue": "no block master row",
+						"detail": f"unit {u['name']} is live but {source} has no live row {code}, "
+								  f"so the tree model cannot size it"})
+	return out
+
+
 def _implied_density(spacing):
 	"""Trees per hectare implied by an "8m x 5m" style spacing string."""
 	if not spacing:
@@ -907,6 +930,17 @@ def retired_codes():
 							  pluck="avocado_block_code", limit_page_length=0))
 
 
+def section_units(section, farm=None):
+	"""The section's live leaf units (not Retired or Fallow) with their block codes."""
+	if not section:
+		return []
+	filters = {"crop": section, "is_group": 0, "status": ("not in", ["Retired", "Fallow"])}
+	if farm:
+		filters["farm"] = farm
+	return frappe.get_all("Production Unit", filters=filters, fields=["name", "avocado_block_code"],
+						  order_by="name asc", limit_page_length=0)
+
+
 def _live(rows, *fields):
 	"""`rows` without those of a retired block (the block code sits in the first of `fields` that a row has)."""
 	gone = retired_codes()
@@ -1252,6 +1286,10 @@ def get_late_forecast(price_per_kg=0, drop_pct=DEFAULT_DROP_PCT, farm=None, sect
 	out = late_crop_estimate(blocks, history, model, harvests=harvests, counts=_latest_counts(),
 							 price_per_kg=flt(price_per_kg), drop_pct=flt(drop_pct), seasons=seasons)
 	out["block_source"] = source
+	# live units of the model's section that no block row answers for: said, never silently dropped
+	unsized = block_coverage(section_units(model.get("crop"), farm), names, source)
+	out["unsized_units"] = unsized
+	out["issues"] = out["issues"] + unsized
 	out["losses"] = lost_potential(blocks, out["curves"], model, price_per_kg=flt(price_per_kg))
 	out["model"] = model
 	return out

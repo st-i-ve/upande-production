@@ -150,6 +150,27 @@ class TestRetiredUnits(IntegrationTestCase):
 		self.assertIn(code, {r["name"] for r in rows})
 		frappe.db.set_value("Production Unit", self.gone, "status", "Retired")
 
+	def test_live_unit_whose_code_has_no_block_row_is_reported(self):
+		# Regression (Mutara, 2026-12): the block master held only the retired units' codes; the live units had
+		# new codes, so the tree model answered with no blocks and said nothing.
+		from upande_production.api import avocadoapi
+
+		frappe.db.set_value("Production Unit", self.gone, "avocado_block_code", "RTOLD1")
+		frappe.db.set_value("Production Unit", self.live, "avocado_block_code", "RTNEW1")
+		_make("Avocado Yield Block", block_code="RTOLD1", farm="RT Farm", variety="Hass", status="Active", area_ha=2,
+			total_trees=100, live_trees=100, bearing_trees=100, planting_year=2018)
+		rows, src = avocadoapi._read_blocks()
+		names = {r["name"] for r in rows}
+		self.assertNotIn("RTOLD1", names)  # the retired block stays hidden
+		units = avocadoapi.section_units(self.crop.name)
+		self.assertEqual([u.name for u in units], [self.live])
+		issues = avocadoapi.block_coverage(units, names, src)
+		self.assertEqual([(i["unit"], i["block"], i["issue"]) for i in issues], [(self.live, "RTNEW1", "no block master row")])
+		_make("Avocado Yield Block", block_code="RTNEW1", farm="RT Farm", variety="Hass", status="Active", area_ha=2,
+			total_trees=100, live_trees=100, bearing_trees=100, planting_year=2018)
+		rows, src = avocadoapi._read_blocks()
+		self.assertEqual(avocadoapi.block_coverage(units, {r["name"] for r in rows}, src), [])
+
 
 class TestRetireClosesOpenWork(IntegrationTestCase):
 	@classmethod
