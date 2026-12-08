@@ -26,6 +26,8 @@ from frappe.utils import cint, flt, getdate, nowdate
 RECORD_DOCTYPES = (
 	"Crop Protocol", "Crop Protocol Version", "Planting Calendar", "Crop Cycle", "Block", "Bed", "Greenhouse",
 	"Bed Work Order", "Block Change Request", "Stock Entry", "Production Plan Form", "Cut Stage",
+	# a harvest (entered or scanned): the Record harvest dialog's list opens it here
+	"Harvest Batch",
 )
 
 LAYOUT = ("Section Break", "Column Break", "Tab Break")
@@ -262,6 +264,11 @@ def _op_issue(doc, a):
 	return {"message": _("The plants have been taken out of stock."), "result": issue_plants(doc.name)}
 
 
+def _op_cancel_harvest(doc, a):
+	doc.cancel()
+	return {"message": _("Harvest cancelled: its stock entry, harvest record and picker work drafts are reversed.")}
+
+
 def _op_revise_area(doc, a):
 	from upande_production.summer_flowers.block import revise_area
 
@@ -291,6 +298,10 @@ def _in(field, *values):
 
 
 OPERATIONS = {
+	"Harvest Batch": [
+		Op("cancel_harvest", _("Cancel harvest"), _op_cancel_harvest, when=lambda d: d.docstatus == 1, perm="cancel",
+		   tone="danger", confirm=_("Reverse this harvest's stock entry, harvest record and picker work drafts?")),
+	],
 	"Crop Protocol": [
 		Op("calibrate", _("Calibrate from Actuals"), _op_calibrate, perm="read",
 		   when=lambda d: _planning_installed() and frappe.has_permission("Production Projection", "read"),
