@@ -1,5 +1,6 @@
 """Cycle change requests: a supervisor or assistant manager asks for a change to a cycle's setup (or its
-deletion) and a manager approves, sends back or rejects. Managers edit and delete directly.
+deletion), a block clear, or a unit split or merge (logic/unit_changes.py), and a manager approves, sends back or
+rejects. Managers edit and delete directly.
 
 Unapproved values are never live on the cycle: a request holds only the fields that changed (`payload`, applied
 through `cycle_setup.update_cycle` on approval) and what they were (`changes`, for display and the stale check).
@@ -203,6 +204,8 @@ def _stamp(r, status, note=None):
 def approve(name, apply_anyway=0) -> dict:
 	_need_manager()
 	r = _load(name, ("Pending",))
+	if r.action in _unit_changes().ACTIONS:
+		return {**_unit_changes().apply(r), "request": name}
 	if not frappe.db.exists(CYCLE_DT, r.cycle):
 		frappe.throw(_("The cycle no longer exists."), frappe.ValidationError)
 	if r.action == "Delete":
@@ -232,6 +235,12 @@ def approve(name, apply_anyway=0) -> dict:
 	return {**res, "request": name}
 
 
+def _unit_changes():
+	from upande_production.production.logic import unit_changes
+
+	return unit_changes
+
+
 def _decide(name, status, note):
 	_need_manager()
 	note = (note or "").strip()
@@ -258,6 +267,13 @@ def _mine(name, statuses):
 
 def resubmit(name, data, reason=None) -> dict:
 	r = _mine(name, ("Sent Back",))
+	if r.action in _unit_changes().ACTIONS:
+		_unit_changes().resubmit(r, data, reason)
+		r.status, r.stale = "Pending", 0
+		r.flags.ignore_links = True
+		with _logic():
+			r.save(ignore_permissions=True)
+		return {"request": name, "pending": True}
 	if reason is not None and r.action != "Clear block":
 		r.reason = _reason(reason)
 	if r.action == "Edit":
@@ -295,14 +311,26 @@ def list_requests(status=None, crop=None) -> list:
 		filters["status"] = status
 	if not is_manager():
 		filters["requested_by"] = frappe.session.user
+	or_filters = None
 	if crop:
-		filters["cycle"] = ("in", frappe.get_all(CYCLE_DT, filters={"crop": crop}, pluck="name") or [""])
-	rows = frappe.get_all(DT, filters=filters, order_by="creation desc", fields=[
-		"name", "cycle", "action", "status", "reason", "changes", "requested_by", "reviewed_by", "reviewed_at",
-		"review_note", "stale", "creation", "payload"])
+		# a cycle request belongs to its cycle's section, a split or merge to its unit's
+		or_filters = {"cycle": ("in", frappe.get_all(CYCLE_DT, filters={"crop": crop}, pluck="name") or [""]),
+			"unit": ("in", frappe.get_all("Production Unit", filters={"crop": crop}, pluck="name") or [""])}
+	rows = frappe.get_all(DT, filters=filters, or_filters=or_filters, order_by="creation desc", fields=[
+		"name", "cycle", "unit", "action", "status", "reason", "changes", "requested_by", "reviewed_by", "reviewed_at",
+		"review_note", "stale", "creation", "payload", "effective_date"])
+	units = {}
+	for u in frappe.get_all("Production Cycle Change Unit", filters={"parenttype": DT, "parent": ("in", [r["name"] for r in rows] or [""])},
+			fields=["parent", "role", "unit", "unit_name", "area_ha", "plant_count"], order_by="idx asc"):
+		units.setdefault(u.pop("parent"), []).append(u)
+	unit_actions = _unit_changes().ACTIONS
 	for r in rows:
 		r["changes"] = frappe.parse_json(r["changes"]) or {}
 		r["payload"] = frappe.parse_json(r["payload"]) or {}
+		if r["action"] in unit_actions:
+			r.update({"crop": frappe.db.get_value("Production Unit", r["unit"], "crop"), "cycle_title": None,
+				"units": units.get(r["name"], [])})
+			continue
 		c = frappe.db.get_value(CYCLE_DT, r["cycle"], ["crop", "unit", "title"], as_dict=True) or {}
 		r.update({"crop": c.get("crop"), "unit": c.get("unit"), "cycle_title": c.get("title")})
 	return rows

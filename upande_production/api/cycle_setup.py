@@ -4,7 +4,7 @@ import frappe
 from frappe import _
 
 from upande_production.api.envelope import as_dict, run
-from upande_production.production.logic import clear_block as clearing, cycle_requests, cycle_setup
+from upande_production.production.logic import clear_block as clearing, cycle_requests, cycle_setup, unit_changes
 from upande_production.production.logic.settings import crop_allowed, is_manager
 
 
@@ -77,9 +77,13 @@ def _gate_cycle(name):
 
 
 def _gate_request(name):
-	cycle = frappe.db.get_value(cycle_requests.DT, name, "cycle")
+	cycle, unit = frappe.db.get_value(cycle_requests.DT, name, ["cycle", "unit"]) or (None, None)
 	if cycle and frappe.db.exists("Production Crop Cycle", cycle):  # a request about a deleted cycle has no crop to gate on
 		_gate_cycle(cycle)
+	elif unit:  # a split or merge: its unit's section
+		crop = frappe.db.get_value("Production Unit", unit, "crop")
+		if crop and not crop_allowed(crop):
+			frappe.throw(_("You are not permitted to see this crop."), frappe.PermissionError)
 
 
 @frappe.whitelist(methods=["POST"])
@@ -168,3 +172,44 @@ def clear_block(unit, on_date, reason, note=None):
 	if is_manager():
 		return {"cleared": clearing.clear_block(unit, on_date, reason, note)}
 	return cycle_requests.request_clear(unit, on_date, reason, note)
+
+
+def _gate_unit_change(units, perm="create"):
+	"""Splits and merges are change requests: whoever may send one (supervisors, assistant managers, managers) may ask;
+	the units' sections must be theirs."""
+	frappe.has_permission(cycle_requests.DT, perm, throw=True)
+	for unit in units:
+		crop = frappe.db.get_value("Production Unit", unit, "crop")
+		if crop and not crop_allowed(crop):
+			frappe.throw(_("You are not permitted to see this crop."), frappe.PermissionError)
+
+
+@frappe.whitelist(methods=["POST"])
+@run
+def unit_change_info(unit):
+	"""What the Split and Merge dialogs need: the unit's area, plants, child units and open cycles, the units it could
+	merge with (same section, farm, type and parent), the tolerance and any split or merge already waiting on it."""
+	frappe.has_permission("Production Unit", "read", throw=True)
+	_gate_unit_change([unit], "read")
+	return unit_changes.info(unit)
+
+
+@frappe.whitelist(methods=["POST"])
+@run
+def split_unit(unit, data):
+	"""Split a unit into new ones. data: results [{unit_name, area_ha, plant_count}] (two or more, adding up to the
+	unit's area and plants within the tolerance), effective_date, reason, cycles (reopen | proportional | move),
+	move_to (a new unit's name, for move) and children {child unit: new unit's name}. A manager's split applies at once
+	({request, units, retired, ...}); anyone else's waits for a manager ({request, pending: True})."""
+	_gate_unit_change([unit])
+	return unit_changes.split(unit, as_dict(data) or {})
+
+
+@frappe.whitelist(methods=["POST"])
+@run
+def merge_units(units, data):
+	"""Merge units (two or more, of one section, farm, type and parent) into one. data: unit_name, effective_date,
+	reason, cycles (reopen | move). A manager's merge applies at once; anyone else's waits for a manager."""
+	units = as_dict(units) or []
+	_gate_unit_change(units)
+	return unit_changes.merge(units, as_dict(data) or {})
