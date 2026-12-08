@@ -1,6 +1,6 @@
 """Casual labourers: the roster, daily targets and the KPIs built on approved work.
 
-Pay is per unit of work (qty x the operation's rate per unit) and is never touched here. A daily target
+Pay is worked out in Work Management and never touched here: production keeps no rates. A daily target
 is a yardstick: for one person, one operation and one day the approved quantity is compared with the
 target (the person's override, else the operation's default). A target applies only to work counted in
 the target's UOM, so quantities in different units are never added together.

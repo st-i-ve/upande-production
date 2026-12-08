@@ -55,7 +55,7 @@ import { sectionLayout } from "@/lib/properties";
 const BEDS_TABS = ["crops", "properties", "sampling"];
 
 /**
- * Operations (with their default rates) and protocols for the crop, laid out
+ * Operations (with their default daily targets) and protocols for the crop, laid out
  * like SCP's Spray Plan Settings: pill tabs in the toolbar, a short summary
  * row, then one card per section. Editing is for managers; everyone else
  * reads the same lists. A beds section has only the Crops and Crop properties
