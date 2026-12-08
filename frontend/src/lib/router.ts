@@ -65,6 +65,8 @@ export const VIEWS = [
   // Setup: the onboarding wizard / review of sections, crops and their properties (reached from
   // Settings; never in the sidebar).
   "setup",
+  // Add a crop: the crop setup wizard (any crop group's Setup, the desk workspace's "Add a crop" at #/crop-setup).
+  "crop-setup",
 ] as const;
 
 export type View = (typeof VIEWS)[number];
@@ -76,6 +78,9 @@ const KNOWN: ReadonlySet<string> = new Set<string>(VIEWS);
 export function isView(v: string): v is View {
   return KNOWN.has(v);
 }
+
+/** Views that belong to no crop group: `#/crop-setup` opens on the first crop group (App lands there). */
+const TOP_LEVEL: ReadonlySet<string> = new Set<View>(["crop-setup"]);
 
 /** Renamed views: old bookmarks / saved links keep working and are rewritten to the new route. */
 const LEGACY_VIEWS: Record<string, View> = { "value-adders": "casual-labourers" };
@@ -91,6 +96,7 @@ export interface Route {
 export function parseRoute(hash: string): Route {
   const raw = (hash || "").replace(/^#\/?/, "").split("?")[0];
   const [crop, view] = raw.split("/").filter(Boolean);
+  if (crop && !view && TOP_LEVEL.has(crop.toLowerCase())) return { crop: null, view: crop.toLowerCase() as View };
   const lower = (view || "").toLowerCase();
   const v = LEGACY_VIEWS[lower] ?? lower;
   return {
