@@ -102,6 +102,7 @@ const ICONS: Record<View, IconType> = {
   "bed-work-orders": Shovel,
   "block-changes": GitMerge,
   setup: Settings,
+  "crop-setup": Sprout,
 };
 
 /** Machines are farm-wide: every section's sidebar has them, bed sections included. */
@@ -143,6 +144,7 @@ export const VIEW_RULES: Record<View, ViewRule> = {
   allocations: { layouts: BOTH },
   scan: { layouts: BOTH },
   setup: { layouts: BOTH },
+  "crop-setup": { layouts: BOTH },
   // fields, always
   overview: { layouts: FIELDS },
   plan: { layouts: FIELDS },
@@ -214,7 +216,7 @@ const GROUPS: { label: string; views: View[] }[] = [
     views: ["forecast", "outlook", "block-forecast", "harvest-calendar", "picking-plan", "dry-matter", "dry-matter-monitoring", "dry-matter-tests"],
   },
   { label: "Machines", views: MACHINE_VIEWS },
-  { label: "Setup", views: ["settings"] },
+  { label: "Setup", views: ["settings", "crop-setup"] },
 ];
 
 const FLOWER_GROUPS: { label: string; views: View[] }[] = [
@@ -223,11 +225,12 @@ const FLOWER_GROUPS: { label: string; views: View[] }[] = [
   { label: "Planting and beds", views: ["greenhouses", "flower-cycles", "bed-work-orders", "block-changes", "farm-map"] },
   { label: "Planning and harvest", views: ["planting-calendars", "plan-form", "harvesting"] },
   { label: "Machines", views: MACHINE_VIEWS },
-  { label: "Setup", views: ["settings"] },
+  { label: "Setup", views: ["settings", "crop-setup"] },
 ];
 
-/** Views a layout lists only for a user who may manage (a beds section's Settings holds crop setup only). */
-const MANAGER_ONLY: Partial<Record<SectionLayout, View[]>> = { beds: ["settings"] };
+/** Views a layout lists only for a user who may manage (a beds section's Settings holds crop setup only; Add a crop
+ *  creates records only a manager may). */
+const MANAGER_ONLY: Partial<Record<SectionLayout, View[]>> = { fields: ["crop-setup"], beds: ["settings", "crop-setup"] };
 
 /** Icons a plug-in may name for its entries. */
 const PLUGIN_ICONS: Record<string, IconType> = {

@@ -138,6 +138,8 @@ export function viewLabel(
       return "Block Changes";
     case "setup":
       return "Setup";
+    case "crop-setup":
+      return "Add a crop";
   }
 }
 

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Lock, Plus, Wand2 } from "lucide-react";
+import { Lock, Plus, Sprout, Wand2 } from "lucide-react";
 import { CropPropertiesEditor } from "@/components/onboarding/CropPropertiesEditor";
 import { ForecastMethodsPanel } from "@/components/settings/ForecastMethodsPanel";
 import { SamplingSetup } from "@/components/sampling/SamplingSetup";
@@ -311,6 +311,11 @@ export function Settings() {
                 <Wand2 className="h-4 w-4" /> Setup wizard
               </ToolbarButton>
             )}
+            {canManage && (
+              <ToolbarButton onClick={() => (window.location.hash = routeHash(crop.crop_key, "crop-setup"))}>
+                <Sprout className="h-4 w-4" /> Add a crop
+              </ToolbarButton>
+            )}
           </>
         }
       >
@@ -410,6 +415,11 @@ export function Settings() {
                   <CardTitle>Crops</CardTitle>
                   <CardDescription>Every crop, under its crop category, with its sub-crops, the product item it is sold as and the unit its harvest is counted in.</CardDescription>
                 </CardHeading>
+                {canManage && (
+                  <Button size="sm" onClick={() => (window.location.hash = routeHash(crop.crop_key, "crop-setup"))}>
+                    <Sprout className="h-4 w-4" /> Add a crop
+                  </Button>
+                )}
               </CardHeaderRow>
               <CardContent>
                 <FieldCropsPanel

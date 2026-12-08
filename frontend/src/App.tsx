@@ -125,6 +125,8 @@ const loadOnboarding = () => import("@/pages/Onboarding").then((m) => ({ default
 CHUNKS.push(loadOnboarding);
 const Onboarding = lazy(loadOnboarding);
 
+const CropSetup = page(() => import("@/pages/CropSetup").then((m) => ({ default: m.CropSetup })));
+
 /** Reloads the bootstrap (and so the sidebar, sections and properties) after setup is saved. */
 const ReloadContext = createContext<() => void>(() => undefined);
 
@@ -172,6 +174,7 @@ const PAGES: Record<View, React.ComponentType> = {
   "bed-work-orders": BedWorkOrders,
   "block-changes": BlockChanges,
   setup: SetupPage,
+  "crop-setup": CropSetup,
 };
 
 /** Says why the workspace is empty, and what to do, in place of a blank page. */
@@ -240,6 +243,13 @@ export function App() {
     main = (
       <Suspense fallback={<PageSkeleton />}>
         <Onboarding boot={boot} onDone={state.reload} />
+      </Suspense>
+    );
+  } else if (boot && !boot.crops.length && route.view === "crop-setup") {
+    // No crop group yet, but the desk's "Add a crop" was followed: the wizard makes the first one.
+    main = (
+      <Suspense fallback={<PageSkeleton />}>
+        <CropSetup />
       </Suspense>
     );
   } else if (boot && !boot.crops.length) {

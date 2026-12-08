@@ -132,7 +132,8 @@ describe("view rules (one rule per view)", () => {
     expect(navForCrop(beds, [], null, { canManage: true }).flatMap((g) => g.items.map((i) => i.view))).toContain("settings");
     expect(navForCrop(beds, [], null, { canManage: true }).map((g) => g.label).at(-1)).toBe("Setup");
     expect(views(section())).toContain("settings");
-    expect(navForCrop(section(), [], null, { canManage: true })).toEqual(navForCrop(section()));
+    // a manager also gets Add a crop, last in Setup
+    expect(navForCrop(section(), [], null, { canManage: true }).flatMap((g) => g.items.map((i) => i.view))).toEqual([...views(section()), "crop-setup"]);
   });
 
   it("refuses an unknown view", () => {

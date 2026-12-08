@@ -278,7 +278,7 @@ function Segmented({ label, value, onChange, disabled }: { label: string; value:
   );
 }
 
-function SettingInput({ idPrefix, field, value, onChange, disabled }: { idPrefix: string; field: SettingField; value: unknown; onChange: (v: unknown) => void; disabled?: boolean }) {
+export function SettingInput({ idPrefix, field, value, onChange, disabled }: { idPrefix: string; field: SettingField; value: unknown; onChange: (v: unknown) => void; disabled?: boolean }) {
   const id = `set-${idPrefix}-${field.fieldname}`;
   if (field.fieldtype === "Check") {
     return (
@@ -329,7 +329,7 @@ function SettingInput({ idPrefix, field, value, onChange, disabled }: { idPrefix
   );
 }
 
-function TableEditor({ table, rows, onChange, disabled }: { table: SettingTable; rows: TableRow[]; onChange: (rows: TableRow[]) => void; disabled?: boolean }) {
+export function TableEditor({ table, rows, onChange, disabled }: { table: SettingTable; rows: TableRow[]; onChange: (rows: TableRow[]) => void; disabled?: boolean }) {
   const set = (i: number, c: TableColumn, v: unknown) => onChange(rows.map((r, j) => (j === i ? { ...r, [c.fieldname]: v } : r)));
   return (
     <div className="flex min-w-0 flex-col gap-2" data-testid={`table-${table.fieldname}`}>
