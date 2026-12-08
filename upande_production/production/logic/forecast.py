@@ -271,6 +271,7 @@ def plan_cycle(cyc, unit, crop: dict, v: dict, varieties: list[dict], on=None, t
 	uom = "Kg"
 	basis = []
 	weeks: dict = {}
+	tree_fallback = None
 	if method == PER_CUT:
 		plants = _plants(cyc, unit, v)
 		if not plants:
@@ -300,6 +301,12 @@ def plan_cycle(cyc, unit, crop: dict, v: dict, varieties: list[dict], on=None, t
 					weeks = {monday(s_start) + timedelta(weeks=i): total * x / sum(w) for i, x in enumerate(w)}
 					basis.append(f"spread over the picking plan from {s_start} ({s_weeks} weeks)")
 			else:
+				if tree_rows is not None:
+					# say why the model's figure is not used, so a model that answers for no block is never silent
+					why = (f"the tree model sizes block {code} at 0 kg" if hit else
+						f"the tree model has no block {code}" if code else "the unit has no block code for the tree model")
+					tree_fallback = why
+					basis.append(why)
 				plants = _plants(cyc, unit, v)
 				age = _age_years(cyc, start)
 				kg = kg_per_plant_at(v.get("yield_by_age"), age)
@@ -333,8 +340,11 @@ def plan_cycle(cyc, unit, crop: dict, v: dict, varieties: list[dict], on=None, t
 	if not weeks:
 		return {"method": method, "skip": "The method gives nothing to harvest (zero yield or no cut ahead)."}
 	season = min(weeks).isocalendar()[0]
-	return {"method": method, "total": round(sum(weeks.values()), 2), "weeks": weeks, "uom": uom, "season": season,
+	out = {"method": method, "total": round(sum(weeks.values()), 2), "weeks": weeks, "uom": uom, "season": season,
 		"basis": "; ".join(basis)}
+	if tree_fallback:
+		out["tree_fallback"] = tree_fallback
+	return out
 
 
 # ---------------------------------------------------------------- writing
@@ -417,8 +427,9 @@ def _tree_rows(section) -> dict:
 		from upande_production.api import avocadoapi
 
 		f = avocadoapi.overview(section=section)
-	except Exception:
+	except Exception as e:
 		frappe.local.message_log = []  # no block master or model settings: the trees' own curve is used
+		frappe.logger("upande_production").warning(f"forecast: the tree model for {section} did not run: {e}")
 		return {}
 	sched = {s["block"]: (s["start"], s["weeks"]) for s in (f.get("schedule") or {}).get("scheduled") or []}
 	return {r["block"]: (flt(r.get("expected_kg")), sched.get(r["block"])) for r in f.get("rows") or [] if r.get("block")}
@@ -432,7 +443,7 @@ def _newest_sample(cyc):
 def generate(crop=None, farm=None, unit=None, on=None) -> dict:
 	"""Write the forecasts of the cycles in scope (a section or field crop, a farm, a unit). Returns a summary:
 	{written, locked, skipped: [{cycle, unit, method, reason}], by_method: {method: total}}."""
-	summary = {"written": [], "locked": [], "skipped": [], "by_method": {}, "by_crop": {}}
+	summary = {"written": [], "locked": [], "skipped": [], "by_method": {}, "by_crop": {}, "tree_fallback": []}
 	crops, varieties, trees = {}, {}, {}
 	pairs = _cycles(crop, farm, unit)
 	# one block running several cycles (Hass and Fuerte) shares the tree model's block figure by plants
@@ -456,6 +467,8 @@ def generate(crop=None, farm=None, unit=None, on=None) -> dict:
 		if plan.get("skip"):
 			summary["skipped"].append({"cycle": cyc.name, "unit": cyc.unit, "method": plan["method"], "reason": plan["skip"]})
 			continue
+		if plan.get("tree_fallback"):
+			summary["tree_fallback"].append({"cycle": cyc.name, "unit": cyc.unit, "reason": plan["tree_fallback"]})
 		name, what = _write(cyc, u, plan)
 		summary[what].append(name)
 		if what == "written":

@@ -140,17 +140,18 @@ def regenerate(crop, farm=None, block=None):
 	if units is None:
 		s = F.generate(crop=crop)
 	else:
-		s = {"written": [], "locked": [], "skipped": [], "by_method": {}, "by_crop": {}}
+		s = {"written": [], "locked": [], "skipped": [], "by_method": {}, "by_crop": {}, "tree_fallback": []}
 		for u in units:
 			if not u:
 				continue
 			part = F.generate(crop=crop, unit=u)
-			for k in ("written", "locked", "skipped"):
+			for k in ("written", "locked", "skipped", "tree_fallback"):
 				s[k] += part[k]
 			for k in ("by_method", "by_crop"):
 				for m, q in part[k].items():
 					s[k][m] = round(s[k].get(m, 0) + q, 2)
-	return {"written": len(s["written"]), "locked": len(s["locked"]), "skipped": s["skipped"], "by_method": s["by_method"]}
+	return {"written": len(s["written"]), "locked": len(s["locked"]), "skipped": s["skipped"], "by_method": s["by_method"],
+		"tree_fallback": s["tree_fallback"]}
 
 
 def _week(r):

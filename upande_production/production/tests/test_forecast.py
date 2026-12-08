@@ -123,6 +123,38 @@ class TestPlanCycle(unittest.TestCase):
 		self.assertEqual(p["total"], 900)
 		self.assertEqual(len(p["weeks"]), 3)
 
+	def test_tree_model_fallback_says_why(self):
+		# Regression (Mutara, 2026-12): the block master held only retired codes, the model answered with no
+		# block and every cycle fell back to the age curve without a word.
+		v = {"yield_by_age": [{"age_years": 0, "kg_per_plant": 0}, {"age_years": 4, "kg_per_plant": 40}],
+			"harvest_pattern": F.CONTINUOUS, "harvest_window_weeks": 2}
+		crop = {"forecast_method": F.TREE, "tree_yield_model": 1}
+		cyc = _cyc(plant_count=10, planting_date=str(MON - timedelta(days=int(365.25 * 5))))
+		old_codes = {"PH1-B1": (900, None)}
+		p = F.plan_cycle(cyc, {"avocado_block_code": "PH1-AV1B1"}, crop, v, [v], on=self.ON, tree_rows=old_codes)
+		self.assertEqual(p["total"], 400)  # the curve
+		self.assertEqual(p["tree_fallback"], "the tree model has no block PH1-AV1B1")
+		self.assertIn("the tree model has no block PH1-AV1B1", p["basis"])
+		p = F.plan_cycle(cyc, {}, crop, v, [v], on=self.ON, tree_rows={})
+		self.assertEqual(p["tree_fallback"], "the unit has no block code for the tree model")
+		p = F.plan_cycle(cyc, {"avocado_block_code": "B0"}, crop, v, [v], on=self.ON, tree_rows={"B0": (0, None)})
+		self.assertEqual(p["tree_fallback"], "the tree model sizes block B0 at 0 kg")
+		# the model's figure used: no fallback reported
+		p = F.plan_cycle(cyc, {"avocado_block_code": "PH1-B1"}, crop, v, [v], on=self.ON, tree_rows=old_codes)
+		self.assertEqual(p["total"], 900)
+		self.assertNotIn("tree_fallback", p)
+
+	def test_block_coverage_names_live_units_the_model_cannot_size(self):
+		from upande_production.api.avocadoapi import block_coverage
+
+		units = [{"name": "PH1-AV1B1", "avocado_block_code": "PH1-AV1B1"}, {"name": "Pivot Avo", "avocado_block_code": None},
+			{"name": "Old", "avocado_block_code": "PH1-B1"}]
+		issues = block_coverage(units, ["PH1-B1"], "Avocado Yield Block")
+		self.assertEqual([(i["unit"], i["issue"]) for i in issues],
+			[("PH1-AV1B1", "no block master row"), ("Pivot Avo", "no block code")])
+		self.assertIn("Avocado Yield Block has no live row PH1-AV1B1", issues[0]["detail"])
+		self.assertEqual(block_coverage(units[2:], ["PH1-B1"]), [])
+
 	def test_sample_replaces_the_norm(self):
 		v = {"expected_yield_per_ha": 30000}
 		crop = {"forecast_method": F.PER_HA}
