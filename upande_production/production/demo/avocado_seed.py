@@ -389,63 +389,19 @@ def mirror_harvests():
 	return made, len(stale)
 
 
-def _early_weeks():
-	"""Early-crop estimate per block spread over its pick weeks the way the picks were weighted."""
-	out = {}
-	for block, est in DEMO["early_estimates"].items():
-		parts = DEMO["history"][block][(DEMO["season"], "Early")]
-		d0, d1 = getdate(parts[1]), getdate(parts[2])
-		n = DEMO["harvest"]["picks"]
-		span = (d1 - d0).days
-		weights = [1 + 0.6 * (1 - abs(i - (n - 1) / 2) / ((n - 1) / 2)) for i in range(n)]
-		tot = sum(weights)
-		wk = {}
-		for i in range(n):
-			day = add_days(d0, round(span * i / (n - 1)))
-			ws = str(add_days(day, -getdate(day).weekday()))
-			wk[ws] = wk.get(ws, 0.0) + est * weights[i] / tot
-		out[block] = wk
-	return out
-
-
-def _late_weeks(f):
-	"""The Season Outlook timeline's forecast, split per block (same spread as weekly_spread)."""
-	from upande_production.api import avocadoapi
-	out = {}
-	for s in f["schedule"]["scheduled"]:
-		weights = avocadoapi._pick_weights(s["weeks"])
-		tot = sum(weights)
-		wk = out.setdefault(s["block"], {})
-		for i, w in enumerate(weights):
-			ws = str(add_days(getdate(s["start"]), i * 7))
-			wk[ws] = wk.get(ws, 0.0) + s["expected_kg"] * w / tot
-	return out
-
-
 def mirror_forecast():
-	"""Weekly Avocado forecast (early estimate in its pick weeks, late crop from the outlook
-	schedule) into one Crop Forecast per block for the season. Returns {week: kg}."""
-	from upande_production.api import avocadoapi
-	f = avocadoapi.overview(price_per_kg=DEMO["price_per_kg"])
-	early, late = _early_weeks(), _late_weeks(f)
+	"""The avocado forecast is the real generator's (logic/forecast.py, the crops' forecast methods: the avocado crop's
+	Tree model). Returns the avocado section's {week: kg} over the unlocked generated forecasts."""
+	from upande_production.api.avocado_model import load_model
+	from upande_production.production.logic import forecast
+
+	section = load_model()["crop"]
+	forecast.generate(crop=section)
 	total = {}
-	for block in DEMO["history"]:
-		unit = real_blocks.avocado_unit(block)
-		if not unit:
-			continue
-		weeks = {}
-		for src in (early.get(block, {}), late.get(block, {})):
-			for ws, kg in src.items():
-				weeks[ws] = weeks.get(ws, 0.0) + kg
-		name = frappe.db.exists("Crop Forecast", {"unit": unit, "season": DEMO["season"]})
-		doc = frappe.get_doc("Crop Forecast", name) if name else frappe.new_doc("Crop Forecast")
-		doc.update({"unit": unit, "crop": "Avocado", "cycle": _unit_cycle(unit), "season": DEMO["season"],
-					"source": "Manual", "uom": "Kg"})
-		doc.set("weeks", [])
-		for ws in sorted(weeks):
-			doc.append("weeks", {"week_start": ws, "expected_qty": round(weeks[ws], 1)})
-			total[ws] = total.get(ws, 0.0) + round(weeks[ws], 1)
-		doc.save(ignore_permissions=True)
+	for ws, q in frappe.db.sql("""select w.week_start, sum(w.expected_qty) from `tabCrop Forecast Week` w
+			join `tabCrop Forecast` f on f.name = w.parent where f.crop = %s and f.source = 'Model' group by w.week_start""",
+			section):
+		total[str(ws)] = round(flt(q), 1)
 	return total
 
 

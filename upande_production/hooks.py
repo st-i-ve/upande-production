@@ -261,6 +261,8 @@ scheduler_events = {
 	# connected to Work Management: read back what WM did with recent plans' tasks (read-only; pages also read on load)
 	"cron": {
 		"*/30 * * * *": ["upande_production.production.logic.wm_bridge.scheduled_refresh"],
+		# Monday morning: regenerate every unlocked forecast from the crops' forecast methods
+		"0 5 * * 1": ["upande_production.production.logic.forecast.weekly_regenerate"],
 	},
 	"daily": [
 		"upande_production.production.logic.stages.refresh_all_open",
