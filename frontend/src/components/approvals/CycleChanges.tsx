@@ -8,6 +8,9 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { changeLines } from "@/lib/cycle-changes";
+import { CARRY_LABELS, SplitUnitDialog } from "@/components/blocks/SplitUnitDialog";
+import { MergeUnitsDialog } from "@/components/blocks/MergeUnitsDialog";
+import { ha, qty } from "@/lib/format";
 import {
   approveCycleChange,
   listCycleChanges,
@@ -15,11 +18,57 @@ import {
   resubmitCycleChange,
   sendBackCycleChange,
   withdrawCycleChange,
+  isUnitChange,
   type CycleChangeRequest,
+  type UnitChangeRow,
 } from "@/lib/cycle-setup-api";
 import { isError } from "@/lib/frappe";
 
 const STALE = /changed since/i;
+
+const sources = (r: CycleChangeRequest) => (r.units ?? []).filter((u) => u.role === "Source");
+const results = (r: CycleChangeRequest) => (r.units ?? []).filter((u) => u.role === "Result");
+
+/** What the request is about, for titles: the cycle, or the unit(s) a split or merge changes. */
+function subject(r: CycleChangeRequest): string {
+  if (r.action === "Merge units") return sources(r).map((u) => u.unit_name).join(" + ") || (r.unit ?? "units");
+  if (isUnitChange(r) || r.action === "Clear block") return r.payload?.unit ?? r.unit ?? "unit";
+  return r.cycle ?? "cycle";
+}
+
+const size = (u: UnitChangeRow) => `${ha(u.area_ha)} ha${u.plant_count ? ` · ${qty(u.plant_count)} plants` : ""}`;
+
+/** A split or merge: the old units, the new ones (linked once applied) and how the cycles go across. */
+function UnitChangeBody({ r }: { r: CycleChangeRequest }) {
+  const carry = r.payload?.cycles;
+  const kids = Object.entries(r.payload?.children ?? {});
+  return (
+    <div className="flex flex-col gap-1 text-[13px] text-[var(--sd-ink)]" data-testid={`unit-change-${r.name}`}>
+      <p>
+        <span className="text-[var(--sd-muted)]">From:</span> {sources(r).map((u) => `${u.unit_name} (${size(u)})`).join(", ")}
+      </p>
+      <p>
+        <span className="text-[var(--sd-muted)]">Into:</span> {results(r).map((u) => `${u.unit_name} (${size(u)})`).join(", ")}
+      </p>
+      {r.effective_date && (
+        <p>
+          <span className="text-[var(--sd-muted)]">Takes effect:</span> {r.effective_date}
+        </p>
+      )}
+      {carry && (
+        <p>
+          <span className="text-[var(--sd-muted)]">Running cycles:</span>{" "}
+          {carry === "move" && r.payload?.move_to ? `moved to ${r.payload.move_to}` : (CARRY_LABELS[carry]?.title ?? carry).toLowerCase()}
+        </p>
+      )}
+      {kids.length > 0 && (
+        <p>
+          <span className="text-[var(--sd-muted)]">Units inside:</span> {kids.map(([k, v]) => `${k} → ${v}`).join(", ")}
+        </p>
+      )}
+    </div>
+  );
+}
 
 /** Asks for the note the requester will read. */
 function NoteDialog({
@@ -94,6 +143,7 @@ export function CycleChanges({
   const [stale, setStale] = useState<Record<string, string>>({});
   const [anyway, setAnyway] = useState<Record<string, boolean>>({});
   const [amend, setAmend] = useState<CycleChangeRequest | null>(null);
+  const [unitAmend, setUnitAmend] = useState<CycleChangeRequest | null>(null);
   const [note, setNote] = useState<{ row: CycleChangeRequest; kind: "back" | "reject" } | null>(null);
 
   const load = useCallback(async () => {
@@ -122,7 +172,7 @@ export function CycleChanges({
   }
 
   const approve = (row: CycleChangeRequest) =>
-    act(row, () => approveCycleChange(row.name, stale[row.name] && anyway[row.name] ? 1 : 0), row.action === "Delete" ? `Cycle ${row.cycle} deleted.` : row.action === "Clear block" ? `${row.payload?.unit ?? "Block"} cleared.` : `Change to ${row.cycle} applied.`);
+    act(row, () => approveCycleChange(row.name, stale[row.name] && anyway[row.name] ? 1 : 0), row.action === "Delete" ? `Cycle ${row.cycle} deleted.` : row.action === "Clear block" ? `${row.payload?.unit ?? "Block"} cleared.` : row.action === "Split unit" ? `${subject(row)} split.` : row.action === "Merge units" ? `${subject(row)} merged.` : `Change to ${row.cycle} applied.`);
 
   async function confirmNote(text: string) {
     if (!note) return;
@@ -147,9 +197,9 @@ export function CycleChanges({
     return (
       <div className="flex flex-col items-center gap-2 rounded-[var(--sd-radius-lg)] bg-[var(--sd-card)] px-6 py-14 text-center shadow-[var(--sd-shadow-1)]">
         <CheckCircle2 className="h-7 w-7 text-[var(--sd-quiet)]" />
-        <h2 className="text-[15px] font-semibold text-[var(--sd-ink)]">No cycle changes</h2>
+        <h2 className="text-[15px] font-semibold text-[var(--sd-ink)]">No cycle or unit changes</h2>
         <p className="max-w-sm text-[13px] text-[var(--sd-muted)]">
-          {isManager ? "When someone asks to change or delete a cycle, the request lands here." : "Changes you ask for on a cycle are listed here with their answer."}
+          {isManager ? "When someone asks to change or delete a cycle, or to split or merge a unit, the request lands here." : "Changes you ask for on a cycle or a unit are listed here with their answer."}
         </p>
       </div>
     );
@@ -172,6 +222,8 @@ export function CycleChanges({
                 <h3 className="text-[15px] font-semibold text-[var(--sd-ink)]">
                   {r.action === "Clear block" ? (
                     <>Clear block {r.payload?.unit ?? r.unit}</>
+                  ) : isUnitChange(r) ? (
+                    <>{r.action === "Split unit" ? "Split" : "Merge"} {subject(r)}</>
                   ) : (
                     <>
                       {r.action === "Delete" ? "Delete" : "Change"} {r.cycle}
@@ -183,7 +235,9 @@ export function CycleChanges({
               </div>
               <span className="rounded-full bg-[var(--sd-chip)] px-2 py-0.5 text-[11.5px] text-[var(--sd-muted)]">{r.status}</span>
             </header>
-            {r.action === "Clear block" ? (
+            {isUnitChange(r) ? (
+              <UnitChangeBody r={r} />
+            ) : r.action === "Clear block" ? (
               <ul className="text-[13px] text-[var(--sd-ink)]">
                 <li><span className="text-[var(--sd-muted)]">Block:</span> {r.payload?.unit}</li>
                 <li><span className="text-[var(--sd-muted)]">Cleared on:</span> {r.payload?.on_date}</li>
@@ -242,6 +296,10 @@ export function CycleChanges({
                   <Button disabled={wait} onClick={() => onEdit?.(r)}>
                     Edit &amp; resubmit
                   </Button>
+                ) : isUnitChange(r) ? (
+                  <Button disabled={wait} onClick={() => setUnitAmend(r)}>
+                    Edit &amp; resubmit
+                  </Button>
                 ) : (
                   <Button disabled={wait} onClick={() => setAmend(r)}>
                     Resubmit
@@ -254,7 +312,7 @@ export function CycleChanges({
       })}
       {amend && (
         <NoteDialog
-          title={`Resubmit the delete request for ${amend.cycle}`}
+          title={`Resubmit the ${amend.action === "Clear block" ? "clear" : "delete"} request for ${subject(amend)}`}
           description="Change the reason if it needs it. A manager decides again."
           label="Reason for deleting"
           initial={amend.reason ?? ""}
@@ -267,9 +325,34 @@ export function CycleChanges({
           }}
         />
       )}
+      {unitAmend && unitAmend.action === "Split unit" && (
+        <SplitUnitDialog
+          unit={unitAmend.unit ?? sources(unitAmend)[0]?.unit_name ?? ""}
+          isManager={false}
+          request={unitAmend}
+          onClose={() => setUnitAmend(null)}
+          onDone={() => {
+            onChanged();
+            void load();
+          }}
+        />
+      )}
+      {unitAmend && unitAmend.action === "Merge units" && (
+        <MergeUnitsDialog
+          unit={unitAmend.unit ?? sources(unitAmend)[0]?.unit_name ?? ""}
+          isManager={false}
+          request={unitAmend}
+          onClose={() => setUnitAmend(null)}
+          onDone={() => {
+            onChanged();
+            void load();
+          }}
+        />
+      )}
       {note && (
         <NoteDialog
-          title={note.kind === "back" ? `Send back the change to ${note.row.cycle}` : `Reject the change to ${note.row.cycle}`}
+          title={note.kind === "back" ? `Send back the change to ${subject(note.row)}` : `Reject the change to ${subject(note.row)}`}
+          description={isUnitChange(note.row) ? "The requester reads this note. The units stay as they are." : undefined}
           confirm={note.kind === "back" ? "Send back" : "Reject"}
           draftKey={`change-${note.kind}:${note.row.name}`}
           busy={busy.has(note.row.name)}

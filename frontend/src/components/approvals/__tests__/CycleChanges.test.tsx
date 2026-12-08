@@ -130,4 +130,51 @@ describe("CycleChanges", () => {
     expect(within(card).getByRole("button", { name: "Send back" })).toBeInTheDocument();
     expect(within(card).getByRole("button", { name: "Reject" })).toBeInTheDocument();
   });
+
+  const split = (over: Partial<CycleChangeRequest> = {}) =>
+    row("CCR-9", {
+      cycle: null, action: "Split unit", unit: "PH1-B1", cycle_title: null, changes: {}, reason: "New line", effective_date: "2026-12-01",
+      payload: { cycles: "move", move_to: "PH1-B1b", children: {} } as never,
+      units: [
+        { role: "Source", unit: "PH1-B1", unit_name: "PH1-B1", area_ha: 6, plant_count: 600 },
+        { role: "Result", unit: null, unit_name: "PH1-B1a", area_ha: 4, plant_count: 400 },
+        { role: "Result", unit: null, unit_name: "PH1-B1b", area_ha: 2, plant_count: 200 },
+      ],
+      ...over,
+    });
+
+  it("shows a unit split with its old and new units and approves it", async () => {
+    vi.mocked(setup.listCycleChanges).mockResolvedValue({ rows: [split()] });
+    show(true);
+    const card = await screen.findByTestId("cycle-change-CCR-9");
+    expect(within(card).getByText("Split PH1-B1")).toBeInTheDocument();
+    const body = within(card).getByTestId("unit-change-CCR-9");
+    expect(body).toHaveTextContent("PH1-B1 (6.0 ha · 600 plants)");
+    expect(body).toHaveTextContent("PH1-B1a (4.0 ha · 400 plants), PH1-B1b (2.0 ha · 200 plants)");
+    expect(body).toHaveTextContent("moved to PH1-B1b");
+    fireEvent.click(within(card).getByRole("button", { name: "Approve" }));
+    await waitFor(() => expect(setup.approveCycleChange).toHaveBeenCalledWith("CCR-9", 0));
+  });
+
+  it("titles a merge by its units", async () => {
+    vi.mocked(setup.listCycleChanges).mockResolvedValue({
+      rows: [split({ action: "Merge units", payload: { cycles: "reopen", move_to: null, children: {} } as never, units: [
+        { role: "Source", unit: "B1", unit_name: "B1", area_ha: 2, plant_count: 0 },
+        { role: "Source", unit: "B2", unit_name: "B2", area_ha: 3, plant_count: 0 },
+        { role: "Result", unit: null, unit_name: "B12", area_ha: 5, plant_count: 0 },
+      ] })],
+    });
+    show(true);
+    const card = await screen.findByTestId("cycle-change-CCR-9");
+    expect(within(card).getByText("Merge B1 + B2")).toBeInTheDocument();
+    expect(within(card).getByTestId("unit-change-CCR-9")).toHaveTextContent("close and reopen");
+  });
+
+  it("a sent-back split opens the split dialog to resubmit", async () => {
+    vi.mocked(setup.listCycleChanges).mockResolvedValue({ rows: [split({ status: "Sent Back", review_note: "Use the survey" })] });
+    show(false);
+    const card = await screen.findByTestId("cycle-change-CCR-9");
+    fireEvent.click(within(card).getByRole("button", { name: /Edit & resubmit/ }));
+    expect(await screen.findByRole("heading", { name: "Split PH1-B1" })).toBeInTheDocument();
+  });
 });
