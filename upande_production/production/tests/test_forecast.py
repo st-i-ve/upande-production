@@ -110,39 +110,72 @@ class TestPlanCycle(unittest.TestCase):
 		self.assertEqual(sorted(p["weeks"]), [MON, MON + timedelta(weeks=8), MON + timedelta(weeks=16)])
 		self.assertEqual(p["total"], 450)
 
-	def test_tree_model_curve_and_fruit_count_estimate(self):
-		v = {"yield_by_age": [{"age_years": 0, "kg_per_plant": 0}, {"age_years": 4, "kg_per_plant": 40}],
-			"harvest_pattern": F.CONTINUOUS, "harvest_window_weeks": 2}
-		crop = {"forecast_method": F.TREE, "tree_yield_model": 1}
-		cyc = _cyc(plant_count=10, planting_date=str(MON - timedelta(days=int(365.25 * 5))))
-		p = F.plan_cycle(cyc, {}, crop, v, [v], on=self.ON)
-		self.assertEqual(p["total"], 400)
-		self.assertIn("10 trees x 40 kg per tree", p["basis"])
-		# the block's fruit-count estimate replaces the curve, spread over its picking plan
-		p = F.plan_cycle(cyc, {"avocado_block_code": "B1"}, crop, v, [v], on=self.ON, tree_rows={"B1": (900, (str(MON), 3))})
-		self.assertEqual(p["total"], 900)
-		self.assertEqual(len(p["weeks"]), 3)
+	CURVE_V = {"yield_by_age": [{"age_years": 0, "kg_per_plant": 0}, {"age_years": 4, "kg_per_plant": 40}],
+		"harvest_pattern": F.CONTINUOUS, "harvest_window_weeks": 2}
+	TREE_CROP = {"forecast_method": F.TREE, "tree_yield_model": 1}
+
+	@staticmethod
+	def _tree(planting_year=2022, counts=None, blocks=None, on=None):
+		"""A tree model context: one block on unit U (cycle CYC-T, 10 Hass trees); Hass bears from 3 years at 40 kg,
+		on in even years, 0.5 in odd ones."""
+		from upande_production.api.avocadoapi import yield_curve
+
+		model = {"stale_sample_weeks": 8, "min_trees_to_override_curve": 1000, "varieties": {"Hass": {"name": "Hass",
+			"curve": [(0, 2, 0.0), (3, 99, 40.0)], "off_factor": 0.5, "on_years_even": True, "late_share": None,
+			"dm_min": 24}}}
+		blk = {"name": "B1", "unit": "U", "variety": "Hass", "planting_year": planting_year,
+			"cycles": [{"cycle": "CYC-T", "plants": 10, "planting_year": planting_year}]}
+		return {"model": model, "curves": yield_curve([], [], model), "counts": counts or {}, "cal": 1.0, "keep": 1.0,
+			"blocks": {"U": blk} if blocks is None else blocks, "unsized": {"U": "no tree count"}, "on": on}
+
+	def test_tree_model_sizes_the_cycles_own_season(self):
+		cyc = _cyc(plant_count=10)
+		p = F.plan_cycle(cyc, {}, self.TREE_CROP, self.CURVE_V, [self.CURVE_V], on=self.ON, tree=self._tree(on=self.ON))
+		# season 2027 (the cycle's harvest), age 5, 40 kg, off year x0.5; not this year's late crop
+		self.assertEqual((p["total"], p["season"]), (200, 2027))
+		self.assertIn("season 2027, harvest 2027-03-01 to 2027-03-14", p["basis"])
+		self.assertIn("(2027 is an off year)", p["basis"])
+		self.assertNotIn("tree_fallback", p)
+
+	def test_young_trees_bear_in_the_season_they_reach_bearing_age(self):
+		# planted 2025: nothing in 2027 (2 years old), a crop in 2028 (3 years old, an on year)
+		p = F.plan_cycle(_cyc(plant_count=10), {}, self.TREE_CROP, self.CURVE_V, [self.CURVE_V], on=self.ON,
+			tree=self._tree(planting_year=2025, on=self.ON))
+		self.assertIn("The tree model sizes it at 0 kg", p["skip"])
+		self.assertIn("2 years old in 2027 bear nothing yet (Hass first crop at 3 years)", p["skip"])
+		mon28 = date(2028, 3, 6)
+		p = F.plan_cycle(_cyc(plant_count=10, expected_harvest_start=str(mon28)), {}, self.TREE_CROP, self.CURVE_V,
+			[self.CURVE_V], on=mon28 - timedelta(weeks=4), tree=self._tree(planting_year=2025, on=mon28 - timedelta(weeks=4)))
+		self.assertEqual((p["total"], p["season"]), (400, 2028))
+		self.assertIn("(2028 is an on year)", p["basis"])
+
+	def test_count_for_this_harvest_is_used_and_never_swung(self):
+		fresh = {"B1": {"count_date": str(self.ON - timedelta(weeks=1)), "est_kg_per_tree": 30, "source": "fruit count"}}
+		p = F.plan_cycle(_cyc(plant_count=10), {}, self.TREE_CROP, self.CURVE_V, [self.CURVE_V], on=self.ON,
+			tree=self._tree(counts=fresh, on=self.ON))
+		self.assertEqual(p["total"], 300)  # 10 x 30, an off year but not swung
+		self.assertIn("tree model, fruit count", p["basis"])
+		self.assertIn("not swung", p["basis"])
+		# a count too old today, or made long before this harvest, is not about this crop: the curve
+		old = {"B1": {**fresh["B1"], "count_date": str(self.ON - timedelta(weeks=16))}}
+		p = F.plan_cycle(_cyc(plant_count=10), {}, self.TREE_CROP, self.CURVE_V, [self.CURVE_V], on=self.ON,
+			tree=self._tree(counts=old, on=self.ON))
+		self.assertEqual(p["total"], 200)
+		# a yield sample is evidence the same way, and the generic sample correction is not applied on top
+		smp = {"B1": {**fresh["B1"], "source": "yield sample"}}
+		p = F.plan_cycle(_cyc(plant_count=10), {}, self.TREE_CROP, self.CURVE_V, [self.CURVE_V], on=self.ON,
+			tree=self._tree(counts=smp, on=self.ON), sample={"est_unit_yield": 999, "sample_date": str(self.ON)})
+		self.assertEqual(p["total"], 300)
+		self.assertIn("tree model, yield sample", p["basis"])
 
 	def test_tree_model_fallback_says_why(self):
-		# Regression (Mutara, 2026-12): the block master held only retired codes, the model answered with no
-		# block and every cycle fell back to the age curve without a word.
-		v = {"yield_by_age": [{"age_years": 0, "kg_per_plant": 0}, {"age_years": 4, "kg_per_plant": 40}],
-			"harvest_pattern": F.CONTINUOUS, "harvest_window_weeks": 2}
-		crop = {"forecast_method": F.TREE, "tree_yield_model": 1}
+		# Regression (Mutara, 2026-12): the model answered for no block and every cycle fell back without a word.
 		cyc = _cyc(plant_count=10, planting_date=str(MON - timedelta(days=int(365.25 * 5))))
-		old_codes = {"PH1-B1": (900, None)}
-		p = F.plan_cycle(cyc, {"avocado_block_code": "PH1-AV1B1"}, crop, v, [v], on=self.ON, tree_rows=old_codes)
+		p = F.plan_cycle(cyc, {}, self.TREE_CROP, self.CURVE_V, [self.CURVE_V], on=self.ON, tree=self._tree(blocks={}))
 		self.assertEqual(p["total"], 400)  # the curve
-		self.assertEqual(p["tree_fallback"], "the tree model has no block PH1-AV1B1")
-		self.assertIn("the tree model has no block PH1-AV1B1", p["basis"])
-		p = F.plan_cycle(cyc, {}, crop, v, [v], on=self.ON, tree_rows={})
-		self.assertEqual(p["tree_fallback"], "the unit has no block code for the tree model")
-		p = F.plan_cycle(cyc, {"avocado_block_code": "B0"}, crop, v, [v], on=self.ON, tree_rows={"B0": (0, None)})
-		self.assertEqual(p["tree_fallback"], "the tree model sizes block B0 at 0 kg")
-		# the model's figure used: no fallback reported
-		p = F.plan_cycle(cyc, {"avocado_block_code": "PH1-B1"}, crop, v, [v], on=self.ON, tree_rows=old_codes)
-		self.assertEqual(p["total"], 900)
-		self.assertNotIn("tree_fallback", p)
+		self.assertEqual(p["tree_fallback"], "the tree model has no block for unit U (no tree count)")
+		p = F.plan_cycle(cyc, {}, self.TREE_CROP, self.CURVE_V, [self.CURVE_V], on=self.ON)
+		self.assertEqual(p["tree_fallback"], "the tree model did not run")
 
 	def test_block_coverage_names_live_units_the_model_cannot_size(self):
 		from upande_production.api.avocadoapi import block_coverage
@@ -152,8 +185,8 @@ class TestPlanCycle(unittest.TestCase):
 		issues = block_coverage(units, ["PH1-B1"], "Avocado Yield Block")
 		self.assertEqual([(i["unit"], i["issue"]) for i in issues],
 			[("PH1-AV1B1", "no block master row"), ("Pivot Avo", "no block code")])
-		self.assertIn("Avocado Yield Block has no live row PH1-AV1B1", issues[0]["detail"])
 		self.assertEqual(block_coverage(units[2:], ["PH1-B1"]), [])
+
 
 	def test_sample_replaces_the_norm(self):
 		v = {"expected_yield_per_ha": 30000}

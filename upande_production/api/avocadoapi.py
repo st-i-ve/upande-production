@@ -464,6 +464,62 @@ def blocks_from_units(units, cycles, masters=None, model=None, on_date=None, sou
 	return blocks, unsized
 
 
+def season_estimate(model, curves, variety, trees, planting_year, season, harvest_start, harvest_end=None,
+					count=None, on_date=None, cal=1.0, keep=1.0):
+	"""Kilograms one planting (a cycle's trees) delivers in the season it is harvested, or None when it cannot be
+	sized (no planting year, or no yield-by-age table for the variety).
+
+	The season and period are the cycle's own (`season`, harvest_start..harvest_end), never "this year's late
+	crop". Evidence, strongest first:
+	  1. a fruit count or yield sample on the block, made for this harvest: not older than stale_sample_weeks
+	     today, and taken at most stale_sample_weeks before the harvest opens (and not after it closes). Used as
+	     counted: never swung for the on/off year, because it is this season's fruit.
+	  2. the yield-by-age table at the trees' age in that season, swung by the variety's on/off-year factor.
+	     Trees too young to bear in that season give 0 kg, and say so.
+	Both carry the estate's calibration factor and the drop deduction, as the late-crop model does.
+	Returns {kg, kg_per_tree, trees, age, evidence, season, basis}.
+	"""
+	today = getdate(on_date or nowdate())
+	hs = getdate(harvest_start)
+	he = getdate(harvest_end) if harvest_end else hs
+	period = f"season {season}, harvest {hs}" + (f" to {he}" if he != hs else "")
+	trees = flt(trees)
+	age = _age(planting_year, hs)
+	stale = cint(model.get("stale_sample_weeks"))
+	extra = (f" x{cal:.2f} calibration" if abs(flt(cal) - 1) > 0.005 else "") + \
+		(f" x{keep:.2f} after drop" if abs(flt(keep) - 1) > 0.005 else "")
+	if count and flt(count.get("est_kg_per_tree")) and count.get("count_date"):
+		cd = getdate(count["count_date"])
+		if (today - cd).days / 7.0 <= stale and (hs - cd).days / 7.0 <= stale and cd <= he:
+			ev = count.get("source") or "fruit count"
+			per = flt(count["est_kg_per_tree"]) * cal * keep
+			return {"kg": per * trees, "kg_per_tree": per, "trees": trees, "age": age, "evidence": ev,
+					"season": season,
+					"basis": f"{period}: {ev} of {cd}, {flt(count['est_kg_per_tree']):g} kg per tree{extra} x "
+							 f"{trees:g} trees (a count of this season's fruit: not swung for the on/off year)"}
+	if age is None:
+		return None
+	vname, curve = curve_for(curves, model, variety)
+	if not curve:
+		return None
+	per, _cb = kg_per_tree(curve, age)
+	if per <= 0:
+		first = bearing_age(model, variety)
+		return {"kg": 0.0, "kg_per_tree": 0.0, "trees": trees, "age": age, "evidence": "age curve",
+				"season": season,
+				"basis": f"{period}: {trees:g} trees {age} years old in {season} bear nothing yet"
+						 + (f" ({vname} first crop at {first} years)" if first is not None else "")}
+	bvar = variety_for(model, variety)
+	swing = biennial_factor(season, bvar)
+	kg_tree = per * swing * cal * keep
+	on = is_on_year(season, bvar)
+	swing_note = "" if on is None else (f" x{swing:g} ({season} is an off year)" if not on else f" ({season} is an on year)")
+	return {"kg": kg_tree * trees, "kg_per_tree": kg_tree, "trees": trees, "age": age, "evidence": "age curve",
+			"season": season,
+			"basis": f"{period}: {trees:g} trees x {per:g} kg per tree at {age} years ({vname} yield by age, "
+					 f"whole year){swing_note}{extra}"}
+
+
 def _implied_density(spacing):
 	"""Trees per hectare implied by an "8m x 5m" style spacing string."""
 	if not spacing:

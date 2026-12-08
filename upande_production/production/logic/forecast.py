@@ -2,8 +2,10 @@
 
 Methods are named by their arithmetic, never by a crop:
 
-* Tree model   plants x kg per plant for the trees' age (the variety's yield-by-age table), replaced by the tree
-               model's fruit-count estimate where the block has one (api/avocadoapi late crop estimate)
+* Tree model   the tree model's estimate for the season the cycle harvests (api/avocadoapi season_estimate): a
+               fruit count or yield sample made for that harvest, else the cycle's trees x kg per tree at their age
+               in that season, swung for the on/off year. Without the model: plants x the yield-by-age table at
+               the trees' age.
 * Per hectare  cycle area x the variety's expected yield per ha
 * Per plant    plants x the variety's expected yield per plant
 * Per cut      plants x yield per cut, at the variety's cut weeks (its flush table, else flushes x weeks between cuts)
@@ -245,15 +247,37 @@ def _plants(cyc, unit, v) -> float:
 	return 0.0
 
 
+def _tree_estimate(tree, cyc, unit, v, start, window):
+	"""(estimate | None, why) of the tree model for one cycle's harvest season (see avocadoapi.season_estimate).
+	`tree` is the section's context from tree_context()."""
+	from upande_production.api import avocadoapi
+
+	blk = tree["blocks"].get(cyc.get("unit"))
+	if not blk:
+		why = tree["unsized"].get(cyc.get("unit"))
+		return None, f"the tree model has no block for unit {cyc.get('unit')}" + (f" ({why})" if why else "")
+	part = next((p for p in blk.get("cycles") or [] if p["cycle"] == cyc.get("name")), None)
+	trees = (part or {}).get("plants") or cint(cyc.get("plant_count")) or _plants(cyc, unit, v)
+	year = (part or {}).get("planting_year") or (getdate(cyc["planting_date"]).year if cyc.get("planting_date") else None) \
+		or blk.get("planting_year")
+	end = start + timedelta(weeks=window) - timedelta(days=1)
+	est = avocadoapi.season_estimate(tree["model"], tree["curves"], cyc.get("variety") or blk.get("variety"), trees,
+		year, start.year, start, end, count=tree["counts"].get(blk["name"]), on_date=tree.get("on"),
+		cal=tree.get("cal", 1.0), keep=tree.get("keep", 1.0))
+	if est is None:
+		return None, f"the tree model cannot size block {blk['name']} (no planting year or yield-by-age table)"
+	return est, None
+
+
 def _age_years(cyc, on: date) -> float:
 	planted = cyc.get("planting_date") or cyc.get("start_date")
 	return max((on - getdate(planted)).days / 365.25, 0.0) if planted else 0.0
 
 
-def plan_cycle(cyc, unit, crop: dict, v: dict, varieties: list[dict], on=None, tree_rows=None, sample=None) -> dict:
+def plan_cycle(cyc, unit, crop: dict, v: dict, varieties: list[dict], on=None, tree=None, sample=None) -> dict:
 	"""{method, total, weeks {monday: qty}, uom, season, basis} for one cycle, or {method, skip: reason}.
 
-	`tree_rows` {block code: (expected_kg, schedule)} from the tree model; `sample` the newest yield sample
+	`tree` the section's tree model context (tree_context) for the Tree model; `sample` the newest yield sample
 	({est_unit_yield, sample_date}) when the crop lets samples correct the forecast."""
 	on = getdate(on or today())
 	method = method_for(crop, v, varieties)
@@ -288,30 +312,22 @@ def plan_cycle(cyc, unit, crop: dict, v: dict, varieties: list[dict], on=None, t
 		basis.append(f"{plants:g} plants x yield per cut over {len(weeks)} cut(s)")
 	else:
 		if method == TREE:
-			code = unit.get("avocado_block_code")
-			hit = (tree_rows or {}).get(code) if code else None
-			if hit and flt(hit[0]) > 0:
-				total = flt(hit[0]) * flt(cyc.get("_share") or 1)
-				basis.append(f"tree model estimate for block {code} (fruit counts, yield by age)")
-				if hit[1]:
-					s_start, s_weeks = hit[1]
-					from upande_production.api.avocadoapi import _pick_weights
-
-					w = _pick_weights(cint(s_weeks) or 1)
-					weeks = {monday(s_start) + timedelta(weeks=i): total * x / sum(w) for i, x in enumerate(w)}
-					basis.append(f"spread over the picking plan from {s_start} ({s_weeks} weeks)")
+			est, why = _tree_estimate(tree, cyc, unit, v, start, window) if tree else (None, "the tree model did not run")
+			if est is not None:
+				total = flt(est["kg"])
+				basis.append(f"tree model, {est['evidence']}: {est['basis']}")
+				if est["evidence"] == "yield sample":
+					sample = None  # already the evidence: not applied twice
+				if total <= 0:
+					return {"method": method, "skip": f"The tree model sizes it at 0 kg: {est['basis']}."}
 			else:
-				if tree_rows is not None:
-					# say why the model's figure is not used, so a model that answers for no block is never silent
-					why = (f"the tree model sizes block {code} at 0 kg" if hit else
-						f"the tree model has no block {code}" if code else "the unit has no block code for the tree model")
-					tree_fallback = why
-					basis.append(why)
+				tree_fallback = why
+				basis.append(why)
 				plants = _plants(cyc, unit, v)
 				age = _age_years(cyc, start)
 				kg = kg_per_plant_at(v.get("yield_by_age"), age)
 				total = plants * kg
-				basis.append(f"{plants:g} trees x {kg:g} kg per tree at {age:.1f} years")
+				basis.append(f"season {start.year}: {plants:g} trees x {kg:g} kg per tree at {age:.1f} years")
 		elif method == PER_HA:
 			area = flt(cyc.get("area_ha")) or flt(unit.get("area_ha"))
 			if not area:
@@ -421,18 +437,31 @@ def _cycles(crop=None, farm=None, unit=None):
 	return out
 
 
-def _tree_rows(section) -> dict:
-	"""{block code: (expected kg, (schedule start, weeks) | None)} from the tree model, {} when it cannot run."""
+def tree_context(section, on=None) -> dict | None:
+	"""The tree model's inputs for one section, read once per run: model, blocks by unit (from the Production Units
+	and their cycles), curves, per-tree evidence, calibration; None when the model cannot run (logged)."""
 	try:
-		from upande_production.api import avocadoapi
+		from upande_production.api import avocado_model, avocadoapi
 
-		f = avocadoapi.overview(section=section)
+		with avocado_model.scope(section):
+			model = avocado_model.load_model(section)
+			blocks, _source, unsized = avocadoapi._read_blocks(["to_infill"], with_unsized=True)
+			names = {b["name"] for b in blocks}
+			history = avocadoapi._history()
+			return {
+				"model": model,
+				"blocks": {b.get("unit") or b["name"]: b for b in blocks},
+				"unsized": {u["unit"]: u["issue"] for u in unsized if u.get("unit")},
+				"curves": avocadoapi.yield_curve(avocadoapi._harvest_rows(names), blocks, model),
+				"counts": avocadoapi._latest_counts(),
+				"cal": avocadoapi.season_calibration(avocadoapi._calibration_seasons(history))["factor"],
+				"keep": avocadoapi._keep(avocadoapi.DEFAULT_DROP_PCT),
+				"on": on,
+			}
 	except Exception as e:
-		frappe.local.message_log = []  # no block master or model settings: the trees' own curve is used
+		frappe.local.message_log = []  # no model settings: the trees' own curve is used
 		frappe.logger("upande_production").warning(f"forecast: the tree model for {section} did not run: {e}")
-		return {}
-	sched = {s["block"]: (s["start"], s["weeks"]) for s in (f.get("schedule") or {}).get("scheduled") or []}
-	return {r["block"]: (flt(r.get("expected_kg")), sched.get(r["block"])) for r in f.get("rows") or [] if r.get("block")}
+		return None
 
 
 def _newest_sample(cyc):
@@ -446,24 +475,19 @@ def generate(crop=None, farm=None, unit=None, on=None) -> dict:
 	summary = {"written": [], "locked": [], "skipped": [], "by_method": {}, "by_crop": {}, "tree_fallback": []}
 	crops, varieties, trees = {}, {}, {}
 	pairs = _cycles(crop, farm, unit)
-	# one block running several cycles (Hass and Fuerte) shares the tree model's block figure by plants
-	plants_on_unit: dict = {}
-	for cyc, _u in pairs:
-		plants_on_unit[cyc.unit] = plants_on_unit.get(cyc.unit, 0) + (cint(cyc.plant_count) or 1)
 	for cyc, u in pairs:
 		if cyc.field_crop not in crops:
 			crops[cyc.field_crop] = crop_config(cyc.field_crop)
 			varieties[cyc.field_crop] = crop_varieties(cyc.field_crop)
 		c = crops[cyc.field_crop]
 		v = variety_for(cyc, varieties[cyc.field_crop])
-		tree_rows = None
+		tree = None
 		if method_for(c, v, varieties[cyc.field_crop]) == TREE:
 			if cyc.crop not in trees:
-				trees[cyc.crop] = _tree_rows(cyc.crop)
-			tree_rows = trees[cyc.crop]
-			cyc["_share"] = (cint(cyc.plant_count) or 1) / plants_on_unit[cyc.unit]
+				trees[cyc.crop] = tree_context(cyc.crop, on)
+			tree = trees[cyc.crop]
 		sample = _newest_sample(cyc) if cint(c.get("forecast_samples_correct")) else None
-		plan = plan_cycle(cyc, u, c, v, varieties[cyc.field_crop], on=on, tree_rows=tree_rows, sample=sample)
+		plan = plan_cycle(cyc, u, c, v, varieties[cyc.field_crop], on=on, tree=tree, sample=sample)
 		if plan.get("skip"):
 			summary["skipped"].append({"cycle": cyc.name, "unit": cyc.unit, "method": plan["method"], "reason": plan["skip"]})
 			continue
