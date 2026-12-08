@@ -22,9 +22,11 @@ then syncs fixtures and customisations and runs after_sync. So:
   sampling row from its dry_matter_method), logged the same way. Then the role table
   (production/setup/role_sections.py) is seeded once.
 
-* before_install also takes over what upande_summer_flowers owned (take_over_from_upande_summer_flowers);
-  after_sync runs the patches that need this app's doctypes (AFTER_SYNC_PATCHES: the Field Activity merge,
-  retire_crop_type, the flower protocol links).
+* before_install also takes over what upande_summer_flowers owned (take_over_from_upande_summer_flowers) and notes
+  the site's DocPerm rows of the doctypes it already has; after_sync runs the patches that need this app's
+  doctypes (AFTER_SYNC_PATCHES: the Field Activity merge, retire_crop_type, the flower protocol links), grants
+  those DocPerm rows back, then both after_sync and after_migrate grant the roles this app needs ADDITIVELY and
+  make / complete the approval workflows (setup_permissions_and_workflows). No permission row is ever removed.
 * before_app_uninstall: uninstalling upande_summer_flowers or upande_agriculture runs the take-over first.
 
 Nothing here creates client records: no companies, farms, sections, varieties, warehouses or users.
@@ -47,6 +49,7 @@ AFTER_SYNC_PATCHES = INSTALL_PATCHES[3:]
 
 
 def before_install():
+	preserve_site_perms()
 	for path in INSTALL_PATCHES:
 		if path not in AFTER_SYNC_PATCHES:
 			frappe.get_attr(path + ".execute")()
@@ -72,6 +75,7 @@ def after_sync():
 	tours.sync_form_tours()
 	setup_unit_types()
 	setup_crop_properties()
+	setup_permissions_and_workflows()
 
 
 def after_migrate():
@@ -81,6 +85,7 @@ def after_migrate():
 	setup_unit_types()
 	setup_crop_properties()
 	setup_labour_connection()
+	setup_permissions_and_workflows()
 
 
 def setup_labour_connection():
@@ -140,10 +145,33 @@ def setup_crop_properties():
 		frappe.log_error(title="upande_production: role sections setup")
 
 
+def preserve_site_perms():
+	"""install-app imports this app's DocTypes with reset_permissions: note the DocPerm rows of those the site
+	already has (Crop Cycle, Greenhouse ... from upande_agriculture), for after_sync to grant back."""
+	from upande_production.production.setup import ownership, permissions
+
+	frappe.flags.upande_production_perms = permissions.snapshot(ownership.shipped()["DocType"])
+
+
 def run_after_sync_patches():
 	"""The patches.txt entries that need this app's doctypes: install-app marks them done without running them."""
 	for path in AFTER_SYNC_PATCHES:
 		frappe.get_attr(path + ".execute")()
+
+
+def setup_permissions_and_workflows():
+	"""Additive role grants (production/setup/permissions.py) and the approval workflows: made when missing, the
+	plan workflow's missing states and transitions added (plan_workflow.ensure). Logged, never raised."""
+	frappe.db.savepoint("upande_perms_workflows")
+	try:
+		from upande_production.production.setup import permissions, workflows
+
+		permissions.restore(frappe.flags.pop("upande_production_perms", None) or {})
+		permissions.ensure_all()
+		workflows.ensure_all()
+	except Exception:
+		frappe.db.rollback(save_point="upande_perms_workflows")
+		frappe.log_error(title="upande_production: permissions and workflows setup")
 
 
 def before_app_uninstall(app_name):
