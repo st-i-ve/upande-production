@@ -1,10 +1,21 @@
-"""Harvest app endpoints (containers scanned to a team, closed into a Harvest Batch -> Harvesting stock entry).
+"""Harvest app endpoints. Harvest is DATA ENTRY; scanning is a post-harvest app's add-on.
+
+Entry (the default, always on): per block, running cycle and day the supervisor enters the number of containers
+(crates, buckets, bunches ...) of a crop harvested in containers, or the weighed quantity of any other crop, in total
+or per picker, optionally for a team: `record_harvest_entry` (and `record_weighed_harvest`, kept for the current
+app). `get_entry_options` / `get_blocks(mode="entry")` list what can be entered. Each entry posts a Harvest Batch ->
+"Harvesting" stock entry, a Production Harvest and, with built-in labour, picker work drafts (logic/harvest.py).
+
+Scanning (scan_crate, scan_crates_bulk, mark_ready_for_collection, lookup_crate_for_fix, update_crate_block,
+bulk_create_crates) runs only when a post-harvest app is installed (hook `production_post_harvest`,
+logic/post_harvest.py); the app may take any of them over. Without one they answer
+{"error": "Scanning needs the post-harvest module ...", "needs_post_harvest": true}. `get_session_info` says which:
+`harvest_mode` "entry" or "scan".
 
 The app speaks of crates; a crate here is any harvest container (Crate, Bucket, Bunch, Bag: the crop's
 "Harvested in containers" setting). Endpoint names and response keys keep the crate wording; the
 responses also carry `container` (the UOM, None for a weighed crop), `content_per_container`,
-`harvest_uom`, `containers` and `estimated_qty`, so an app can say "bunches" or "buckets". A weighed crop
-(no container) records its quantity with `record_weighed_harvest`.
+`harvest_uom`, `containers` and `estimated_qty`, so an app can say "bunches" or "buckets".
 
 Ported from the avocado harvest app's server scripts (`upande_avocado.<fn>`): same function names,
 same parameters (JSON body or form), same response shapes. The app only swaps the method prefix to
@@ -12,17 +23,18 @@ same parameters (JSON body or form), same response shapes. The app only swaps th
 (with a 4xx status where the script set one), never an exception, so the app's `call()` throws it.
 
 Mapping: farm -> Farm; section -> a pivot (group Production Unit) or, for crops without pivots, the
-crop itself ("Avocado"); block -> a leaf Production Unit of a crop that harvests in crates; team ->
-Harvest Team (the app's `team_id` parameter is the team *number*, a team's document name also works);
-crate -> Harvest Crate; Crate Allocation -> Harvest Crate Scan. After "mark ready" the crates are
-`Batched` (they count as collected: this app does not collect or receive).
+crop itself ("Avocado"); block -> a leaf Production Unit; team -> Harvest Team (the app's `team_id` parameter is the
+team *number*, a team's document name also works); crate -> Harvest Crate; Crate Allocation -> Harvest Crate Scan.
+After "mark ready" the crates are `Batched` (they count as collected: this app does not collect or receive).
 """
+
+import functools
 
 import frappe
 from frappe.utils import add_days, flt, now_datetime, today
 
 from upande_production.mobile import access
-from upande_production.production.logic import containers, field_crops, harvest as H
+from upande_production.production.logic import containers, field_crops, harvest as H, post_harvest
 from upande_production.production.logic.analytics import running_cycles
 
 CRATE_SCAN = "Harvest Crate Scan"
@@ -35,6 +47,26 @@ def _err(msg, status=None):
 	if status:
 		frappe.local.response["http_status_code"] = status
 	return {"error": str(msg)}
+
+
+def _scanning(fn):
+	"""A scan endpoint: refused ({error, needs_post_harvest}) without a post-harvest app; with one, the app's own
+	handler of the same name when it offers one, else production's built-in scan flow (logic/post_harvest.py)."""
+	name = fn.__name__
+
+	@functools.wraps(fn)
+	def wrapper(*args, **kw):
+		if not post_harvest.installed():
+			return {**_err(post_harvest.NEEDS_POST_HARVEST), "needs_post_harvest": True}
+		own = post_harvest.handler(name)
+		if own:
+			try:
+				return own(*args, **kw)
+			except Exception as e:
+				return _fail(name, e)
+		return fn(*args, **kw)
+
+	return wrapper
 
 
 def _s(v) -> str:
@@ -105,8 +137,9 @@ def _period(period: str):
 def _container_keys(section, field_crop=None, sub_crop=None) -> dict:
 	"""{container, container_label, content_per_container, harvest_uom, weighed} for a section or a block's crop."""
 	c = containers.of(section, field_crop, sub_crop)
+	# a crop not harvested in containers (entry mode) enters its weighed quantity too
 	return {"container": c["container"], "container_label": containers.label(c["container"]),
-		"content_per_container": c["content"], "harvest_uom": c["uom"], "weighed": bool(c["harvested"] and not c["container"])}
+		"content_per_container": c["content"], "harvest_uom": c["uom"], "weighed": not c["container"]}
 
 
 def _batch_keys(batch) -> dict:
@@ -118,15 +151,23 @@ def _batch_keys(batch) -> dict:
 
 # ---------------------------------------------------------------- farm / section / block
 
-def _crate_units(farm=None, crop=None):
-	"""Leaf Production Units of crops harvested in containers (not retired), with their section and current item."""
+def _entry_crops() -> list[str]:
+	"""Enabled Production Sections whose blocks run crop cycles: every one of them can enter a harvest."""
+	return frappe.get_all("Production Section", filters={"enabled": 1, "uses_crop_cycles": 1}, pluck="name",
+		order_by="sort_order, crop_name")
+
+
+def _crate_units(farm=None, crop=None, mode=None):
+	"""Leaf Production Units (not retired) of crops harvested in containers, or with mode "entry" of every crop that
+	runs cycles, with their section and current item."""
 	if crop:
 		# The crop's name or its crop_key ("Avocado" / "avocado"), resolved to the stored name: the
 		# database matches case-insensitively, the list check below does not.
 		crop = (frappe.db.get_value("Production Section", crop, "name")
 			or frappe.db.get_value("Production Section", {"crop_key": crop}, "name") or crop)
-	crops = [crop] if crop else H.crate_crops()
-	crops = [c for c in crops if c in H.crate_crops()]
+	allowed = _entry_crops() if mode == "entry" else H.crate_crops()
+	crops = [crop] if crop else allowed
+	crops = [c for c in crops if c in allowed]
 	if not crops:
 		return []
 	filters = {"crop": ("in", crops), "is_group": 0, "status": ("!=", "Retired")}
@@ -138,10 +179,10 @@ def _crate_units(farm=None, crop=None):
 
 
 @frappe.whitelist()
-def get_farms(**kw):
-	"""[{name, farm_name, farm_code}] - farms that have blocks to harvest."""
+def get_farms(mode=None, **kw):
+	"""[{name, farm_name, farm_code}] - farms that have blocks to harvest (mode "entry": of every crop)."""
 	try:
-		farms = sorted({u.farm for u in _crate_units() if u.farm})
+		farms = sorted({u.farm for u in _crate_units(mode=_s(mode) or None) if u.farm})
 		rows = frappe.get_all("Farm", filters={"name": ("in", farms or [""])},
 			fields=["name", "farm_name", "abbreviation"], order_by="farm_name asc")
 		return [{"name": r.name, "farm_name": r.farm_name or r.name, "farm_code": r.abbreviation or r.name} for r in rows]
@@ -162,13 +203,13 @@ def get_crops(**kw):
 
 
 @frappe.whitelist()
-def get_sections(farm=None, crop=None, **kw):
+def get_sections(farm=None, crop=None, mode=None, **kw):
 	"""[{name, label, crop}] - a pivot (group unit) holding blocks, or the crop itself when its
 	blocks sit directly under the farm (avocado)."""
 	try:
 		farm_name = H.resolve_farm(farm)
 		out, seen = [], set()
-		for u in _crate_units(farm_name, _s(crop) or None):
+		for u in _crate_units(farm_name, _s(crop) or None, _s(mode) or None):
 			if u.parent_production_unit:
 				key, label = u.parent_production_unit, u.parent_production_unit
 			else:
@@ -182,8 +223,9 @@ def get_sections(farm=None, crop=None, **kw):
 
 
 @frappe.whitelist()
-def get_blocks(farm=None, section=None, crop=None, **kw):
-	"""[{name, label, ...}] - blocks of the farm (and section / crop when given). Only crates crops.
+def get_blocks(farm=None, section=None, crop=None, mode=None, **kw):
+	"""[{name, label, ...}] - blocks of the farm (and section / crop when given). Crops harvested in containers, or
+	with mode "entry" every crop that runs cycles (`weighed` true: enter the quantity, else the containers).
 	Extra keys beyond name/label: crop, section, item, cost_center."""
 	try:
 		farm_name = H.resolve_farm(farm)
@@ -194,7 +236,7 @@ def get_blocks(farm=None, section=None, crop=None, **kw):
 		multi = {}
 		units_of = field_crops.with_units()
 		out = []
-		for u in _crate_units(farm_name, _s(crop) or None):
+		for u in _crate_units(farm_name, _s(crop) or None, _s(mode) or None):
 			sec = u.parent_production_unit or u.crop
 			if section and sec != section:
 				continue
@@ -292,7 +334,7 @@ def get_harvesting_state(block=None, **kw):
 			"status": c.status, "allocated_at": str(c.allocated_at) if c.allocated_at else None}
 			for c in crates if c.status in H.OPEN_STATUSES]
 		batches = frappe.get_all("Harvest Batch", filters={"unit": block, "docstatus": 1, "creation": (">=", _today_start())},
-			fields=["name", "stock_entry", "status", "team", "creation", "crate_count", "estimated_kg", "field_crop", "sub_crop", "uom", "container"], order_by="creation desc")
+			fields=["name", "stock_entry", "status", "team", "creation", "crate_count", "estimated_kg", "field_crop", "sub_crop", "uom", "container", "entry_mode", "weighed_qty"], order_by="creation desc")
 		return {
 			"totals": {"total": len(crates), "filling": sum(c.status == "Filling" for c in crates),
 				"full": sum(c.status == "Full" for c in crates), "in_transit": 0, "batches": len(batches),
@@ -301,7 +343,8 @@ def get_harvesting_state(block=None, **kw):
 			"batches": [{"batch_id": b.name, "delivery_note": b.stock_entry, "status": b.status, "team_id": b.team,
 				"creation": str(b.creation), "stock_entry": b.stock_entry, "crates": b.crate_count,
 				"estimated_kg": b.estimated_kg, "field_crop": b.field_crop, "sub_crop": b.sub_crop, "uom": b.uom or "Kg",
-				"container": b.container, "containers": b.crate_count, "estimated_qty": b.estimated_kg} for b in batches],
+				"container": b.container, "containers": b.crate_count, "estimated_qty": b.estimated_kg,
+				"entry_mode": b.entry_mode or "Entry", "weighed_qty": b.weighed_qty or 0} for b in batches],
 			"not_collected": not_collected,
 		}
 	except Exception as e:
@@ -340,6 +383,7 @@ def _check_scan_inputs(block, harvestor, cycle=None):
 
 
 @frappe.whitelist()
+@_scanning
 def scan_crate(crate_id=None, team_id=None, block=None, harvestor=None, cycle=None, **kw):
 	"""{crate_id, status:'Filling', team_id, allocation}. `harvestor` (Employee) optional."""
 	try:
@@ -364,6 +408,7 @@ def scan_crate(crate_id=None, team_id=None, block=None, harvestor=None, cycle=No
 
 
 @frappe.whitelist()
+@_scanning
 def scan_crates_bulk(crate_ids=None, team_id=None, block=None, harvestor=None, cycle=None, **kw):
 	"""{results:[{crate_id, ok, error, allocation?}], ok_count, fail_count, team_id}.
 	`harvestor` (Employee) optional: the picker credited with all the crates in this call."""
@@ -403,6 +448,7 @@ def scan_crates_bulk(crate_ids=None, team_id=None, block=None, harvestor=None, c
 
 
 @frappe.whitelist()
+@_scanning
 def mark_ready_for_collection(block=None, team_id=None, warehouse=None, cycle=None, **kw):
 	"""Close the team's open crates for the block into a Harvest Batch and post the Harvesting stock entry.
 	{team_id, team_number, resolved_team, block, crate_count, crates_marked, + batch, stock_entry, item,
@@ -437,33 +483,112 @@ def mark_ready_for_collection(block=None, team_id=None, warehouse=None, cycle=No
 		return _fail("mark_ready_for_collection", e)
 
 
+def _batch_response(batch, team=None, block=None) -> dict:
+	"""What mark_ready_for_collection, record_weighed_harvest and record_harvest_entry answer with."""
+	return {"team_id": team, "team_number": frappe.db.get_value("Harvest Team", team, "team_number") if team else None,
+		"resolved_team": team, "block": block or batch.unit, "crate_count": batch.crate_count,
+		"crates_marked": [], "batch": batch.name, "stock_entry": batch.stock_entry, "item": batch.item,
+		"estimated_kg": batch.estimated_kg, "avg_kg_per_crate": batch.avg_kg_per_crate, "field_crop": batch.field_crop,
+		"sub_crop": batch.get("sub_crop"), "uom": batch.uom or "Kg", "production_harvest": batch.production_harvest,
+		"warehouse": batch.warehouse, "cycle": batch.cycle, "harvest_date": str(batch.harvest_date),
+		"entry_mode": batch.entry_mode,
+		"pickers": [{"harvestor": r.harvestor, "harvestor_name": r.harvestor_name, "containers": r.containers or 0,
+			"qty": r.qty or 0} for r in batch.crates],
+		"work": frappe.get_all("Casual Labour Work", filters={"harvest_batch": batch.name}, pluck="name"),
+		**_batch_keys(batch)}
+
+
+def _can_record() -> bool:
+	return frappe.has_permission("Harvest Batch", "create")
+
+
+def _optional_team(team_id):
+	"""(team name or None, error or None) from the app's optional team number."""
+	if not _s(team_id):
+		return None, None
+	team = _team(team_id)
+	return (team, None) if team else (None, f"Team {_s(team_id)} not found")
+
+
+@frappe.whitelist()
+def record_harvest_entry(block=None, cycle=None, harvest_date=None, containers=None, qty=None, rows=None, team_id=None,
+		harvestor=None, warehouse=None, **kw):
+	"""Record a harvest by entry (the default way; no scanning). For the block and the running `cycle` picked (default
+	the newest) on `harvest_date` (default today): `containers` (a crop harvested in containers) or `qty` (weighed, in
+	the crop's harvest unit), or `rows` [{harvestor, containers | qty}] per picker. A total with no picker goes to
+	`harvestor`, else is shared over the team (`team_id`, optional), else is nobody's work.
+	{batch, stock_entry, production_harvest, estimated_qty, containers, weighed_qty, container, uom, pickers[], work[], ...}"""
+	try:
+		_begin()
+		block = _s(block)
+		if not block:
+			return _err("block is required")
+		if not _can_record():
+			return _err("Not permitted to record a harvest", 403)
+		team, bad = _optional_team(team_id)
+		if bad:
+			return _err(bad)
+		batch = H.record_entry(block, cycle=_s(cycle) or None, harvest_date=_s(harvest_date) or None,
+			containers_count=containers if containers not in (None, "") else None,
+			qty=flt(qty) if qty not in (None, "") else None,
+			rows=[dict(r) for r in _list(rows)] if rows else None, team=team,
+			harvestor=_s(harvestor) or None, warehouse=_s(warehouse) or None)
+		return _batch_response(batch, team, block)
+	except Exception as e:
+		return _fail("record_harvest_entry", e)
+
+
 @frappe.whitelist()
 def record_weighed_harvest(block=None, team_id=None, qty=None, rows=None, harvestor=None, warehouse=None, cycle=None, **kw):
 	"""A weighed harvest (a crop with no container): post `qty` (credited to `harvestor`, else shared over the team)
-	or `rows` [{harvestor, qty}] as a Harvest Batch. Same response as mark_ready_for_collection."""
+	or `rows` [{harvestor, qty}] as a Harvest Batch. Same response as mark_ready_for_collection. The team is
+	optional; record_harvest_entry is the general form."""
 	try:
 		_begin()
-		block, team_number = _s(block), _s(team_id)
-		if not block or not team_number:
-			return _err("block and team_id are required")
-		if not _can_scan():
+		block = _s(block)
+		if not block:
+			return _err("block is required")
+		if not _can_record():
 			return _err("Not permitted to record a harvest", 403)
-		team = _team(team_number)
-		if not team:
-			return _err(f"Team {team_number} not found")
+		team, bad = _optional_team(team_id)
+		if bad:
+			return _err(bad)
 		batch = H.close_weighed(team, block, qty=flt(qty) if qty not in (None, "") else None,
 			rows=[frappe._dict(r) for r in _list(rows)] if rows else None, warehouse=_s(warehouse) or None,
 			cycle=_s(cycle) or None, harvestor=_s(harvestor) or None)
-		return {"team_id": team, "team_number": frappe.db.get_value("Harvest Team", team, "team_number"),
-			"resolved_team": team, "block": block, "crate_count": 0, "crates_marked": [],
-			"batch": batch.name, "stock_entry": batch.stock_entry, "item": batch.item,
-			"estimated_kg": batch.estimated_kg, "avg_kg_per_crate": 0, "field_crop": batch.field_crop,
-			"sub_crop": batch.get("sub_crop"), "uom": batch.uom or "Kg", "production_harvest": batch.production_harvest,
-			"warehouse": batch.warehouse,
-			"work": frappe.get_all("Casual Labour Work", filters={"harvest_batch": batch.name}, pluck="name"),
-			**_batch_keys(batch)}
+		return _batch_response(batch, team, block)
 	except Exception as e:
 		return _fail("record_weighed_harvest", e)
+
+
+@frappe.whitelist()
+def get_entry_options(block=None, **kw):
+	"""What the entry screen needs for a block: {harvest_mode, scanning, blocks[] (the block's running cycles, each with
+	its container or weighed, content and unit), teams[] {team_id, team_number, label, members[]}, stores, default_store}.
+	Without `block`: {harvest_mode, scanning, teams}."""
+	try:
+		block = _s(block)
+		teams = []
+		for t in frappe.get_all("Harvest Team", fields=["name", "team_number", "unit", "team_leader"], order_by="team_number asc"):
+			members = [{"employee_code": m.employee, "name": m.employee_name or m.employee} for m in frappe.get_all(
+				"Harvest Team Member", filters={"parent": t.name, "parenttype": "Harvest Team"},
+				fields=["employee", "employee_name"], order_by="idx asc") if m.employee]
+			teams.append({"team_id": t.name, "team_number": t.team_number, "block": t.unit, "members": members,
+				"label": f"Team {t.team_number}"})
+		out = {"harvest_mode": post_harvest.mode(), "scanning": post_harvest.installed(), "teams": teams}
+		if not block:
+			return out
+		row = frappe.db.get_value("Production Unit", block, ["farm", "company"], as_dict=True)
+		if not row:
+			return _err(f"Block {block} not found", 404)
+		farm = frappe.db.get_value("Farm", row.farm, "farm_name") if row.farm else None
+		out["blocks"] = [b for b in get_blocks(farm=row.farm or farm or "", mode="entry") if isinstance(b, dict) and b.get("name") == block]
+		out["teams"] = sorted(teams, key=lambda t: (t["block"] != block, str(t["team_number"])))
+		stores = get_stores(block=block)
+		out.update({"stores": stores.get("data", []), "default_store": stores.get("default", "")})
+		return out
+	except Exception as e:
+		return _fail("get_entry_options", e)
 
 
 @frappe.whitelist()
@@ -534,6 +659,7 @@ def get_session_info(**kw):
 		return {"user": user, "full_name": frappe.db.get_value("User", user, "full_name") or user,
 			"roles": frappe.get_roles(user), "is_loading_clerk": False, "is_packhouse_receiver": False,
 			"is_farm_manager": _is_manager(), "capabilities": access.capabilities(user),
+			"harvest_mode": post_harvest.mode(), "scanning": post_harvest.installed(),
 			"employee": frappe.db.get_value("Employee", {"user_id": user, "status": "Active"}, "name")}
 	except Exception as e:
 		return _fail("get_session_info", e)
@@ -644,6 +770,7 @@ def farm_manager_report(period=None, **kw):
 
 
 @frappe.whitelist()
+@_scanning
 def lookup_crate_for_fix(crate_id=None, **kw):
 	"""{crate_id, doc_name, block, status, team_id, team_number, leader_name, allocated_at, batch_id} - the crate's latest scan."""
 	try:
@@ -669,6 +796,7 @@ def lookup_crate_for_fix(crate_id=None, **kw):
 
 
 @frappe.whitelist()
+@_scanning
 def update_crate_block(crate_id=None, new_block=None, **kw):
 	"""{ok, crate_id, old_block, new_block, changed_by}. Managers only; a crate already closed into a
 	batch cannot move (cancel the batch first)."""
@@ -696,6 +824,7 @@ def update_crate_block(crate_id=None, new_block=None, **kw):
 
 
 @frappe.whitelist()
+@_scanning
 def bulk_create_crates(count=None, farm=None, prefix=None, width=None, **kw):
 	"""{created, first, last, crate_ids}. Ids are PREFIX-00001...; prefix defaults to <farm abbr>-CR."""
 	try:

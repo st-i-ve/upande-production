@@ -1,17 +1,22 @@
-"""Field harvesting: containers scanned to a team, closed into a Harvest Batch, posted as stock.
+"""Field harvesting: data entry per block, cycle and day, posted as a Harvest Batch and stock.
 
-A crop is harvested into containers (Crate, Bucket, Bunch, Bag: logic/containers.py) or weighed. A Harvest
-Batch (submittable) closes one team's open containers for one block, or records a weighed quantity per
-picker. Submitting it, in the same transaction, posts
+Harvest is DATA ENTRY. Per block (and the running cycle picked) and day a supervisor on the phone or a clerk on the
+desk enters what was picked: the number of containers for a crop harvested in containers (Crate, Bucket, Bunch, Bag:
+logic/containers.py), else the weighed quantity, in total or per picker, optionally for a team (`record_entry`).
+Scanning containers to a team and closing them into a batch (`close_batch`) is an add-on of a post-harvest app
+(logic/post_harvest.py): without one it is refused.
+
+A Harvest Batch (submittable) carries either. Submitting it, in the same transaction, posts
 
 * a Stock Entry of type "Harvesting" (Material Receipt) in the crop's harvest unit at the *estimate*:
   containers x content per container (or the weighed quantity), into the harvest warehouse, on the
   block's cost centre;
 * a Production Harvest for the block (the generic harvest record: Overview, Forecast, Block Costs);
-* Casual Labour Work drafts per picker (qty = containers in the container's unit, or the weighed
-  quantity in the harvest unit; Pending approval);
+* Casual Labour Work drafts per picker, with built-in labour only (qty = containers in the container's unit, or the
+  weighed quantity in the harvest unit; Pending approval);
 * for a crop with the tree yield model, an Avocado Harvest Log row (the tree-model pages still read that
-  doctype; to be retired once they read Production Harvest).
+  doctype; to be retired once they read Production Harvest);
+* and, with a post-harvest app, its own packhouse linking (on_harvest_batch_submit).
 
 The crate names (crate_count, avg_kg_per_crate, harvests_in_crates ...) are kept for the mobile app and old
 records; they mean containers.
@@ -24,7 +29,7 @@ from frappe.utils.nestedset import get_descendants_of
 from frappe import _
 from frappe.utils import cint, flt, getdate, now_datetime, today
 
-from upande_production.production.logic import containers, field_crops, labour
+from upande_production.production.logic import containers, field_crops, labour, post_harvest
 from upande_production.production.logic.analytics import current_cycles
 from upande_production.production.logic.settings import get_company
 
@@ -74,6 +79,18 @@ def crate_unit(unit: str) -> frappe._dict:
 
 
 container_unit = crate_unit
+
+
+def entry_unit(unit: str) -> frappe._dict:
+	"""The block of an entered harvest: a leaf Production Unit of any crop (a crop not harvested in containers
+	enters its weighed quantity). Throws otherwise."""
+	row = frappe.db.get_value(
+		"Production Unit", unit, ["name", "crop", "farm", "company", "cost_center", "is_group", "avocado_block_code"], as_dict=True)
+	if not row:
+		frappe.throw(_("Block {0} not found").format(unit), frappe.ValidationError)
+	if row.is_group:
+		frappe.throw(_("{0} is a group; pick a block").format(unit), frappe.ValidationError)
+	return row
 
 
 def running_cycle(unit: str, cycle: str):
@@ -262,14 +279,21 @@ def harvest_operation(crop: str, work_uom: str = "Crate") -> str:
 
 # ---------------------------------------------------------------- batch posting
 
-def assign_pickers(rows, team: str):
-	"""Containers scanned (or weighed rows) without a picker are shared evenly (round robin) over the team's
-	members; a team with no members credits the leader."""
+def team_members(team: str | None) -> list[str]:
+	"""The team's pickers in order; a team with no members is its leader; no team is nobody."""
+	if not team:
+		return []
 	members = [m for m in frappe.get_all("Harvest Team Member", filters={"parent": team, "parenttype": "Harvest Team"},
 		pluck="employee", order_by="idx asc") if m]
 	if not members:
 		leader = frappe.db.get_value("Harvest Team", team, "team_leader")
 		members = [leader] if leader else []
+	return members
+
+
+def assign_pickers(rows, team: str | None):
+	"""Scanned containers without a picker are shared one by one (round robin) over the team's members."""
+	members = team_members(team)
 	i = 0
 	for r in rows:
 		if r.harvestor or not members:
@@ -278,8 +302,40 @@ def assign_pickers(rows, team: str):
 		i += 1
 
 
+def split(total, n: int, whole: bool) -> list:
+	"""`total` shared over `n` people: whole numbers (the first ones take the remainder) or quantities to 3 decimals
+	(the last one takes the rounding). Pure."""
+	if n <= 0:
+		return []
+	if whole:
+		total = cint(total)
+		base, extra = divmod(total, n)
+		return [base + (1 if i < extra else 0) for i in range(n)]
+	total = flt(total)
+	each = round(total / n, 3)
+	out = [each] * (n - 1)
+	return out + [round(total - sum(out), 3)]
+
+
+def share_over_team(rows: list[dict], team: str | None, field: str, whole: bool) -> list[dict]:
+	"""Entered rows: a row with no picker is shared evenly over the team's members (none when there is no team, the
+	row then stays unassigned: no picker work). Rows are dicts {harvestor, <field>}."""
+	members = team_members(team)
+	out = []
+	for r in rows:
+		if r.get("harvestor") or not members:
+			out.append(r)
+			continue
+		for emp, part in zip(members, split(r.get(field), len(members), whole)):
+			if part:
+				out.append({**r, "harvestor": emp, field: part})
+	return out
+
+
 def validate_batch(doc):
-	unit = crate_unit(doc.unit)
+	scanned = any(r.crate_scan for r in doc.crates)
+	unit = crate_unit(doc.unit) if scanned else entry_unit(doc.unit)
+	doc.entry_mode = "Scan" if scanned else "Entry"
 	doc.crop, doc.farm = unit.crop, unit.farm
 	doc.item, doc.cycle = current_item(doc.unit, doc.crop, doc.cycle or None)
 	doc.field_crop, doc.sub_crop = (frappe.db.get_value("Production Crop Cycle", doc.cycle, ["field_crop", "sub_crop"]) if doc.cycle else None) or (None, None)
@@ -288,7 +344,10 @@ def validate_batch(doc):
 	doc.uom = field_crops.harvest_uom(doc.field_crop, "Kg", doc.sub_crop)
 	if doc.container:
 		containers.ensure_uom(doc.container)
-		_validate_scans(doc)
+		if scanned:
+			_validate_scans(doc)
+		else:
+			_validate_counted(doc)
 		doc.weighed_qty = 0
 		doc.avg_kg_per_crate = content_per_container(doc.item, doc.crop, doc.field_crop, doc.sub_crop)
 		doc.estimated_kg = containers.total_qty(doc.crate_count, doc.avg_kg_per_crate)
@@ -301,25 +360,45 @@ def validate_batch(doc):
 	doc.valuation_rate = valuation_rate(doc.item, doc.crop)
 	doc.status = "Closed"
 	doc.harvest_date = doc.harvest_date or today()
+	if getdate(doc.harvest_date) > getdate(today()):
+		frappe.throw(_("A harvest cannot be recorded for a day still to come"), frappe.ValidationError)
+
+
+def _validate_counted(doc):
+	"""An entered harvest of a crop harvested in containers: rows of picker + number of containers."""
+	if any(flt(r.qty) > 0 and not cint(r.containers) for r in doc.crates):
+		frappe.throw(_("{0} is harvested in {1}: enter the number of {1}, not a weight").format(
+			doc.field_crop or doc.crop, containers.label(doc.container)), frappe.ValidationError)
+	if any(cint(r.containers) < 0 for r in doc.crates):
+		frappe.throw(_("The number of {0} cannot be negative").format(containers.label(doc.container)), frappe.ValidationError)
+	rows = [{"harvestor": r.harvestor or None, "containers": cint(r.containers)} for r in doc.crates if cint(r.containers) > 0]
+	if not rows:
+		frappe.throw(_("Enter the number of {0} picked").format(containers.label(doc.container)), frappe.ValidationError)
+	doc.set("crates", share_over_team(rows, doc.team, "containers", whole=True))
+	doc.crate_count = sum(cint(r.containers) for r in doc.crates)
 
 
 def _validate_weighed(doc):
 	"""A weighed harvest (no container): rows of picker + quantity, no scans."""
-	rows = [r for r in doc.crates if flt(r.qty) > 0]
-	if not rows:
-		frappe.throw(_("A weighed harvest batch needs a quantity"), frappe.ValidationError)
 	if any(r.crate_scan for r in doc.crates):
 		frappe.throw(_("{0} is weighed, not harvested in containers: send the quantity, not scans").format(
 			doc.field_crop or doc.crop), frappe.ValidationError)
-	doc.set("crates", rows)
-	assign_pickers(doc.crates, doc.team)
+	if any(cint(r.containers) > 0 and not flt(r.qty) for r in doc.crates):
+		frappe.throw(_("{0} is weighed, not harvested in containers: enter the quantity in {1}").format(
+			doc.field_crop or doc.crop, doc.uom or "Kg"), frappe.ValidationError)
+	if any(flt(r.qty) < 0 for r in doc.crates):
+		frappe.throw(_("A weighed quantity cannot be negative"), frappe.ValidationError)
+	rows = [{"harvestor": r.harvestor or None, "qty": flt(r.qty)} for r in doc.crates if flt(r.qty) > 0]
+	if not rows:
+		frappe.throw(_("A weighed harvest batch needs a quantity"), frappe.ValidationError)
+	doc.set("crates", share_over_team(rows, doc.team, "qty", whole=False))
 	doc.crate_count = 0
-	doc.weighed_qty = round(sum(flt(r.qty) for r in rows), 3)
+	doc.weighed_qty = round(sum(flt(r.qty) for r in doc.crates), 3)
 
 
 def _validate_scans(doc):
-	if not doc.crates or not any(r.crate_scan for r in doc.crates):
-		frappe.throw(_("A harvest batch needs at least one {0}").format(containers.label(doc.container, 1)),
+	if any(not r.crate_scan for r in doc.crates):
+		frappe.throw(_("A scanned batch carries scanned {0} only").format(containers.label(doc.container)),
 			frappe.ValidationError)
 	seen = set()
 	for r in doc.crates:
@@ -339,7 +418,7 @@ def _validate_scans(doc):
 				frappe.ValidationError)
 		r.crate_id = scan.crate_id
 		r.harvestor = r.harvestor or scan.harvestor
-		r.qty = 0
+		r.qty, r.containers = 0, 1
 	assign_pickers(doc.crates, doc.team)
 	doc.crate_count = len(doc.crates)
 
@@ -351,7 +430,8 @@ def _stock_entry(doc, company: str):
 		"doctype": "Stock Entry", "stock_entry_type": STOCK_ENTRY_TYPE, "purpose": "Material Receipt",
 		"company": company, "posting_date": doc.harvest_date, "to_warehouse": doc.warehouse,
 		"production_harvest_batch": doc.name,
-		"remarks": _("Harvest {0}: {1} from {2}, team {3}").format(doc.name, _what(doc), doc.unit, doc.team_number or doc.team),
+		"remarks": _("Harvest {0}: {1} from {2}{3}").format(doc.name, _what(doc), doc.unit,
+			_(", team {0}").format(doc.team_number or doc.team) if doc.team else ""),
 		"items": [{
 			"item_code": doc.item, "qty": doc.estimated_kg, "uom": doc.uom or "Kg",
 			"stock_uom": frappe.db.get_value("Item", doc.item, "stock_uom") or doc.uom or "Kg", "conversion_factor": 1,
@@ -432,15 +512,18 @@ def post_batch(doc):
 			frappe.db.set_value("Harvest Crate Scan", r.crate_scan, {"status": "Batched", "batch_id_ref": doc.name})
 	doc.db_set({"stock_entry": se.name, "production_harvest": harvest.name, "avocado_harvest_log": log},
 		update_modified=False)
+	post_harvest.notify("submit", doc)  # the post-harvest app links the batch to its packhouse records
 
 
 def picker_work(rows, counted: bool) -> dict:
-	"""{picker: qty}: containers per picker, or the weighed quantity per picker. Pure over row objects."""
+	"""{picker: qty}: containers per picker (an entered row's count, a scanned row is one), or the weighed quantity
+	per picker. Rows with no picker are nobody's work. Pure over row objects."""
 	out: dict = {}
 	for r in rows:
 		if not r.get("harvestor"):
 			continue
-		out[r.harvestor] = out.get(r.harvestor, 0) + (1 if counted else flt(r.get("qty")))
+		n = (cint(r.get("containers")) or 1) if counted else flt(r.get("qty"))
+		out[r.harvestor] = out.get(r.harvestor, 0) + n
 	return out
 
 
@@ -450,6 +533,7 @@ def reverse_batch(doc):
 	if approved:
 		frappe.throw(_("Picker work {0} is already approved; reject it before cancelling the batch").format(", ".join(approved)),
 			frappe.ValidationError)
+	post_harvest.notify("cancel", doc)  # the post-harvest app lets go of its packhouse links first
 	if doc.stock_entry and frappe.db.get_value("Stock Entry", doc.stock_entry, "docstatus") == 1:
 		se = frappe.get_doc("Stock Entry", doc.stock_entry)
 		se.flags.ignore_permissions = True
@@ -490,7 +574,9 @@ def open_scan_rows(team: str, unit: str):
 
 def close_batch(team: str, unit: str, harvest_date=None, warehouse: str | None = None, cycle: str | None = None):
 	"""Close the team's open crates for the block into a submitted Harvest Batch (None if there are none).
-	The stock is received into `warehouse` (a store), default `default_store(farm)`."""
+	The stock is received into `warehouse` (a store), default `default_store(farm)`. Scanning is the post-harvest
+	app's add-on: without one this is refused (record_entry is the default way)."""
+	post_harvest.require_scanning()
 	if cycle:
 		running_cycle(unit, cycle)
 	else:
@@ -514,26 +600,55 @@ def close_batch(team: str, unit: str, harvest_date=None, warehouse: str | None =
 	return doc
 
 
-def close_weighed(team: str, unit: str, qty=None, rows=None, harvest_date=None, warehouse: str | None = None,
-		cycle: str | None = None, harvestor: str | None = None):
-	"""Record a weighed harvest (a crop with no container) as a submitted Harvest Batch: `rows` [{harvestor, qty}],
-	or one `qty` (credited to `harvestor`, else shared over the team like an unassigned container)."""
+def entry_lines(containers_count=None, qty=None, rows=None, harvestor: str | None = None) -> list[dict]:
+	"""The batch rows of an entry: `rows` [{harvestor, containers | qty}], else one total (`containers_count` or
+	`qty`, credited to `harvestor` when given). Rows with nothing on them are dropped. Pure over dicts."""
+	out = []
+	for r in rows or []:
+		r = dict(r or {})
+		n, q = cint(r.get("containers")), flt(r.get("qty"))
+		if n or q:
+			out.append({"harvestor": (r.get("harvestor") or None), "containers": n, "qty": q})
+	if not out and (cint(containers_count) or flt(qty)):
+		out = [{"harvestor": harvestor or None, "containers": cint(containers_count), "qty": flt(qty)}]
+	return out
+
+
+def record_entry(unit: str, cycle: str | None = None, harvest_date=None, containers_count=None, qty=None, rows=None,
+		team: str | None = None, harvestor: str | None = None, warehouse: str | None = None):
+	"""Record an entered harvest (the default way) as a submitted Harvest Batch and return it.
+
+	A crop harvested in containers enters the number of containers (`containers_count`, or `rows` [{harvestor,
+	containers}]); any other crop enters the weighed quantity in its harvest unit (`qty`, or `rows` [{harvestor,
+	qty}]). A total with no picker is credited to `harvestor`, else shared evenly over the `team`'s members, else
+	nobody's work. `cycle` is the running cycle harvested (a block can run several); default the block's newest."""
+	entry_unit(unit)
 	if cycle:
 		running_cycle(unit, cycle)
-	lines = []
-	for r in rows or []:
-		r = frappe._dict(r)
-		if flt(r.qty) > 0:
-			lines.append({"harvestor": r.harvestor or None, "qty": flt(r.qty)})
-	if not lines and flt(qty) > 0:
-		lines = [{"harvestor": harvestor or None, "qty": flt(qty)}]
+	lines = entry_lines(containers_count, qty, rows, harvestor)
 	if not lines:
-		frappe.throw(_("Send the weighed quantity"), frappe.ValidationError)
+		frappe.throw(_("Enter the number of containers or the weighed quantity"), frappe.ValidationError)
+	for r in lines:
+		if r["harvestor"] and not frappe.db.exists("Employee", r["harvestor"]):
+			frappe.throw(_("Picker {0} not found").format(r["harvestor"]), frappe.ValidationError)
+	if team and not frappe.db.exists("Harvest Team", team):
+		frappe.throw(_("Team {0} not found").format(team), frappe.ValidationError)
 	doc = frappe.get_doc({
-		"doctype": "Harvest Batch", "team": team, "unit": unit, "cycle": cycle or None, "harvest_date": harvest_date or today(),
-		"crates": lines, "warehouse": warehouse or None,
+		"doctype": "Harvest Batch", "team": team or None, "unit": unit, "cycle": cycle or None,
+		"harvest_date": harvest_date or today(), "crates": lines, "warehouse": warehouse or None,
 	})
 	doc.flags.ignore_permissions = True
 	doc.insert()
 	doc.submit()
 	return doc
+
+
+def close_weighed(team: str | None, unit: str, qty=None, rows=None, harvest_date=None, warehouse: str | None = None,
+		cycle: str | None = None, harvestor: str | None = None):
+	"""A weighed harvest (a crop with no container): `rows` [{harvestor, qty}], or one `qty` (credited to `harvestor`,
+	else shared evenly over the team). Kept for the phone's record_weighed_harvest; it is record_entry."""
+	if not entry_lines(None, qty, [r for r in (rows or []) if flt(frappe._dict(r).qty) > 0], harvestor):
+		frappe.throw(_("Send the weighed quantity"), frappe.ValidationError)
+	return record_entry(unit, cycle=cycle, harvest_date=harvest_date, qty=qty,
+		rows=[{"harvestor": frappe._dict(r).harvestor, "qty": frappe._dict(r).qty} for r in rows or []] or None,
+		team=team, harvestor=harvestor, warehouse=warehouse)

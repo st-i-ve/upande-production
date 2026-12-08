@@ -9,6 +9,7 @@ from upande_production.production import avocado_defaults
 from upande_production.production.demo import seed
 from upande_production.production.logic import harvest as H
 from upande_production.production.tests.labour_mode import use_builtin_labour
+from upande_production.production.tests.post_harvest_fake import use_post_harvest
 
 
 def _make(doctype, **kw):
@@ -18,12 +19,14 @@ def _make(doctype, **kw):
 
 
 class TestHarvest(IntegrationTestCase):
-	"""Crates -> batch -> Harvesting stock entry. Nothing here commits, so the class rolls back."""
+	"""Scanned crates -> batch -> Harvesting stock entry, with a post-harvest app installed (scanning is its add-on;
+	test_harvest_entry.py covers entry, the default). Nothing here commits, so the class rolls back."""
 
 	@classmethod
 	def setUpClass(cls):
 		super().setUpClass()
 		use_builtin_labour(cls)
+		use_post_harvest(cls)
 		frappe.set_user("Administrator")
 		seed.seed_core()  # the Avocado crop the avocado-block tests look up, built when the site has none
 		avocado = frappe.db.get_value("Production Section", {"crop_key": "avocado"})
@@ -370,7 +373,8 @@ class TestHarvest(IntegrationTestCase):
 		state = api.get_harvesting_state(block=self.unit4.name)
 		self.assertEqual(state["totals"]["batches"], 1)
 		self.assertEqual(set(state["batches"][0]), {"batch_id", "delivery_note", "status", "team_id", "creation", "stock_entry", "crates", "estimated_kg", "field_crop", "sub_crop", "uom",
-			"container", "containers", "estimated_qty"})
+			"container", "containers", "estimated_qty", "entry_mode", "weighed_qty"})
+		self.assertEqual(state["batches"][0]["entry_mode"], "Scan")
 		today_ = api.get_team_harvest_today(team_id="HV-T2")
 		self.assertEqual(set(today_), {"team_id", "total", "filling", "full", "ready", "in_transit", "received"})
 		self.assertEqual((today_["total"], today_["ready"], today_["filling"]), (2, 2, 0))
@@ -582,9 +586,10 @@ class TestHarvest(IntegrationTestCase):
 		self.assertEqual(frappe.get_doc("Stock Entry", batch.stock_entry).items[0].qty, 42.5)
 		self.assertEqual({w.employee: (w.qty, w.uom) for w in self._work(batch.name)},
 			{self.p1.name: (30.5, "Kg"), self.p2.name: (12, "Kg")})
-		# one quantity, no picker: shared like an unassigned container
+		# one quantity, no picker: shared evenly over the team
 		res = api.record_weighed_harvest(block=self.unit.name, team_id="HV-T1", qty=20)
 		self.assertEqual(frappe.db.get_value("Harvest Batch", res["batch"], "weighed_qty"), 20)
+		self.assertEqual({w.employee: w.qty for w in self._work(res["batch"])}, {self.p1.name: 10, self.p2.name: 10})
 		self.assertIn("error", api.record_weighed_harvest(block=self.unit.name, team_id="HV-T1"))
 		frappe.get_doc("Harvest Batch", res["batch"]).cancel()
 		self.assertFalse(frappe.db.exists("Production Harvest", {"harvest_batch": res["batch"]}))
