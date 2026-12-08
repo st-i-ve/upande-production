@@ -1,0 +1,1 @@
+import{t as r}from"./format-2iAcyESH.js";import{U as a,ac as n}from"../production-MB2ewYMU.js";function m(t,e){return new Date(t.getFullYear(),t.getMonth(),t.getDate()+e)}function u(t){const e=a(t||"");return e?e.toLocaleDateString("en-GB",{weekday:"short",day:"numeric",month:"short"}):"—"}const c=r;function i(t){return t==null?"—":n(t)}export{m as a,i as m,c as q,u as r};
