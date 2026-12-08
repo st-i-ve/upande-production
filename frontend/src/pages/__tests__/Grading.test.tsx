@@ -2,9 +2,9 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CROP, renderPage } from "./helpers";
 
-vi.mock("@/lib/fv-api", () => ({ getIrrigation: vi.fn(), saveIrrigationRun: vi.fn(), getGrading: vi.fn(), saveGrading: vi.fn() }));
-import { getGrading, saveGrading } from "@/lib/fv-api";
-import { Grading } from "@/pages/fruits-vegetables/Grading";
+vi.mock("@/lib/field-logs-api", () => ({ getIrrigation: vi.fn(), saveIrrigationRun: vi.fn(), getGrading: vi.fn(), saveGrading: vi.fn() }));
+import { getGrading, saveGrading } from "@/lib/field-logs-api";
+import { Grading } from "@/pages/Grading";
 
 const get = vi.mocked(getGrading);
 const save = vi.mocked(saveGrading);

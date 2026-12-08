@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { Crop } from "@/lib/api";
 import { landingView, navForCrop, viewAllowed } from "@/lib/nav";
 import type { SectionCrop } from "@/lib/properties";
-import { VIEWS, type View } from "@/lib/router";
+import { LEGACY_VIEWS, VIEWS, type View } from "@/lib/router";
 
 /**
  * Nothing changes on an existing site the day properties land: for sections shaped like today's,
@@ -10,13 +10,15 @@ import { VIEWS, type View } from "@/lib/router";
  * exactly the pages the old crop_key rules listed, in the same groups and order.
  *
  * FROZEN: the old rules (lib/nav.ts before crop properties), copied here as they were. Do not edit.
+ * (Only their type: they name the old views, some since renamed; `renamed` reads them as today's.)
  */
-const LEGACY_MACHINE_VIEWS: View[] = ["machines", "allocations", "scan"];
-const LEGACY_FLOWER_VIEWS: View[] = [
+type LegacyView = string;
+const LEGACY_MACHINE_VIEWS: LegacyView[] = ["machines", "allocations", "scan"];
+const LEGACY_FLOWER_VIEWS: LegacyView[] = [
   "flower-overview", "greenhouses", "flower-cycles", "protocols", "cut-stages", "plan-form", "harvesting", "farm-map",
   "planting-calendars", "bed-work-orders", "block-changes",
 ];
-const LEGACY_ONLY_FOR: Partial<Record<View, string[]>> = {
+const LEGACY_ONLY_FOR: Partial<Record<LegacyView, string[]>> = {
   outlook: ["avocado"],
   "block-forecast": ["avocado"],
   "harvest-calendar": ["avocado"],
@@ -26,7 +28,7 @@ const LEGACY_ONLY_FOR: Partial<Record<View, string[]>> = {
   irrigation: ["fruits-vegetables"],
   grading: ["fruits-vegetables"],
 };
-const LEGACY_GROUPS: { label: string; views: View[] }[] = [
+const LEGACY_GROUPS: { label: string; views: LegacyView[] }[] = [
   { label: "Overview", views: ["overview", "approvals"] },
   { label: "Field work", views: ["plan", "map", "supervisors", "casual-labourers", "attendance", "silage"] },
   { label: "Field logs", views: ["irrigation", "grading"] },
@@ -38,7 +40,7 @@ const LEGACY_GROUPS: { label: string; views: View[] }[] = [
   { label: "Machines", views: LEGACY_MACHINE_VIEWS },
   { label: "Setup", views: ["settings"] },
 ];
-const LEGACY_FLOWER_GROUPS: { label: string; views: View[] }[] = [
+const LEGACY_FLOWER_GROUPS: { label: string; views: LegacyView[] }[] = [
   { label: "Overview", views: ["flower-overview"] },
   { label: "Crop setup", views: ["protocols", "approvals", "cut-stages"] },
   { label: "Planting and beds", views: ["greenhouses", "flower-cycles", "bed-work-orders", "block-changes", "farm-map"] },
@@ -56,7 +58,7 @@ function legacyIsFlowerCrop(crop?: Partial<Crop> | null): boolean {
   ) || (crop.parent_unit_label === undefined && crop.unit_label === "Greenhouse");
 }
 
-function legacyViewAllowed(view: View, cropKey: string, crop?: Partial<Crop> | null): boolean {
+function legacyViewAllowed(view: LegacyView, cropKey: string, crop?: Partial<Crop> | null): boolean {
   if (LEGACY_MACHINE_VIEWS.includes(view)) return true;
   const flower = legacyIsFlowerCrop(crop);
   if (view === "approvals") return true;
@@ -69,7 +71,7 @@ function legacyViewAllowed(view: View, cropKey: string, crop?: Partial<Crop> | n
   return true;
 }
 
-function legacyNav(crop: Crop): { label: string; views: View[] }[] {
+function legacyNav(crop: Crop): { label: string; views: LegacyView[] }[] {
   return (legacyIsFlowerCrop(crop) ? LEGACY_FLOWER_GROUPS : LEGACY_GROUPS)
     .map((g) => ({ label: g.label, views: g.views.filter((v) => legacyViewAllowed(v, crop.crop_key, crop)) }))
     .filter((g) => g.views.length > 0);
@@ -124,15 +126,20 @@ const bedSection = (crop_key: string): Crop => ({
   section_crops: [],
 });
 
+/** An old view name as today's view (lib/router LEGACY_VIEWS). */
+const renamed = (v: LegacyView): View => (LEGACY_VIEWS[v] ?? v) as View;
+/** Today's view and the old names that now land on it. */
+const legacyNames = (v: View): LegacyView[] => [v, ...Object.keys(LEGACY_VIEWS).filter((k) => LEGACY_VIEWS[k] === v)];
+
 const EXPECTED: Record<string, View[]> = {
-  tree: ["overview", "approvals", "plan", "map", "supervisors", "casual-labourers", "attendance", "blocks", "cycles", "costs",
+  tree: ["overview", "approvals", "plan", "map", "supervisors", "casual-labourers", "attendance", "units", "cycles", "costs",
     "forecast", "outlook", "block-forecast", "harvest-calendar", "picking-plan", "dry-matter",
     "dry-matter-monitoring", "machines", "allocations", "scan", "settings"],
   pivot: ["overview", "approvals", "plan", "map", "supervisors", "casual-labourers", "attendance", "irrigation", "grading",
-    "blocks", "cycles", "costs", "forecast", "dry-matter-tests", "machines", "allocations",
+    "units", "cycles", "costs", "forecast", "dry-matter-tests", "machines", "allocations",
     "scan", "settings"],
-  beds: ["flower-overview", "protocols", "approvals", "cut-stages", "greenhouses", "flower-cycles", "bed-work-orders",
-    "block-changes", "farm-map", "planting-calendars", "plan-form", "harvesting", "machines", "allocations", "scan"],
+  beds: ["overview", "protocols", "approvals", "cut-stages", "units", "cycles", "bed-work-orders",
+    "block-changes", "farm-map", "planting-calendars", "plan", "harvesting", "machines", "allocations", "scan"],
 };
 
 // The legacy rules read the old crop keys; the new ones are given a neutral key, so nothing can lean on it.
@@ -144,7 +151,7 @@ const CASES: [string, Crop, Crop][] = [
 
 describe("sidebar parity with the crop_key rules", () => {
   it.each(CASES)("%s section: the same groups, pages and order", (kind, legacy, now) => {
-    const old = legacyNav(legacy);
+    const old = legacyNav(legacy).map((g) => ({ label: g.label, views: g.views.map(renamed) }));
     const fresh = navForCrop(now).map((g) => ({ label: g.label, views: g.items.map((i) => i.view) }));
     expect(fresh).toEqual(old);
     expect(fresh.flatMap((g) => g.views)).toEqual(EXPECTED[kind]);
@@ -154,11 +161,11 @@ describe("sidebar parity with the crop_key rules", () => {
     for (const v of VIEWS) {
       if (v === "setup") continue; // new: allowed everywhere, never listed
       if (v === "settings" && kind === "beds") continue; // new: a beds section's crop setup, listed for managers only
-      expect(viewAllowed(v, now), v).toBe(legacyViewAllowed(v, legacy.crop_key, legacy));
+      expect(viewAllowed(v, now), v).toBe(legacyNames(v).some((l) => legacyViewAllowed(l, legacy.crop_key, legacy)));
     }
   });
 
   it.each(CASES)("%s section: lands on the same page", (_kind, legacy, now) => {
-    expect(landingView(now)).toBe(legacyIsFlowerCrop(legacy) ? "flower-overview" : "overview");
+    expect(landingView(now)).toBe(renamed(legacyIsFlowerCrop(legacy) ? "flower-overview" : "overview"));
   });
 });

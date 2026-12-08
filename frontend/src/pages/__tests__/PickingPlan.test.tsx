@@ -2,9 +2,9 @@ import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderPage } from "./helpers";
 
-vi.mock("@/lib/avocado-api", () => ({ getPickingPlan: vi.fn() }));
-import { getPickingPlan } from "@/lib/avocado-api";
-import { PickingPlan } from "@/pages/avocado/PickingPlan";
+vi.mock("@/lib/tree-forecast-api", () => ({ getPickingPlan: vi.fn() }));
+import { getPickingPlan } from "@/lib/tree-forecast-api";
+import { PickingPlan } from "@/pages/PickingPlan";
 
 const plan = vi.mocked(getPickingPlan);
 

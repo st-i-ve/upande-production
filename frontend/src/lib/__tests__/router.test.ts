@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { carriedQuery, parseRoute, routeHash } from "@/lib/router";
+import { carriedQuery, LEGACY_VIEWS, parseRoute, routeHash, VIEWS } from "@/lib/router";
 
 describe("parseRoute", () => {
   it("reads crop and view", () => {
@@ -24,6 +24,17 @@ describe("parseRoute", () => {
   });
   it("maps the retired value-adders route to casual-labourers", () => {
     expect(parseRoute("#/avocado/value-adders")).toEqual({ crop: "avocado", view: "casual-labourers" });
+  });
+  it("maps the layout-specific and land-word routes to the shared, function-named views", () => {
+    expect(parseRoute("#/g/blocks").view).toBe("units");
+    expect(parseRoute("#/g/greenhouses").view).toBe("units");
+    expect(parseRoute("#/g/flower-overview").view).toBe("overview");
+    expect(parseRoute("#/g/flower-cycles?q=V1").view).toBe("cycles");
+    expect(parseRoute("#/g/plan-form").view).toBe("plan");
+  });
+  it("every legacy route lands on a known view", () => {
+    for (const v of Object.values(LEGACY_VIEWS)) expect(VIEWS).toContain(v);
+    for (const k of Object.keys(LEGACY_VIEWS)) expect(VIEWS).not.toContain(k);
   });
   it("round-trips with routeHash", () => {
     expect(parseRoute(routeHash("onion", "costs"))).toEqual({ crop: "onion", view: "costs" });

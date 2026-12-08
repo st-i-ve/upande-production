@@ -52,7 +52,7 @@ import { matchesQuery } from "@/lib/utils";
 import { sectionLayout } from "@/lib/properties";
 
 /** The tabs a beds section's Settings has: its crops, what they do and how they are sampled (its work is set up in the
- *  flower pages). */
+ *  beds pages). */
 const BEDS_TABS = ["crops", "properties", "sampling", "forecast"];
 
 /**

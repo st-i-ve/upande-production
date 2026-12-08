@@ -127,7 +127,7 @@ function SectionForm({
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-1.5 sm:col-span-2">
           <Label htmlFor="ob-section-name">Crop group name</Label>
-          <Input id="ob-section-name" value={name} disabled={!!section} onChange={(e) => setName(e.target.value)} placeholder="e.g. Avocado" />
+          <Input id="ob-section-name" value={name} disabled={!!section} onChange={(e) => setName(e.target.value)} placeholder="e.g. Orchards" />
         </div>
         <div className="flex min-w-0 flex-col gap-1.5 sm:col-span-2">
           <span className="text-[13px] font-medium text-[var(--sd-ink)]" id="ob-layout-label">How the crop group's units are laid out</span>

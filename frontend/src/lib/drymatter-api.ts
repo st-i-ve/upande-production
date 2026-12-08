@@ -1,6 +1,6 @@
 /**
  * Client for `upande_production.api.drymatter`: generic dry matter tests for crops with
- * `dry_matter_testing` on (avocado keeps `avocado-api`). Resolves to an `Envelope<T>`; check `isError(r)`.
+ * `dry_matter_testing` on (the "Tagged fruit" method keeps `tree-forecast-api`). Resolves to an `Envelope<T>`; check `isError(r)`.
  */
 
 import { call, type Envelope } from "@/lib/frappe";

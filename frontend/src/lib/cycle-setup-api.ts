@@ -1,4 +1,4 @@
-import { cropUsesCycles, isFlowerCrop, type CurrentCrop } from "@/lib/crops";
+import { cropUsesCycles, isBedsSection, type CurrentCrop } from "@/lib/crops";
 import { call, type Envelope } from "@/lib/frappe";
 import { hasProp } from "@/lib/properties";
 
@@ -331,7 +331,7 @@ export const canManageCycles = (crop: Pick<CurrentCrop, "boot">) => !!(crop.boot
  * The Add crop cycle dialog (existing cycles and bulk import, and new ones too for a tree yield model) covers every
  * crop that runs in cycles. Bed sections keep their own greenhouse screens.
  */
-export const canAddCycle = (crop: CropRef) => cropUsesCycles(crop) && !isFlowerCrop(crop) && canManageCycles(crop);
+export const canAddCycle = (crop: CropRef) => cropUsesCycles(crop) && !isBedsSection(crop) && canManageCycles(crop);
 
 /**
  * A section whose crops (any of them) have the tree yield model has the full dialog, new cycles included, with

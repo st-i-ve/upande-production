@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { bandFor, bandTone, type Bands } from "@/lib/bands";
 import { BANDS } from "@/pages/__tests__/bands-fixtures";
 import { errorLimits, errorTone } from "@/components/forecast/AccuracyTable";
-import { mmColor, mmLegend } from "@/components/fv/fv-format";
+import { mmColor, mmLegend } from "@/components/field-logs/field-log-format";
 
 describe("bands", () => {
   it("matches min inclusive, max exclusive, open end", () => {

@@ -12,8 +12,9 @@ import { filterQuery } from "@/lib/use-farm-block-filter";
  */
 
 export const VIEWS = [
+  // Shared by both layouts; the page drawn is the layout's own (App.tsx PAGES).
   "overview",
-  "blocks",
+  "units",
   "cycles",
   "plan",
   "casual-labourers",
@@ -25,32 +26,27 @@ export const VIEWS = [
   "settings",
   // Approvals: the manager signs off supervisor-keyed work before it counts.
   "approvals",
-  // Coverage map: blocks coloured by this week's work done / remaining.
+  // Coverage map: units coloured by this week's work done / remaining.
   "map",
-  // Avocado forecast pages (ported from the standalone /avocado-* pages).
+  // Tree yield model pages (crops with the tree_yield_model property).
   "outlook",
   "block-forecast",
   "harvest-calendar",
   "picking-plan",
+  // Dry matter: tagged-fruit readings and monitoring (method "Tagged fruit"), sample tests (method "Samples").
   "dry-matter",
-  // Tagged-fruit dry matter monitoring (avocado).
   "dry-matter-monitoring",
-  // Generic dry matter tests for crops with dry_matter_testing on (avocado keeps "dry-matter").
   "dry-matter-tests",
-  // Crop-specific field logs.
+  // Field logs, by crop property.
   "irrigation",
   "grading",
-  // Flower crops (greenhouse -> bed), ported from the Crop Production desk screens and
+  // Beds layout (greenhouse or block -> bed), ported from the Crop Production desk screens and
   // the Crop Cycle Dashboard block. Same data, same endpoints as the legacy pages.
-  "flower-overview",
-  "greenhouses",
-  "flower-cycles",
   "protocols",
   "cut-stages",
-  "plan-form",
   "harvesting",
   "farm-map",
-  // Summer flowers (Crop Production): planting calendars, ported from the desk lists.
+  // Planting calendars, ported from the desk lists.
   "planting-calendars",
   // Machines (farm-wide, every crop's sidebar): the machine list with QR labels, allocations with a
   // map of last positions, and the scan-to-allocate screen a machine's QR code opens.
@@ -77,8 +73,17 @@ export function isView(v: string): v is View {
   return KNOWN.has(v);
 }
 
-/** Renamed views: old bookmarks / saved links keep working and are rewritten to the new route. */
-const LEGACY_VIEWS: Record<string, View> = { "value-adders": "casual-labourers" };
+/** Renamed views: old bookmarks / saved links keep working and are rewritten to the new route. The beds
+ *  layout's own view names went when its pages moved onto the shared, function-named views (the page
+ *  drawn for a view is the layout's). */
+export const LEGACY_VIEWS: Readonly<Record<string, View>> = {
+  "value-adders": "casual-labourers",
+  blocks: "units",
+  greenhouses: "units",
+  "flower-overview": "overview",
+  "flower-cycles": "cycles",
+  "plan-form": "plan",
+};
 
 export interface Route {
   /** null when the hash names no crop: the app then picks the first one. */
@@ -86,7 +91,7 @@ export interface Route {
   view: View;
 }
 
-/** `#/fruits-vegetables/plan` -> `{crop, view}`. Anything unreadable degrades
+/** `#/<crop group>/plan` -> `{crop, view}`. Anything unreadable degrades
  *  to the default view rather than to an error screen. */
 export function parseRoute(hash: string): Route {
   const raw = (hash || "").replace(/^#\/?/, "").split("?")[0];
@@ -127,10 +132,12 @@ export function useRoute(): [Route, Navigate] {
   const [route, setRoute] = useState<Route>(() => parseRoute(window.location.hash));
 
   useEffect(() => {
-    // A legacy hash (#/crop/value-adders) is rewritten to its new route without a history entry.
-    const raw = window.location.hash.replace(/^#\/?/, "").split("?")[0].split("/").filter(Boolean);
+    // A legacy hash (#/crop/value-adders) is rewritten to its new route without a history entry,
+    // keeping its query (filter, scope, search).
+    const [path, query = ""] = window.location.hash.replace(/^#\/?/, "").split("?");
+    const raw = path.split("/").filter(Boolean);
     const legacy = raw[1] && LEGACY_VIEWS[raw[1].toLowerCase()];
-    if (legacy) window.history.replaceState(null, "", routeHash(decodeURIComponent(raw[0]), legacy));
+    if (legacy) window.history.replaceState(null, "", routeHash(decodeURIComponent(raw[0]), legacy, query));
   }, []);
 
   useEffect(() => {

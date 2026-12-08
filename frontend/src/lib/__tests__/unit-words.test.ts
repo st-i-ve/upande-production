@@ -12,10 +12,10 @@ describe("unit words", () => {
   });
 
   it("names the views from the section's words, not Block or Greenhouse", () => {
-    expect(viewLabel("blocks", { unit_label: "Pond" })).toBe("Ponds");
+    expect(viewLabel("units", { unit_label: "Pond" })).toBe("Ponds");
     expect(viewLabel("costs", { unit_label: "Pond" })).toBe("Pond Costs");
-    expect(viewLabel("greenhouses", { unit_label: "Greenhouse", sub_unit_label: "Bed" })).toBe("Greenhouses & Beds");
-    expect(viewLabel("greenhouses", { unit_label: "Block", sub_unit_label: "Bed" })).toBe("Blocks & Beds");
+    expect(viewLabel("units", { layout: "beds", unit_label: "Greenhouse", sub_unit_label: "Bed" })).toBe("Greenhouses & Beds");
+    expect(viewLabel("units", { layout: "beds", unit_label: "Block", sub_unit_label: "Bed" })).toBe("Blocks & Beds");
   });
 
   it("counts the primary units when there are any, else the leaves", () => {

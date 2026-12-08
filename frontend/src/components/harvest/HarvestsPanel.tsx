@@ -6,7 +6,7 @@ import { ToolbarButton } from "@/components/ToolbarButton";
 import { useToast } from "@/components/Toast";
 import { Panel, EmptyNote } from "@/components/overview/Panel";
 import { BODY_ROW, TD, TDR, TH, THEAD_ROW, THR } from "@/components/blocks/tableStyles";
-import { RecordLink } from "@/components/flowers/record/RecordLink";
+import { RecordLink } from "@/components/record/RecordLink";
 import { RecordHarvestDialog } from "@/components/harvest/RecordHarvestDialog";
 import { entryOptions, harvestWhat, listHarvests, type EntryOptions, type HarvestList } from "@/lib/harvest-api";
 import { isError } from "@/lib/frappe";

@@ -1,12 +1,18 @@
 import { describe, expect, it } from "vitest";
 
 /**
- * The avocado model (price, crew, crate weight, dry matter window, stale-sample weeks) comes from the server.
+ * The tree yield model (price, crew, crate weight, dry matter window, stale-sample weeks) comes from the server.
  * The desk keeps no copy of it and no `?? 24` style fallback: a missing figure is shown as missing.
  */
 const sources = {
-  ...import.meta.glob("../../pages/avocado/*.tsx", { query: "?raw", import: "default", eager: true }),
-  ...import.meta.glob("../../components/avocado/*.{ts,tsx}", { query: "?raw", import: "default", eager: true }),
+  ...import.meta.glob(
+    [
+      "../../pages/{Outlook,BlockForecast,HarvestCalendar,PickingPlan,DryMatter,DryMatterMonitoring}.tsx",
+      "../../components/forecast/{calendar,forecast,outlook,picking}-*.{ts,tsx}",
+      "../../components/dry-matter/*.{ts,tsx}",
+    ],
+    { query: "?raw", import: "default", eager: true },
+  ),
   ...import.meta.glob("../../components/settings/CropModelPanel.tsx", { query: "?raw", import: "default", eager: true }),
 } as Record<string, string>;
 
@@ -20,8 +26,8 @@ const FORBIDDEN: [string, RegExp][] = [
   ["a stand-in price or crew", /(price_per_kg|crew_available|days_per_week) \?\? ?[1-9]/],
 ];
 
-describe("no avocado model figures in the desk", () => {
-  it("reads the avocado sources", () => {
+describe("no tree yield model figures in the desk", () => {
+  it("reads the tree yield model sources", () => {
     expect(Object.keys(sources).length).toBeGreaterThan(10);
   });
 

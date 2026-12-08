@@ -48,7 +48,7 @@ export function cropUsesCycles(
 /** A "beds" section runs on the Crop Production screens: greenhouses and beds, stems. The bootstrap
  *  says so with `layout`; an older server with `desk_launcher`, and one without that by its units
  *  (Farm -> Greenhouse|Block -> Bed). */
-export function isFlowerCrop(
+export function isBedsSection(
   crop?: (Pick<Crop, "unit_label"> & Partial<Pick<Crop, "layout" | "desk_launcher" | "parent_unit_label" | "sub_unit_label">>) | null,
 ): boolean {
   if (!crop) return false;
@@ -60,12 +60,14 @@ export { pluralise };
 /** The label for a view, using the crop's own word for its unit. */
 export function viewLabel(
   view: View,
-  crop?: (Pick<Crop, "unit_label"> & Partial<Pick<Crop, "unit_label_plural" | "sub_unit_label">>) | null,
+  crop?: (Pick<Crop, "unit_label"> & Partial<Pick<Crop, "unit_label_plural" | "sub_unit_label" | "layout" | "desk_launcher" | "parent_unit_label">>) | null,
 ): string {
   switch (view) {
     case "overview":
       return "Overview";
-    case "blocks":
+    case "units":
+      // a beds section: the section's own words, Greenhouses & Beds, Blocks & Beds
+      if (sectionLayout(crop) === "beds" && crop?.sub_unit_label) return `${unitPlural(crop)} & ${pluralise(crop.sub_unit_label)}`;
       return unitPlural(crop);
     case "cycles":
       return "Crop Cycles";
@@ -105,19 +107,10 @@ export function viewLabel(
       return "Pivot Irrigation";
     case "grading":
       return "Harvest Grading";
-    case "flower-overview":
-      return "Overview";
-    case "greenhouses":
-      // the section's own words: Greenhouses & Beds, Blocks & Beds
-      return crop?.sub_unit_label ? `${unitPlural(crop)} & ${pluralise(crop.sub_unit_label)}` : unitPlural(crop);
-    case "flower-cycles":
-      return "Crop Cycles";
     case "protocols":
       return "Protocols";
     case "cut-stages":
       return "Cut Stages";
-    case "plan-form":
-      return "Weekly Plan";
     case "harvesting":
       return "Harvesting";
     case "farm-map":

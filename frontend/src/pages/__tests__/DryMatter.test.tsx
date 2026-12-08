@@ -2,9 +2,9 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderPage } from "./helpers";
 
-vi.mock("@/lib/avocado-api", () => ({ getDryMatter: vi.fn(), saveDryMatter: vi.fn() }));
-import { getDryMatter, saveDryMatter } from "@/lib/avocado-api";
-import { DryMatter } from "@/pages/avocado/DryMatter";
+vi.mock("@/lib/tree-forecast-api", () => ({ getDryMatter: vi.fn(), saveDryMatter: vi.fn() }));
+import { getDryMatter, saveDryMatter } from "@/lib/tree-forecast-api";
+import { DryMatter } from "@/pages/DryMatter";
 
 const get = vi.mocked(getDryMatter);
 const save = vi.mocked(saveDryMatter);

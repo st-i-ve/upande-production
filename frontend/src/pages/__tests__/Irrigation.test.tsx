@@ -2,10 +2,10 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderPage } from "./helpers";
 
-vi.mock("@/lib/fv-api", () => ({ getIrrigation: vi.fn(), saveIrrigationRun: vi.fn(), getGrading: vi.fn(), saveGrading: vi.fn() }));
-vi.mock("@/components/fv/PivotMap", () => ({ PivotMap: () => <div data-testid="pivot-map" /> }));
-import { getIrrigation, saveIrrigationRun } from "@/lib/fv-api";
-import { Irrigation } from "@/pages/fruits-vegetables/Irrigation";
+vi.mock("@/lib/field-logs-api", () => ({ getIrrigation: vi.fn(), saveIrrigationRun: vi.fn(), getGrading: vi.fn(), saveGrading: vi.fn() }));
+vi.mock("@/components/field-logs/PivotMap", () => ({ PivotMap: () => <div data-testid="pivot-map" /> }));
+import { getIrrigation, saveIrrigationRun } from "@/lib/field-logs-api";
+import { Irrigation } from "@/pages/Irrigation";
 
 const get = vi.mocked(getIrrigation);
 const save = vi.mocked(saveIrrigationRun);
