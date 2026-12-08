@@ -68,7 +68,10 @@ class TestAvocadoModel(IntegrationTestCase):
 		self.crop = frappe.get_doc("Production Section", "Avocado")
 
 	def set_crop(self, **values):
+		from upande_production.production.logic import crop_settings
+
 		frappe.db.set_value("Production Section", "Avocado", values)
+		crop_settings.mirror_to_crops("Avocado", values)  # the crop's own setting is read first (as the screens save it)
 
 	def test_every_parameter_is_read_from_the_crop(self):
 		m = avocado_model.load_model()

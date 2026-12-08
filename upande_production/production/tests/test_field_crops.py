@@ -3,7 +3,7 @@ from frappe.tests import IntegrationTestCase
 from frappe.utils import add_days, today
 
 from upande_production.api import field_crops as fc_api
-from upande_production.production.logic import analytics, cycle_setup, field_crops
+from upande_production.production.logic import analytics, crop_properties, cycle_setup, field_crops
 
 
 def _make(doctype, **kw):
@@ -63,6 +63,10 @@ class TestFieldCrops(IntegrationTestCase):
 
 	def _crops(self):
 		"""Cabbage (Pieces) and Potato (Kg) with their products and varieties, then their records are linked."""
+		# a crop is in one crop group and a cycle goes under its crop's group: the real site lists both crops in its own
+		# section, so here (rolled back) they are this section's, through its varieties
+		frappe.db.delete("Production Section Crop", {"field_crop": ("in", (CAB, POT)), "parenttype": "Production Section"})
+		crop_properties.clear_group_cache()
 		for name, product, uom in ((CAB, "FCX Cabbage", "Pieces"), (POT, "FCX Potatoes", "Kg")):
 			if not frappe.db.exists("Production Field Crop", name):  # the real site already has both: leave them as they are
 				_make("Production Field Crop", crop_name=name, crop_group="Vegetable Crops", harvest_uom=uom, product=product)

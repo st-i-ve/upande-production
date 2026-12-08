@@ -111,16 +111,19 @@ class TestCropProperties(IntegrationTestCase):
 		self.place(s.name, "Test Crop Y")
 		self.assertEqual(cp.crops_in_section(s.name), ["Test Crop Y"])  # the table wins once filled
 
-	def test_crop_in_two_sections(self):
+	def test_crop_in_one_section_only(self):
+		# a crop is in one crop group: a second section listing it is refused, naming the first
 		a = self.section("Test Section A")
 		b = self.section("Test Section B")
 		self.crop("Test Crop X", has_irrigation=1)
 		self.place(a.name, "Test Crop X")
-		self.place(b.name, "Test Crop X")
+		with self.assertRaises(frappe.ValidationError) as e:
+			self.place(b.name, "Test Crop X")
+		self.assertIn("Test Section A", str(e.exception))
 		self.assertEqual(cp.crops_in_section(a.name), ["Test Crop X"])
-		self.assertEqual(cp.crops_in_section(b.name), ["Test Crop X"])
+		self.assertEqual(cp.crops_in_section(b.name), [])
+		self.assertEqual(cp.group_of("Test Crop X"), a.name)
 		self.assertTrue(cp.has_property(a.name, "has_irrigation"))
-		self.assertTrue(cp.has_property(b.name, "has_irrigation"))
 
 	# -- properties ----------------------------------------------------------------------------
 
