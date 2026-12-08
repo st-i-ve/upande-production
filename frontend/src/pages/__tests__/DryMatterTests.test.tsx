@@ -15,7 +15,7 @@ vi.mock("@/lib/api", async (orig) => ({ ...(await orig<typeof import("@/lib/api"
 import * as api from "@/lib/api";
 import { listDryMatterDue, listDryMatterMethods, listDryMatterTests, saveDryMatterTest, weightsPct } from "@/lib/drymatter-api";
 import { viewAllowed } from "@/lib/nav";
-import { DryMatterTests } from "@/pages/fruits-vegetables/DryMatterTests";
+import { DryMatterTests } from "@/pages/DryMatterTests";
 
 const list = vi.mocked(listDryMatterTests);
 const save = vi.mocked(saveDryMatterTest);

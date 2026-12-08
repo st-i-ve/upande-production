@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Crop } from "@/lib/api";
-import { isFlowerCrop, cropUsesCycles, viewLabel } from "@/lib/crops";
+import { isBedsSection, cropUsesCycles, viewLabel } from "@/lib/crops";
 import { landingView, navForCrop, viewAllowed, VIEW_RULES } from "@/lib/nav";
 import {
   PROPERTY_KEYS,
@@ -57,15 +57,14 @@ describe("view rules (one rule per view)", () => {
   });
 
   it("shows the shared views on both layouts", () => {
-    for (const v of ["approvals", "machines", "allocations", "scan", "setup", "settings"] as View[]) {
+    for (const v of ["overview", "units", "plan", "approvals", "machines", "allocations", "scan", "setup", "settings"] as View[]) {
       expect(viewAllowed(v, section()), v).toBe(true);
       expect(viewAllowed(v, section({ layout: "beds" })), v).toBe(true);
     }
   });
 
   it("always shows the fields views on a fields section, and never on a beds section", () => {
-    const always: View[] = ["overview", "plan", "map", "supervisors", "casual-labourers", "attendance", "blocks", "costs",
-      "forecast"];
+    const always: View[] = ["map", "supervisors", "casual-labourers", "attendance", "costs", "forecast"];
     for (const v of always) {
       expect(viewAllowed(v, section({ properties: {} })), v).toBe(true);
       expect(viewAllowed(v, section({ layout: "beds", properties: {} })), v).toBe(false);
@@ -73,16 +72,21 @@ describe("view rules (one rule per view)", () => {
   });
 
   it("always shows the beds views on a beds section, and never on a fields section", () => {
-    const always: View[] = ["flower-overview", "greenhouses", "protocols", "plan-form", "harvesting", "farm-map",
-      "planting-calendars", "bed-work-orders", "block-changes"];
+    const always: View[] = ["protocols", "harvesting", "farm-map", "planting-calendars", "bed-work-orders", "block-changes"];
     for (const v of always) {
       expect(viewAllowed(v, section({ layout: "beds", properties: {} })), v).toBe(true);
       expect(viewAllowed(v, section({ properties: {} })), v).toBe(false);
     }
   });
 
+  it("both: cycles needs uses_crop_cycles", () => {
+    for (const layout of ["fields", "beds"] as const) {
+      expect(viewAllowed("cycles", section({ layout, properties: { uses_crop_cycles: 1 } })), layout).toBe(true);
+      expect(viewAllowed("cycles", section({ layout, properties: {} })), layout).toBe(false);
+    }
+  });
+
   it.each([
-    ["cycles", "uses_crop_cycles"],
     ["silage", "grown_for_silage"],
     ["irrigation", "has_irrigation"],
     ["grading", "harvest_grading"],
@@ -97,7 +101,6 @@ describe("view rules (one rule per view)", () => {
   });
 
   it.each([
-    ["flower-cycles", "uses_crop_cycles"],
     ["cut-stages", "has_cut_stages"],
   ] as [View, keyof PropertyFlags][])("beds: %s needs %s", (v, k) => {
     expect(viewAllowed(v, section({ layout: "beds", properties: { [k]: 1 } }))).toBe(true);
@@ -218,13 +221,13 @@ describe("layout", () => {
     expect(sectionLayout(section({ layout: undefined }))).toBe("fields");
   });
 
-  it("drives the groups, the landing view and isFlowerCrop", () => {
+  it("drives the groups, the landing view and isBedsSection", () => {
     const beds = section({ layout: undefined, desk_launcher: "Crop Production desk", properties: { uses_crop_cycles: 1, has_cut_stages: 1 } });
-    expect(isFlowerCrop(beds)).toBe(true);
-    expect(landingView(beds)).toBe("flower-overview");
+    expect(isBedsSection(beds)).toBe(true);
+    expect(landingView(beds)).toBe("overview");
     expect(landingView(section())).toBe("overview");
     expect(navForCrop(beds).map((g) => g.label)).toEqual(["Overview", "Crop setup", "Planting and beds", "Planning and harvest", "Machines"]);
-    expect(navForCrop(section({ properties: {} })).map((g) => g.label)).toEqual(["Overview", "Field work", "Blocks", "Forecast", "Machines", "Setup"]);
+    expect(navForCrop(section({ properties: {} })).map((g) => g.label)).toEqual(["Overview", "Field work", "Units", "Forecast", "Machines", "Setup"]);
   });
 
   it("cropUsesCycles prefers the property", () => {

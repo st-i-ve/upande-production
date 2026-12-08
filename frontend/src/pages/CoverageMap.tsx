@@ -22,11 +22,11 @@ import {
   setCoverageSelected,
 } from "@/components/map";
 import { useCurrentCrop, viewLabel } from "@/lib/crops";
-import { unitWord } from "@/lib/unit-words";
 import { isError } from "@/lib/frappe";
 import { COVERAGE_STATES, COVERAGE_STATE_LABEL, coverageMap, type CoverageMap as Data, type CoverageState } from "@/lib/map-api";
 import { routeHash } from "@/lib/router";
 import { currentIsoWeek, type IsoWeek } from "@/lib/weeks";
+import { UNIT } from "@/lib/unit-words";
 
 /**
  * Coverage Map: which blocks are done, in progress, not started, late or waiting for approval
@@ -176,7 +176,7 @@ export function CoverageMap() {
           {t ? (
             <MapKpiPill>
               <span data-testid="coverage-kpis" className="tabular-nums">
-                {t.blocks} {t.blocks === 1 ? "block" : "blocks"} · <span style={{ color: accent }}>{t.by_state.done ?? 0} done</span> ·{" "}
+                {t.blocks} {t.blocks === 1 ? "unit" : "units"} · <span style={{ color: accent }}>{t.by_state.done ?? 0} done</span> ·{" "}
                 {remainingBlockCount(t)} remaining · {t.late} late · {t.by_state.pending_approval ?? 0} pending approval
               </span>
             </MapKpiPill>
@@ -184,7 +184,7 @@ export function CoverageMap() {
           {noGeometry ? (
             <div className="absolute inset-0 z-[500] flex items-center justify-center p-6 pointer-events-none">
               <p className="rounded-2xl bg-[var(--sd-card)] px-5 py-4 text-center text-[13px] text-[var(--sd-muted)] shadow-[var(--sd-shadow-1)]">
-                No {unitWord(crop).toLowerCase()} on this map has a boundary drawn yet.
+                No {UNIT.toLowerCase()} on this map has a boundary drawn yet.
               </p>
             </div>
           ) : null}

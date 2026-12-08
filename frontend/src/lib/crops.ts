@@ -13,7 +13,7 @@ import { isError } from "@/lib/frappe";
 import { sectionLayout } from "@/lib/properties";
 import { useRoute, type View } from "@/lib/router";
 import { labourTerm, setLabourTerm } from "./labour-term";
-import { pluralise, unitPlural } from "./unit-words";
+import { pluralise, UNIT, UNITS } from "./unit-words";
 
 type IconType = React.ComponentType<{ className?: string; style?: React.CSSProperties }>;
 
@@ -48,7 +48,7 @@ export function cropUsesCycles(
 /** A "beds" section runs on the Crop Production screens: greenhouses and beds, stems. The bootstrap
  *  says so with `layout`; an older server with `desk_launcher`, and one without that by its units
  *  (Farm -> Greenhouse|Block -> Bed). */
-export function isFlowerCrop(
+export function isBedsSection(
   crop?: (Pick<Crop, "unit_label"> & Partial<Pick<Crop, "layout" | "desk_launcher" | "parent_unit_label" | "sub_unit_label">>) | null,
 ): boolean {
   if (!crop) return false;
@@ -57,16 +57,16 @@ export function isFlowerCrop(
 
 export { pluralise };
 
-/** The label for a view, using the crop's own word for its unit. */
+/** The label for a view. Land is "Unit" whatever the crop group's units are called (lib/unit-words). */
 export function viewLabel(
   view: View,
-  crop?: (Pick<Crop, "unit_label"> & Partial<Pick<Crop, "unit_label_plural" | "sub_unit_label">>) | null,
+  _crop?: Partial<Crop> | null,
 ): string {
   switch (view) {
     case "overview":
       return "Overview";
-    case "blocks":
-      return unitPlural(crop);
+    case "units":
+      return UNITS;
     case "cycles":
       return "Crop Cycles";
     case "plan":
@@ -78,7 +78,7 @@ export function viewLabel(
     case "attendance":
       return "Attendance";
     case "costs":
-      return `${crop?.unit_label || "Unit"} Costs`;
+      return `${UNIT} Costs`;
     case "forecast":
       return "Forecast";
     case "settings":
@@ -105,19 +105,10 @@ export function viewLabel(
       return "Pivot Irrigation";
     case "grading":
       return "Harvest Grading";
-    case "flower-overview":
-      return "Overview";
-    case "greenhouses":
-      // the section's own words: Greenhouses & Beds, Blocks & Beds
-      return crop?.sub_unit_label ? `${unitPlural(crop)} & ${pluralise(crop.sub_unit_label)}` : unitPlural(crop);
-    case "flower-cycles":
-      return "Crop Cycles";
     case "protocols":
       return "Protocols";
     case "cut-stages":
       return "Cut Stages";
-    case "plan-form":
-      return "Weekly Plan";
     case "harvesting":
       return "Harvesting";
     case "farm-map":

@@ -5,7 +5,6 @@ import {
   ClipboardCheck,
   Coins,
   Droplets,
-  Home,
   Scissors,
   Shovel,
   GitMerge,
@@ -47,7 +46,7 @@ import {
   type SectionLayout,
 } from "@/lib/properties";
 import type { View } from "@/lib/router";
-import { unitPlural } from "@/lib/unit-words";
+import { UNITS } from "@/lib/unit-words";
 
 type IconType = React.ComponentType<{ className?: string }>;
 
@@ -72,7 +71,7 @@ const ICONS: Record<View, IconType> = {
   "casual-labourers": Users,
   supervisors: UserCog,
   attendance: ClipboardList,
-  blocks: LayoutGrid,
+  units: LayoutGrid,
   cycles: Repeat,
   costs: Coins,
   forecast: LineChart,
@@ -86,12 +85,8 @@ const ICONS: Record<View, IconType> = {
   settings: Settings,
   irrigation: Waves,
   grading: Scale,
-  "flower-overview": LayoutDashboard,
-  greenhouses: Home,
-  "flower-cycles": Repeat,
   protocols: ScrollText,
   "cut-stages": Scissors,
-  "plan-form": CalendarCheck,
   harvesting: PackageCheck,
   "farm-map": MapIcon,
   "planting-calendars": CalendarRange,
@@ -108,15 +103,15 @@ const ICONS: Record<View, IconType> = {
 /** Machines are farm-wide: every section's sidebar has them, bed sections included. */
 export const MACHINE_VIEWS: View[] = ["machines", "allocations", "scan"];
 
-/** The screens a "beds" section (greenhouse -> bed) has besides the shared ones. */
-export const FLOWER_VIEWS: View[] = [
-  "flower-overview", "greenhouses", "flower-cycles", "protocols", "cut-stages", "plan-form", "harvesting", "farm-map",
-  "planting-calendars", "bed-work-orders", "block-changes",
+/** The screens only a "beds" section (greenhouse or block -> bed) has. Overview, units, cycles and
+ *  the weekly plan are shared views: a beds section draws its own page for them (App.tsx PAGES). */
+export const BED_VIEWS: View[] = [
+  "protocols", "cut-stages", "harvesting", "farm-map", "planting-calendars", "bed-work-orders", "block-changes",
 ];
 
-/** The view a section opens on. */
-export function landingView(section?: Parameters<typeof sectionLayout>[0]): View {
-  return sectionLayout(section) === "beds" ? "flower-overview" : "overview";
+/** The view a section opens on: Overview, whichever the layout. */
+export function landingView(_section?: Parameters<typeof sectionLayout>[0]): View {
+  return "overview";
 }
 
 export interface ViewRule {
@@ -145,20 +140,21 @@ export const VIEW_RULES: Record<View, ViewRule> = {
   scan: { layouts: BOTH },
   setup: { layouts: BOTH },
   "crop-setup": { layouts: BOTH },
+  // both layouts, each with its own page
+  overview: { layouts: BOTH },
+  units: { layouts: BOTH },
+  plan: { layouts: BOTH },
+  cycles: { layouts: BOTH, needs: ["uses_crop_cycles"] },
   // fields, always
-  overview: { layouts: FIELDS },
-  plan: { layouts: FIELDS },
   map: { layouts: FIELDS },
   supervisors: { layouts: FIELDS },
   "casual-labourers": { layouts: FIELDS },
   attendance: { layouts: FIELDS },
-  blocks: { layouts: FIELDS },
   costs: { layouts: FIELDS },
   forecast: { layouts: FIELDS },
   // Settings is in every layout: a beds section reaches its Crop properties and the setup wizard here
   settings: { layouts: BOTH },
   // fields, by property
-  cycles: { layouts: FIELDS, needs: ["uses_crop_cycles"] },
   silage: { layouts: FIELDS, needs: ["grown_for_silage"] },
   irrigation: { layouts: FIELDS, needs: ["has_irrigation"] },
   grading: { layouts: FIELDS, needs: ["harvest_grading"] },
@@ -170,17 +166,13 @@ export const VIEW_RULES: Record<View, ViewRule> = {
   "dry-matter-monitoring": { layouts: FIELDS, needs: ["dry_matter_testing"], dryMatterMethod: "Tagged fruit" },
   "dry-matter-tests": { layouts: FIELDS, needs: ["dry_matter_testing"], dryMatterMethod: "Samples" },
   // beds, always
-  "flower-overview": { layouts: BEDS },
-  greenhouses: { layouts: BEDS },
   protocols: { layouts: BEDS },
-  "plan-form": { layouts: BEDS },
   harvesting: { layouts: BEDS },
   "farm-map": { layouts: BEDS },
   "planting-calendars": { layouts: BEDS },
   "bed-work-orders": { layouts: BEDS },
   "block-changes": { layouts: BEDS },
   // beds, by property
-  "flower-cycles": { layouts: BEDS, needs: ["uses_crop_cycles"] },
   "cut-stages": { layouts: BEDS, needs: ["has_cut_stages"] },
 };
 
@@ -200,8 +192,8 @@ export function viewAllowed(view: View, section: Crop, scope?: string | null): b
   return candidates(section, scope).some((c) => satisfies(rule, c));
 }
 
-/** The group headed by the section's word for its units (see navForCrop). */
-const UNITS_GROUP = "Blocks";
+/** The group of the unit pages. */
+const UNITS_GROUP = UNITS;
 
 const GROUPS: { label: string; views: View[] }[] = [
   { label: "Overview", views: ["overview", "approvals"] },
@@ -210,7 +202,7 @@ const GROUPS: { label: string; views: View[] }[] = [
     label: "Field logs",
     views: ["irrigation", "grading"],
   },
-  { label: UNITS_GROUP, views: ["blocks", "cycles", "costs"] },
+  { label: UNITS_GROUP, views: ["units", "cycles", "costs"] },
   {
     label: "Forecast",
     views: ["forecast", "outlook", "block-forecast", "harvest-calendar", "picking-plan", "dry-matter", "dry-matter-monitoring", "dry-matter-tests"],
@@ -219,11 +211,11 @@ const GROUPS: { label: string; views: View[] }[] = [
   { label: "Setup", views: ["settings", "crop-setup"] },
 ];
 
-const FLOWER_GROUPS: { label: string; views: View[] }[] = [
-  { label: "Overview", views: ["flower-overview"] },
+const BED_GROUPS: { label: string; views: View[] }[] = [
+  { label: "Overview", views: ["overview"] },
   { label: "Crop setup", views: ["protocols", "approvals", "cut-stages"] },
-  { label: "Planting and beds", views: ["greenhouses", "flower-cycles", "bed-work-orders", "block-changes", "farm-map"] },
-  { label: "Planning and harvest", views: ["planting-calendars", "plan-form", "harvesting"] },
+  { label: "Planting and beds", views: ["units", "cycles", "bed-work-orders", "block-changes", "farm-map"] },
+  { label: "Planning and harvest", views: ["planting-calendars", "plan", "harvesting"] },
   { label: "Machines", views: MACHINE_VIEWS },
   { label: "Setup", views: ["settings", "crop-setup"] },
 ];
@@ -263,9 +255,8 @@ export function navForCrop(
 ): NavGroup[] {
   const layout = sectionLayout(crop);
   const hidden = opts.canManage ? [] : (MANAGER_ONLY[layout] ?? []);
-  return (layout === "beds" ? FLOWER_GROUPS : GROUPS).map((g) => ({
-    // the units group is headed with the section's own word for its units (Blocks, Greenhouses, Ponds)
-    label: g.label === UNITS_GROUP ? unitPlural(crop) : g.label,
+  return (layout === "beds" ? BED_GROUPS : GROUPS).map((g) => ({
+    label: g.label,
     items: g.views
       .filter((v) => !hidden.includes(v) && viewAllowed(v, crop, scope))
       .map((v) => ({ view: v, label: viewLabel(v, crop), icon: ICONS[v] })),

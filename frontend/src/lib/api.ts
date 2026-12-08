@@ -43,9 +43,9 @@ export interface Crop {
   yield_uom: string;
   /** 0 for a section whose blocks do not run in crop cycles. */
   uses_crop_cycles?: number | boolean;
-  /** "Production App" (default) or "Crop Production desk" (flower crops). */
+  /** "Production App" (default) or "Crop Production desk" (beds layout). */
   desk_launcher?: string | null;
-  /** Dry matter tests are switched on for this crop (avocado keeps its own page). */
+  /** Dry matter tests are switched on for this crop ("Tagged fruit" keeps its own pages). */
   dry_matter_testing?: number | boolean;
   dry_matter_on?: "Fruit" | "Tuber" | "Bulb" | "Head" | "Leaf" | null;
   dry_matter_target_pct?: number | null;

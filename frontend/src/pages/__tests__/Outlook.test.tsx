@@ -1,8 +1,8 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { Outlook } from "@/pages/avocado/Outlook";
-import * as api from "@/lib/avocado-api";
-import { outlookFixture } from "./avocado-fixtures";
+import { Outlook } from "@/pages/Outlook";
+import * as api from "@/lib/tree-forecast-api";
+import { outlookFixture } from "./tree-forecast-fixtures";
 import { renderPage } from "./testkit";
 
 vi.mock("maplibre-gl", () => ({ default: {} }));
@@ -10,7 +10,7 @@ vi.mock("@/components/map", async () => {
   const actual = await vi.importActual<typeof import("@/components/map")>("@/components/map/index");
   return { ...actual, MapBase: () => <div data-testid="mapbase" /> };
 });
-vi.mock("@/lib/avocado-api", async (orig) => ({
+vi.mock("@/lib/tree-forecast-api", async (orig) => ({
   ...(await orig<typeof api>()),
   getSeasonOutlook: vi.fn(),
   savePricePerKg: vi.fn(),

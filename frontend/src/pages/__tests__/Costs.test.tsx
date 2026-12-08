@@ -22,7 +22,7 @@ describe("Costs", () => {
   it("shows an empty state", async () => {
     mocked.mockResolvedValue({ rows: [] });
     renderPage(<Costs />);
-    expect(await screen.findByText(/No block costs for this period/i)).toBeInTheDocument();
+    expect(await screen.findByText(/No unit costs for this period/i)).toBeInTheDocument();
   });
 
   it("rolls a group up, expands to blocks, and paints a negative margin red", async () => {

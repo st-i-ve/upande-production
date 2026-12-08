@@ -1,5 +1,5 @@
 /**
- * Client for `upande_production.api.drymatter_monitor`: avocado tagged-fruit dry matter monitoring.
+ * Client for `upande_production.api.drymatter_monitor`: tagged-fruit dry matter monitoring.
  * Resolves to an `Envelope<T>`; check `isError(r)`.
  *
  * A reading holds the microwave method (fresh / dry / dish weights, the app works out the %), the machine

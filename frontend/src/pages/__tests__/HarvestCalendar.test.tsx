@@ -2,9 +2,9 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { renderPage } from "./helpers";
 
-vi.mock("@/lib/avocado-api", () => ({ getHarvestCalendar: vi.fn() }));
-import { getHarvestCalendar } from "@/lib/avocado-api";
-import { HarvestCalendar } from "@/pages/avocado/HarvestCalendar";
+vi.mock("@/lib/tree-forecast-api", () => ({ getHarvestCalendar: vi.fn() }));
+import { getHarvestCalendar } from "@/lib/tree-forecast-api";
+import { HarvestCalendar } from "@/pages/HarvestCalendar";
 
 const mocked = vi.mocked(getHarvestCalendar);
 

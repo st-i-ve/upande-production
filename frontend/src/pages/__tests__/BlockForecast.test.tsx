@@ -1,11 +1,11 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { BlockForecast } from "@/pages/avocado/BlockForecast";
-import * as api from "@/lib/avocado-api";
-import { forecastFixture } from "./avocado-fixtures";
+import { BlockForecast } from "@/pages/BlockForecast";
+import * as api from "@/lib/tree-forecast-api";
+import { forecastFixture } from "./tree-forecast-fixtures";
 import { renderPage } from "./testkit";
 
-vi.mock("@/lib/avocado-api", async (orig) => ({
+vi.mock("@/lib/tree-forecast-api", async (orig) => ({
   ...(await orig<typeof api>()),
   getProductionForecast: vi.fn(),
   setForecastMode: vi.fn(),

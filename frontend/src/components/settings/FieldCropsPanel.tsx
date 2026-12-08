@@ -385,7 +385,7 @@ function GroupDialog({ groups, group, parentDefault, onClose, onSaved }: { group
       <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle>{group ? `Edit ${group.name}` : "New category"}</DialogTitle>
-          <DialogDescription>A crop category holds crops and other categories (Summer Flowers sits inside Floriculture).</DialogDescription>
+          <DialogDescription>A crop category holds crops and other categories; a category can sit inside another.</DialogDescription>
         </DialogHeader>
         <DraftBar restored={draft.restored} onDiscard={draft.discard} />
         <div className="grid gap-4">
@@ -444,7 +444,7 @@ function SubCropDialog({ crop, sub, onClose, onSaved }: { crop: FieldCrop; sub: 
       <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle>{sub ? `Edit ${sub.name}` : `New sub-crop of ${crop.crop_name}`}</DialogTitle>
-          <DialogDescription>A division of one crop, like Standard rose and Spray rose. Varieties of {crop.crop_name} pick one.</DialogDescription>
+          <DialogDescription>A division of one crop, grown or sold apart. Varieties of {crop.crop_name} pick one.</DialogDescription>
         </DialogHeader>
         <DraftBar restored={draft.restored} onDiscard={draft.discard} />
         <div className="grid gap-4">

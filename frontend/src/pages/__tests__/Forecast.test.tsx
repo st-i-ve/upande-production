@@ -113,7 +113,7 @@ describe("Forecast", () => {
     fireEvent.click(screen.getByRole("combobox", { name: "Farm" }));
     fireEvent.click(await screen.findByRole("option", { name: "South" }));
     await waitFor(() => expect(fc).toHaveBeenLastCalledWith("Test Crop", expect.any(String), expect.any(String), "South", ""));
-    fireEvent.click(screen.getByRole("combobox", { name: "Block" }));
+    fireEvent.click(screen.getByRole("combobox", { name: "Unit" }));
     expect(await screen.findByRole("option", { name: "South B1" })).toBeInTheDocument();
     expect(screen.queryByRole("option", { name: "North B1" })).toBeNull();
     fireEvent.click(screen.getByRole("option", { name: "South B1" }));

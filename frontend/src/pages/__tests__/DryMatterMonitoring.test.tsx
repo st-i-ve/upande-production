@@ -11,7 +11,7 @@ vi.mock("@/lib/dmmonitor-api", async (orig) => ({
   updateFruitTag: vi.fn(),
 }));
 import { addFruitReading, combinePct, getMonitor, microwavePct, saveFruitTag } from "@/lib/dmmonitor-api";
-import { DryMatterMonitoring, projectionText } from "@/pages/avocado/DryMatterMonitoring";
+import { DryMatterMonitoring, projectionText } from "@/pages/DryMatterMonitoring";
 
 const get = vi.mocked(getMonitor);
 

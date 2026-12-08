@@ -2,8 +2,8 @@ import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { call, isError } from "@/lib/frappe";
 
 /**
- * The Farm / Block filter of the flower pages. It lives in the hash query
- * (`#/summer-flowers/cycles?farm=Bondet&block=Bondet%20-%20Block%201`), so a refresh keeps it,
+ * The Farm / Block filter of the beds pages. It lives in the hash query
+ * (`#/<crop group>/cycles?farm=Bondet&block=Bondet%20-%20Block%201`), so a refresh keeps it,
  * a link shares it, and every page of the crop (the sidebar carries it along) reads the same one.
  */
 

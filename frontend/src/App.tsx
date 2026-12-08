@@ -13,8 +13,9 @@ import { filterQuery } from "@/lib/use-farm-block-filter";
 import { approvalCounts, type ApprovalCounts } from "@/lib/approvals-api";
 import { isError } from "@/lib/frappe";
 import { landingView, viewAllowed } from "@/lib/nav";
-import { RecordHost } from "@/components/flowers/record/RecordHost";
+import { RecordHost } from "@/components/record/RecordHost";
 import { replaceRoute, useRoute, type View } from "@/lib/router";
+import { sectionLayout, type SectionLayout } from "@/lib/properties";
 
 /**
  * Every chunk's loader, kept so they can be warmed after first paint.
@@ -64,7 +65,7 @@ const warm = warmChunks();
 // Each built page is loaded lazily, so first paint never pulls the whole app
 // and the next slices can add pages without growing it.
 const Overview = page(() => import("@/pages/Overview").then((m) => ({ default: m.Overview })));
-const Blocks = page(() => import("@/pages/Blocks").then((m) => ({ default: m.Blocks })));
+const Units = page(() => import("@/pages/Units").then((m) => ({ default: m.Units })));
 const Cycles = page(() => import("@/pages/Cycles").then((m) => ({ default: m.Cycles })));
 const Plan = page(() => import("@/pages/Plan").then((m) => ({ default: m.Plan })));
 const CasualLabourers = page(() =>
@@ -79,41 +80,41 @@ const Approvals = page(() => import("@/pages/Approvals").then((m) => ({ default:
 const CoverageMap = page(() =>
   import("@/pages/CoverageMap").then((m) => ({ default: m.CoverageMap })),
 );
-const Outlook = page(() => import("@/pages/avocado/Outlook").then((m) => ({ default: m.Outlook })));
+const Outlook = page(() => import("@/pages/Outlook").then((m) => ({ default: m.Outlook })));
 const BlockForecast = page(() =>
-  import("@/pages/avocado/BlockForecast").then((m) => ({ default: m.BlockForecast })),
+  import("@/pages/BlockForecast").then((m) => ({ default: m.BlockForecast })),
 );
 const HarvestCalendar = page(() =>
-  import("@/pages/avocado/HarvestCalendar").then((m) => ({ default: m.HarvestCalendar })),
+  import("@/pages/HarvestCalendar").then((m) => ({ default: m.HarvestCalendar })),
 );
 const PickingPlan = page(() =>
-  import("@/pages/avocado/PickingPlan").then((m) => ({ default: m.PickingPlan })),
+  import("@/pages/PickingPlan").then((m) => ({ default: m.PickingPlan })),
 );
-const Irrigation = page(() => import("@/pages/fruits-vegetables/Irrigation").then((m) => ({ default: m.Irrigation })));
-const Grading = page(() => import("@/pages/fruits-vegetables/Grading").then((m) => ({ default: m.Grading })));
+const Irrigation = page(() => import("@/pages/Irrigation").then((m) => ({ default: m.Irrigation })));
+const Grading = page(() => import("@/pages/Grading").then((m) => ({ default: m.Grading })));
 const DryMatter = page(() =>
-  import("@/pages/avocado/DryMatter").then((m) => ({ default: m.DryMatter })),
+  import("@/pages/DryMatter").then((m) => ({ default: m.DryMatter })),
 );
 
-const FlowerOverview = page(() => import("@/pages/flowers/FlowerOverview").then((m) => ({ default: m.FlowerOverview })));
-const Greenhouses = page(() => import("@/pages/flowers/FlowerUnits").then((m) => ({ default: m.Greenhouses })));
-const FlowerCycles = page(() => import("@/pages/flowers/FlowerUnits").then((m) => ({ default: m.FlowerCycles })));
-const Protocols = page(() => import("@/pages/flowers/FlowerProtocols").then((m) => ({ default: m.FlowerProtocols })));
-const CutStages = page(() => import("@/pages/flowers/FlowerLists").then((m) => ({ default: m.CutStages })));
-const PlanForm = page(() => import("@/pages/flowers/FlowerLists").then((m) => ({ default: m.PlanForm })));
-const Harvesting = page(() => import("@/pages/flowers/FlowerLists").then((m) => ({ default: m.Harvesting })));
-const PlantingCalendars = page(() => import("@/pages/flowers/FlowerLists").then((m) => ({ default: m.PlantingCalendars })));
-const BedWorkOrders = page(() => import("@/pages/flowers/FlowerLists").then((m) => ({ default: m.BedWorkOrders })));
-const BlockChanges = page(() => import("@/pages/flowers/FlowerLists").then((m) => ({ default: m.BlockChanges })));
-const FarmMap = page(() => import("@/pages/flowers/FarmMap").then((m) => ({ default: m.FarmMap })));
+const BedsOverview = page(() => import("@/pages/beds/BedsOverview").then((m) => ({ default: m.BedsOverview })));
+const BedUnits = page(() => import("@/pages/beds/BedUnits").then((m) => ({ default: m.BedUnits })));
+const BedCycles = page(() => import("@/pages/beds/BedUnits").then((m) => ({ default: m.BedCycles })));
+const Protocols = page(() => import("@/pages/beds/Protocols").then((m) => ({ default: m.Protocols })));
+const CutStages = page(() => import("@/pages/beds/BedLists").then((m) => ({ default: m.CutStages })));
+const PlanForm = page(() => import("@/pages/beds/BedLists").then((m) => ({ default: m.PlanForm })));
+const Harvesting = page(() => import("@/pages/beds/BedLists").then((m) => ({ default: m.Harvesting })));
+const PlantingCalendars = page(() => import("@/pages/beds/BedLists").then((m) => ({ default: m.PlantingCalendars })));
+const BedWorkOrders = page(() => import("@/pages/beds/BedLists").then((m) => ({ default: m.BedWorkOrders })));
+const BlockChanges = page(() => import("@/pages/beds/BedLists").then((m) => ({ default: m.BlockChanges })));
+const FarmMap = page(() => import("@/pages/beds/FarmMap").then((m) => ({ default: m.FarmMap })));
 
 const Silage = page(() => import("@/pages/Silage").then((m) => ({ default: m.Silage })));
 
 const DryMatterMonitoring = page(() =>
-  import("@/pages/avocado/DryMatterMonitoring").then((m) => ({ default: m.DryMatterMonitoring })),
+  import("@/pages/DryMatterMonitoring").then((m) => ({ default: m.DryMatterMonitoring })),
 );
 const DryMatterTests = page(() =>
-  import("@/pages/fruits-vegetables/DryMatterTests").then((m) => ({ default: m.DryMatterTests })),
+  import("@/pages/DryMatterTests").then((m) => ({ default: m.DryMatterTests })),
 );
 
 const Machines = page(() => import("@/pages/machines/Machines").then((m) => ({ default: m.Machines })));
@@ -136,11 +137,17 @@ function SetupPage() {
   return <Onboarding boot={boot} onDone={reload} />;
 }
 
-const PAGES: Record<View, React.ComponentType> = {
-  overview: Overview,
-  blocks: Blocks,
-  cycles: Cycles,
-  plan: Plan,
+/** A view a layout draws with its own page: the fields page, and the beds section's. */
+type ByLayout = Record<SectionLayout, React.ComponentType>;
+
+/** The page for each view. A shared view (overview, units, cycles, plan) is one route for every crop
+ *  group, and the group's layout picks the page (lib/properties sectionLayout), the way a crop-dependent
+ *  page is picked in the SCP app: nothing here knows a crop by name. */
+const PAGES: Record<View, React.ComponentType | ByLayout> = {
+  overview: { fields: Overview, beds: BedsOverview },
+  units: { fields: Units, beds: BedUnits },
+  cycles: { fields: Cycles, beds: BedCycles },
+  plan: { fields: Plan, beds: PlanForm },
   "casual-labourers": CasualLabourers,
   supervisors: Supervisors,
   attendance: Attendance,
@@ -158,12 +165,8 @@ const PAGES: Record<View, React.ComponentType> = {
   "dry-matter-tests": DryMatterTests,
   "irrigation": Irrigation,
   "grading": Grading,
-  "flower-overview": FlowerOverview,
-  greenhouses: Greenhouses,
-  "flower-cycles": FlowerCycles,
   protocols: Protocols,
   "cut-stages": CutStages,
-  "plan-form": PlanForm,
   harvesting: Harvesting,
   "farm-map": FarmMap,
   "planting-calendars": PlantingCalendars,
@@ -226,7 +229,8 @@ export function App() {
     if (crop && !viewAllowed(route.view, crop, scope)) replaceRoute(crop.crop_key, landingView(crop), filterQuery());
   }, [crop, route.view, scope]);
 
-  const Built = PAGES[route.view];
+  const entry = PAGES[route.view];
+  const Built = "fields" in entry ? entry[sectionLayout(crop)] : entry;
 
   let main: React.ReactNode;
   if (state.status === "loading" || (boot && !crop && boot.crops.length)) {
@@ -290,7 +294,7 @@ export function App() {
               instead of refusing to shrink and pushing the page sideways. */}
           <SidebarInset className="min-w-0">{main}</SidebarInset>
         </SidebarProvider>
-        {/* Rows of the flower pages open the record here, not in the desk (?open=<doctype>/<name>). */}
+        {/* Rows of the beds pages open the record here, not in the desk (?open=<doctype>/<name>). */}
         <RecordHost />
       </ToastProvider>
     </TooltipProvider>

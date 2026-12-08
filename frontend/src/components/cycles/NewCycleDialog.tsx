@@ -21,6 +21,7 @@ import { SubCropField } from "@/components/cycles/SubCropField";
 import { cropPickerOptions, hasFieldCrops, subCropsOf } from "@/lib/field-crops";
 import { listVarieties, type Variety } from "@/lib/varieties-api";
 import { todayISO } from "@/lib/utils";
+import { UNIT } from "@/lib/unit-words";
 
 /** Select options of the Crop Cycle doctype. */
 export const CYCLE_STATUSES = ["Planned", "Active", "Harvesting", "Closed"];
@@ -77,7 +78,7 @@ export function NewCycleDialog({
   }, [open, crop.name, defaultUnit, toast]);
   const draft = useDraftFields({ key: `new-cycle:${crop.name}:${defaultUnit ?? ""}`, open, fields: { unit: [unit, setUnit], item: [item, setItem], start: [start, setStart], hStart: [hStart, setHStart], hEnd: [hEnd, setHEnd], protocol: [protocol, setProtocol], fieldCrop: [fieldCrop, setFieldCrop], subCrop: [subCrop, setSubCrop], variety: [variety, setVariety] } });
 
-  const label = crop.unit_label;
+  const label = UNIT;
   const withCrops = hasFieldCrops(crop);
   const cropSubs = subCropsOf(crop.field_crops, fieldCrop);
   const shownVarieties = withCrops && fieldCrop ? varieties.filter((v) => v.field_crop === fieldCrop && (!subCrop || !v.sub_crop || v.sub_crop === subCrop)) : varieties;

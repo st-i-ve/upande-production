@@ -52,7 +52,7 @@ describe("CoverageMap", () => {
   it("renders KPIs from the totals", async () => {
     renderPage(<CoverageMap />);
     const k = await screen.findByTestId("coverage-kpis");
-    expect(k).toHaveTextContent("3 blocks");
+    expect(k).toHaveTextContent("3 units");
     expect(k).toHaveTextContent("1 done");
     expect(k).toHaveTextContent("2 remaining");
     expect(k).toHaveTextContent("1 late");
