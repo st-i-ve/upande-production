@@ -38,18 +38,30 @@ WORKSPACES = ["Agriculture", "Roses Production"]
 SIDEBARS = ["Roses Production"]
 
 
-def _flip(doctype: str, names: list[str], with_app: bool = False):
-	if not names or not frappe.db.has_table(doctype):
-		return
-	values = {"module": NEW_MODULE}
-	if with_app and frappe.db.has_column(doctype, "app"):
-		values["app"] = NEW_APP
-	for name in names:
-		if frappe.db.exists(doctype, name) and frappe.db.get_value(doctype, name, "module") in OLD_MODULES:
+def _flip(doctype: str, names, with_app: bool = False, old_modules=OLD_MODULES, new_module=NEW_MODULE,
+	extra: dict | None = None) -> list[str]:
+	"""Give each named row of `doctype` whose module is one of old_modules the new module (and this app, and
+	`extra`). `names` is a list (one new module) or a {name: new module} dict. Never deletes. Returns the names
+	flipped. Shared with take_over_from_upande_summer_flowers."""
+	if not names or not frappe.db.has_table(doctype) or not frappe.db.has_column(doctype, "module"):
+		return []
+	targets = names if isinstance(names, dict) else dict.fromkeys(names, new_module)
+	flipped = []
+	for name, module in targets.items():
+		if frappe.db.exists(doctype, name) and frappe.db.get_value(doctype, name, "module") in old_modules:
+			values = {"module": module or new_module, **(extra or {})}
+			if with_app and frappe.db.has_column(doctype, "app"):
+				values["app"] = NEW_APP
 			frappe.db.set_value(doctype, name, values, update_modified=False)
+			flipped.append(name)
+	return flipped
 
 
 def execute():
+	take_over()
+
+
+def take_over(commit: bool = True):
 	_flip("DocType", DOCTYPES)
 	_flip("Workspace", WORKSPACES, with_app=True)
 	_flip("Workspace Sidebar", SIDEBARS, with_app=True)
@@ -58,4 +70,5 @@ def execute():
 		for name in frappe.get_all("Report", filters={"ref_doctype": ("in", DOCTYPES),
 		                                              "module": ("in", OLD_MODULES)}, pluck="name"):
 			frappe.db.set_value("Report", name, "module", NEW_MODULE, update_modified=False)
-	frappe.db.commit()
+	if commit:
+		frappe.db.commit()
