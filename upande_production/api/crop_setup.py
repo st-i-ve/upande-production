@@ -21,7 +21,7 @@ FIELD_CROP = "Production Field Crop"
 @frappe.whitelist(methods=["POST"])
 @run
 def get_crop_setup():
-	"""{can_edit, properties: [{key, label, value, settings, tables}], sections: [onboarding section rows],
+	"""{can_edit, properties: [{key, label, value, settings, tables}], sections: [onboarding section rows + uses_crop_cycles],
 	crop_categories: [{name, parent, sort_order}], crops: [names], unit_types: [names], units: [{name, crop, farm,
 	unit_type, area_ha, plant_count, status, running_group}], methods: [names], patterns: [names]}"""
 	if not frappe.has_permission(FIELD_CROP, "read"):
@@ -36,10 +36,14 @@ def get_crop_setup():
 		running.setdefault(c.unit, c.crop)
 	for u in units:
 		u["running_group"] = running.get(u.name)
+	cycles = dict(frappe.get_all("Production Section", fields=["name", "uses_crop_cycles"], as_list=True))
+	sections = onboarding.sections()
+	for s in sections:
+		s["uses_crop_cycles"] = 1 if cycles.get(s["name"]) is None else int(cycles[s["name"]] or 0)
 	return {
 		"can_edit": bool(is_manager()),
 		"properties": describe_properties(blank),
-		"sections": onboarding.sections(),
+		"sections": sections,
 		"crop_categories": crop_groups.tree(),
 		"crops": frappe.get_all(FIELD_CROP, pluck="name", order_by="name asc", limit_page_length=0),
 		"unit_types": frappe.get_all("Production Unit Type", pluck="name", order_by="name asc", limit_page_length=0),

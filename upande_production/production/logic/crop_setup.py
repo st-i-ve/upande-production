@@ -431,7 +431,7 @@ def _group(p: dict, crop: str, color: str | None) -> str:
 		onboarding.ensure_unit_types(onboarding.unit_labels(g))
 		doc = _insert({"doctype": SECTION, "crop_name": g["crop_name"], "enabled": 1,
 			"desk_launcher": onboarding.launcher_for(g["layout"]), "parent_unit_label": g["parent_unit_label"],
-			"unit_label": g["unit_label"], "sub_unit_label": g["sub_unit_label"],
+			"unit_label": g["unit_label"], "sub_unit_label": g["sub_unit_label"], "yield_uom": p["crop"]["harvest_uom"],
 			"accent_color": g["accent_color"] or color, "uses_crop_cycles": 1 if p["properties"].get("uses_crop_cycles") else 0,
 			"section_crops": [{"field_crop": crop}]})
 	cp.clear_group_cache()
