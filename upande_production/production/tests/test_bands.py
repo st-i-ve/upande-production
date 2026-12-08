@@ -109,6 +109,12 @@ class TestFvLimits(Isolated):
 		frappe.db.set_value("Production Variety", variety, "irrigation_mm_week", 18)
 		self.assertEqual(fv.weekly_target_mm(variety), 18.0)
 		frappe.db.set_value("Production Variety", variety, "irrigation_mm_week", 0)
+		field_crop = frappe.db.get_value("Production Variety", variety, "field_crop")
+		if field_crop:
+			# the crop's own target comes before the crop group's
+			frappe.db.set_value("Production Field Crop", field_crop, "irrigation_mm_week", 22)
+			self.assertEqual(fv.weekly_target_mm(variety), 22.0)
+			frappe.db.set_value("Production Field Crop", field_crop, "irrigation_mm_week", 0)
 		self.assertEqual(fv.weekly_target_mm(variety), 30.0)
 
 	def test_irrigation_payload_target_and_bands(self):

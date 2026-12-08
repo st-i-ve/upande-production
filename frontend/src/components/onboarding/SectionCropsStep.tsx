@@ -60,7 +60,7 @@ export function SectionCropsStep({ data, onChanged }: { data: OnboardingData; on
   return (
     <div className="flex min-w-0 flex-col gap-4">
       <p className="max-w-[68ch] text-[13px] text-[var(--sd-muted)]">
-        Tick the crops each crop group grows. A crop can be in more than one crop group; to move one, untick it here and tick it there.
+        Tick the crops each crop group grows. A crop is in one crop group only; to move one, untick it here and tick it there.
       </p>
       {data.sections.map((s) => {
         const mine = new Set(placed[s.name] ?? []);
