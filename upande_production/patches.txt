@@ -18,3 +18,4 @@ upande_production.patches.forecast_method_defaults
 upande_production.patches.lock_manual_forecasts
 upande_production.patches.harvest_batch_entry_mode
 upande_production.patches.cycle_crop_groups
+upande_production.patches.production_supervisor_follow_employee_rename

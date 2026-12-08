@@ -170,7 +170,11 @@ before_app_uninstall = ["upande_production.install.before_app_uninstall"]
 doc_events = {
 	# the Field Crop of records that only carry it for reports (a sample, forecast, commitment or grading log)
 	# an Employee who leaves stops being an active supervisor
-	"Employee": {"on_update": "upande_production.production.doctype.production_supervisor.production_supervisor.employee_updated"},
+	# a renamed Employee (MO-003 -> MOP-003) renames its Production Supervisor too: the record's name is the Employee id
+	"Employee": {
+		"on_update": "upande_production.production.doctype.production_supervisor.production_supervisor.employee_updated",
+		"after_rename": "upande_production.production.doctype.production_supervisor.production_supervisor.employee_renamed",
+	},
 	"Yield Sample": {"validate": "upande_production.production.logic.field_crops.stamp_doc_event"},
 	"Crop Forecast": {"validate": "upande_production.production.logic.field_crops.stamp_doc_event"},
 	"Buyer Commitment": {"validate": "upande_production.production.logic.field_crops.stamp_doc_event"},

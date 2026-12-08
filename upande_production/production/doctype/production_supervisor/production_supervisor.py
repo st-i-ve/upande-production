@@ -25,3 +25,20 @@ def employee_updated(doc, method=None):
 		supervisors.refresh_current_week(crops)
 	except Exception:  # re-routing is a courtesy: it must never block an HR Employee save
 		frappe.log_error(title="Supervisor re-route after Employee left failed")
+
+
+def employee_renamed(doc, method=None, old=None, new=None, merge=False):
+	"""Keep the Production Supervisor named after its Employee: everything that stores a supervisor stores the Employee
+	id and looks the record up by that id, so a record left on the old id offers a value no Employee link accepts."""
+	if old and new and old != new:
+		follow_rename(old, new)
+
+
+def follow_rename(old: str, new: str) -> None:
+	if not frappe.db.exists("Production Supervisor", old):
+		return
+	if frappe.db.exists("Production Supervisor", new):
+		frappe.log_error(title=f"Production Supervisor {old} not renamed: {new} already exists")
+		return
+	frappe.rename_doc("Production Supervisor", old, new, force=True, ignore_permissions=True, show_alert=False,
+		rebuild_search=False)

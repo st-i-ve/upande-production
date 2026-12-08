@@ -48,25 +48,28 @@ def supervisor_options(crop=None, extra=()) -> list[dict]:
 	sections listed serves every crop), plus any `extra` employees already assigned so old records still show.
 	Every row's `name` is the Employee id, which is what gets stored."""
 	filters = {"active": 1}
-	rows = frappe.get_all("Production Supervisor", filters=filters, fields=SUPERVISOR_FIELDS, order_by="employee_name asc")
+	rows = frappe.get_all("Production Supervisor", filters=filters, fields=[*SUPERVISOR_FIELDS, "employee"],
+		order_by="employee_name asc")
 	if crop:
 		scoped = {}
 		for r in frappe.get_all("Production Supervisor Crop", filters={"parenttype": "Production Supervisor"},
 				fields=["parent", "crop"]):
 			scoped.setdefault(r.parent, set()).add(r.crop)
 		rows = [r for r in rows if not scoped.get(r.name) or crop in scoped[r.name]]
-	have = {r.name for r in rows}
+	have = {r.employee or r.name for r in rows}
 	missing = [e for e in dict.fromkeys(extra or []) if e and e not in have]
 	if missing:
-		rows += frappe.get_all("Production Supervisor", filters={"name": ("in", missing)},
-			fields=SUPERVISOR_FIELDS, order_by="employee_name asc")
-		have = {r.name for r in rows}
+		rows += frappe.get_all("Production Supervisor", filters={"employee": ("in", missing)},
+			fields=[*SUPERVISOR_FIELDS, "employee"], order_by="employee_name asc")
+		have = {r.get("employee") or r.name for r in rows}
 		rows += frappe.get_all("Employee", filters={"name": ("in", [e for e in missing if e not in have])},
 			fields=["name", "employee_name", "user_id as user", "image", "cell_number as phone"])
 		for r in rows:
 			r.setdefault("active", 0)
 	for r in rows:
 		r["status"] = "Active" if r.get("active") else "Inactive"
+		# the value stored is the Employee id; a record still named after an old Employee id must not offer that
+		r["name"] = r.pop("employee", None) or r["name"]
 	return rows
 
 
