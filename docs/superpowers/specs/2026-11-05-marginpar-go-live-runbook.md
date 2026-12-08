@@ -238,11 +238,16 @@ Expected: logged (`install_app` marks them done), and not executed. Treat the ow
 until 3.3 has run.
 
 ### 3.3 Run the ownership patches by hand (idempotent, no-ops when nothing matches)
-The two production lines are a fallback: `before_install` already ran them (then they print nothing and change
-nothing). Planning's two are still required.
+The production lines are a fallback: `before_install` already ran both take-overs and `after_sync` ran the three
+post-sync patches (then they print nothing and change nothing). Planning's two are still required.
+Production's `before_app_uninstall` hook runs the matching take-over again right before `uninstall-app
+upande_summer_flowers` / `upande_agriculture`, so the order of 3.3 and 5.3 cannot drop a table production ships.
 ```bash
 bench --site SITE execute upande_production.patches.take_over_from_upande_agriculture.execute
 bench --site SITE execute upande_production.patches.take_over_from_upande_summer_flowers.execute
+bench --site SITE execute upande_production.patches.merge_field_activity_into_field_operation.execute
+bench --site SITE execute upande_production.patches.retire_crop_type.execute
+bench --site SITE execute upande_production.patches.link_flower_protocols_to_production.execute
 bench --site SITE execute upande_crop_material_planning.patches.v1_0.take_ownership_from_agriculture.execute
 bench --site SITE execute upande_crop_material_planning.patches.v1_2.adopt_summer_flowers_planning.execute
 ```
@@ -250,17 +255,29 @@ bench --site SITE execute upande_crop_material_planning.patches.v1_2.adopt_summe
 
 | Patch | Effect |
 |---|---|
-| production `take_over_from_upande_agriculture` | DocType.module -> "Crop Production" for the 31 field-execution doctypes (Greenhouse*, Crop Cycle*, Crop Protocol*, Cut Stage, Bucket Reuse Anomaly, Scan Location Mapping*, Production Plan Form/Task/Variety, Irrigation/Crop Protection Plan Task, Crop Type, Agriculture Settings) when module is "Upande Agriculture" or "Upande Propagation"; Workspaces "Agriculture", "Roses Production" and Workspace Sidebar "Roses Production" -> module "Crop Production", app "upande_production"; Reports attached to those doctypes. Does not touch `custom`. |
-| production `take_over_from_upande_summer_flowers` | for the 24 SF field doctypes with module "Summer Flowers": module "Crop Production", `custom=0`; reports Crop Protocol Yield, SF Planting Slippage; `module` of Custom Field and Property Setter rows on Crop Cycle, Crop Protocol, Bed, Block, Farm, Item. Guard: "Field Activity" is flipped only because live's own is module "Summer Flowers"; the renames below never touch it. |
+| production `take_over_from_upande_agriculture` | DocType.module -> "Crop Production" for the 31 field-execution doctypes (Greenhouse*, Crop Cycle*, Crop Protocol*, Cut Stage, Bucket Reuse Anomaly, Scan Location Mapping*, Production Plan Form/Task/Variety, Irrigation/Crop Protection Plan Task, Agriculture Settings, Head Size) when module is "Upande Agriculture" or "Upande Propagation"; Workspaces "Agriculture", "Roses Production" and Workspace Sidebar "Roses Production" -> module "Crop Production", app "upande_production"; Reports attached to those doctypes. Does not touch `custom`. Crop Type is not taken over. |
+| production `take_over_from_upande_summer_flowers` | Ownership only, never deletes. Everything production ships (read from its own files: production/setup/ownership.py) that is in module "Summer Flowers" moves to the module of production's file: the 23 SF field doctypes (Planting Calendar*, Crop Protocol Version / Way / Way Stage, Crop Field Activity, Bed Work Order/Progress, Block Change*, Block Area Revision, Block Bed, Crop Cycle Weekly Target, Summer Flower Protocol*, Second Way, Growth Stage, Settings, Approver Role) with `custom=0`, plus Field Activity (kept until the merge below); Reports Crop Protocol Yield, SF Planting Slippage; Workspace / Workspace Sidebar "Summer Flowers" (app upande_production); the Custom Fields and Property Setters production ships, those on a doctype production owns, and those on Crop Cycle, Crop Protocol, Bed, Block, Farm, Item -> "Crop Production". It PRINTS the Custom Fields / Property Setters it leaves in "Summer Flowers" (Warehouse, Supplier, Material Request ...): 3.3b handles those. |
+| production `merge_field_activity_into_field_operation` | for each Field Activity (live: 6) a Field Operation on the Summer Flowers section (found by name, or made, with the activity's role); the Crop Field Activity rows of protocols and versions are repointed to it; then the Field Activity DocType row goes (its table stays). No-op without `tabField Activity`. |
+| production `retire_crop_type` | removes the Crop Type DocType row only when no installed app ships Crop Type and nothing links it; the table stays. Kept (and says why) while propagation or agriculture still ship it. |
+| production `link_flower_protocols_to_production` | each Crop Protocol gets its Production Section and Production Variety (made on the section when missing); flower Crop Cycle items get a Production Variety. Needs the sections (Summer Flowers, Standard Roses, Spray Roses): run it again once they are set up, or re-save the protocols. |
 | planning `take_ownership_from_agriculture` | creates Module Def "Upande Crop Material Planning" if missing; Production Forecast, Production Forecast Week, Production Projection, Projection Week and Page production_budget -> that module. |
 | planning `adopt_summer_flowers_planning` | the 26 SF planning doctypes (module "Summer Flowers" -> "Upande Crop Material Planning", `custom=0`), Report "Summer Flower Plan Space". Requires the Module Def to exist (3.1 created it). |
 
-Related production patches in `patches.txt` that are guarded on module and must stay no-ops here:
-`rename_production_operation_to_field_activity`, `rename_field_activity_to_field_operation` (renames only a
-"Field Activity" in module "Production"; live's Field Activity is module "Summer Flowers" and 6 records, left
-alone), `rename_forecast_and_plan_task_doctypes` (only module "Production" doctypes).
-Check after: live's "Field Activity" still exists, module "Crop Production", count 6; "Field Operation" is a
-new empty doctype.
+Check after: no Field Activity DocType, Field Operation holds the 6 activities with their roles, and
+``select count(*) from `tabCrop Field Activity` where activity not in (select name from `tabField Operation`)`` = 0.
+
+**Not covered by any app**, so `uninstall-app upande_summer_flowers` WOULD DROP their tables: the 6 doctypes added
+on live after the port, Summer Flower Protocol Supplier (child of Crop Protocol Version) and Summer Flower Plan
+Arrival / Consignment / Delivery / Raiser / Supply (children of SF Production Plan). List them with
+`python3 apps/upande_production/scripts/live_sf_doctype_coverage.py <live export folder or DocType list>`; until
+they are ported (or their rows exported), 5.3 must not run.
+
+Permissions: production no longer ships `custom_perms` (frappe's sync replaced a doctype's whole Custom DocPerm set
+with them, on every migrate). It only ADDS rows or switches permissions on (production/setup/permissions.py, after
+install and on every migrate): Agriculture Manager and Farm Manager read Crop Cycle, Crop Protocol, Greenhouse,
+Bed, Block, Cut Stage; the Production roles read those plus Crop Protocol Version, Planting Calendar, Block Change
+Request, Bed Work Order, Production Plan Form; the Agriculture roles read Production Section / Variety / Protocol.
+Live's own rows stay as they are.
 
 ### 3.3b Items the patches do not cover (do these now, SQL in System Console or `bench mariadb`)
 The Summer Flowers Workspace (`standard=0`, app upande_summer_flowers) and Sidebar, the Workflows, and the
@@ -441,6 +458,8 @@ keeps working (doctype names are unchanged). If marginpar_integration lists an o
   lists only "removing Module Def" lines and no `removing DocType`, `removing Workspace`, `removing Custom Field`
   lines. Same for upande_agriculture. **Any DocType in that list = stop.**
 - Neither old app has a `before_uninstall`/`after_uninstall` hook (verified in the repos' hooks.py: none).
+  upande_production has `before_app_uninstall`: it runs the matching take-over before the old app's modules are
+  deleted (not committed in a dry run, so the dry run already shows the state after it).
 - Backup taken, STG did the same removal cleanly.
 
 ### 5.3 Remove
