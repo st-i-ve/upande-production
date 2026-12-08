@@ -143,3 +143,40 @@ def ensure_permissions():
 		for ptype in ptypes:
 			update_permission_property(DOCTYPE, role, 0, ptype, 1, validate=False)
 	frappe.clear_cache(doctype=DOCTYPE)
+
+
+def ensure():
+	"""Create the workflow where the site has none (setup()); where it has one, add only the states and
+	transitions it is missing, so a site's own edits stay. Idempotent: runs after install and on every migrate.
+	Returns "created", "updated" or None."""
+	if not frappe.db.exists("DocType", DOCTYPE):
+		return None
+	if not frappe.db.exists("Workflow", APPROVAL_WORKFLOW):
+		setup()
+		return "created"
+	workflow = frappe.get_doc("Workflow", APPROVAL_WORKFLOW)
+	if workflow.document_type != DOCTYPE:
+		return None  # a workflow of this name on another doctype: not ours to touch
+	have_states = {row.state for row in workflow.states}
+	have_moves = {(row.state, row.action, row.next_state, row.allowed) for row in workflow.transitions}
+	changed = False
+	for state, docstatus, style, role in STATES:
+		if state not in have_states and frappe.db.exists("Role", role):
+			if not frappe.db.exists("Workflow State", state):
+				frappe.get_doc({"doctype": "Workflow State", "workflow_state_name": state, "style": style}).insert(
+					ignore_permissions=True
+				)
+			workflow.append("states", {"state": state, "doc_status": str(docstatus), "allow_edit": role})
+			changed = True
+	for row in transitions():
+		if (row["state"], row["action"], row["next_state"], row["allowed"]) not in have_moves:
+			if not frappe.db.exists("Workflow Action Master", row["action"]):
+				frappe.get_doc({"doctype": "Workflow Action Master", "workflow_action_name": row["action"]}).insert(
+					ignore_permissions=True
+				)
+			workflow.append("transitions", row)
+			changed = True
+	if changed:
+		workflow.save(ignore_permissions=True)
+	ensure_permissions()
+	return "updated" if changed else None

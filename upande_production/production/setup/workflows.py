@@ -1,4 +1,5 @@
-"""The approval workflows a fresh site needs, made from code on install (they used to be fixtures and patches).
+"""The approval workflows a site needs, made from code after install and on every migrate (they used to be
+fixtures and patches).
 
 Each workflow is created only when the site has none of that name, so a site that already runs one (from the
 old fixture, from upande_agriculture, or edited by hand) keeps it exactly as it is. A role the site does not
@@ -90,7 +91,7 @@ def ensure_all():
 	from upande_production.crop_production.doctype.production_plan_form.production_plan_form import APPROVAL_WORKFLOW
 
 	made = [name for name in WORKFLOWS if ensure_workflow(name)]
-	if not frappe.db.exists("Workflow", APPROVAL_WORKFLOW):
-		plan_workflow.setup()
+	# the plan workflow: made when missing, its missing states / transitions added (never replaced)
+	if plan_workflow.ensure():
 		made.append(APPROVAL_WORKFLOW)
 	return made
