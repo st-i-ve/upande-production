@@ -95,7 +95,7 @@ export interface CycleEdit {
   pending_request?: PendingRequest | null;
 }
 
-export type ChangeAction = "Edit" | "Delete" | "Clear block";
+export type ChangeAction = "Edit" | "Delete" | "Clear block" | "Split unit" | "Merge units";
 export type ChangeStatus = "Pending" | "Approved" | "Rejected" | "Sent Back";
 
 /** The fields of a request that changed: what they were and what they would become. */
@@ -111,7 +111,8 @@ export interface PendingRequest {
 
 export interface CycleChangeRequest {
   name: string;
-  cycle: string;
+  /** Empty for a unit split or merge. */
+  cycle: string | null;
   action: ChangeAction;
   status: ChangeStatus;
   reason: string | null;
@@ -126,8 +127,112 @@ export interface CycleChangeRequest {
   crop: string | null;
   unit: string | null;
   cycle_title: string | null;
-  /** A Clear block request carries the block, date, reason and note. */
-  payload?: ClearBlockPayload | null;
+  /** A Clear block request carries the block, date, reason and note; a split or merge how the cycles go across. */
+  payload?: (ClearBlockPayload & Partial<UnitChangePayload>) | null;
+  /** A split or merge: the day it takes effect. */
+  effective_date?: string | null;
+  /** A split or merge: the units it starts from (Source) and makes (Result; `unit` set once applied). */
+  units?: UnitChangeRow[];
+}
+
+/** How the open cycles go across a split or merge (see logic/unit_changes.py). */
+export type CycleCarry = "reopen" | "proportional" | "move";
+
+export interface UnitChangePayload {
+  cycles: CycleCarry;
+  move_to: string | null;
+  children: Record<string, string>;
+}
+
+export interface UnitChangeRow {
+  role: "Source" | "Result";
+  unit: string | null;
+  unit_name: string;
+  area_ha: number;
+  plant_count: number;
+}
+
+export const isUnitChange = (r: Pick<CycleChangeRequest, "action">) => r.action === "Split unit" || r.action === "Merge units";
+
+export interface UnitChangeCycle {
+  name: string;
+  title?: string | null;
+  unit: string;
+  variety?: string | null;
+  item?: string | null;
+  status: string;
+  current_stage?: string | null;
+  start_date?: string | null;
+  area_ha?: number | null;
+  plant_count?: number | null;
+}
+
+export interface UnitChangeInfo {
+  unit: string;
+  crop: string;
+  farm: string | null;
+  unit_type: string;
+  parent: string | null;
+  is_group: 0 | 1;
+  area_ha: number;
+  plant_count: number;
+  status: string;
+  children: { name: string; area_ha: number; plant_count: number; unit_type: string }[];
+  cycles: UnitChangeCycle[];
+  /** Units it could merge with: same section, farm, type and parent. */
+  candidates: { name: string; area_ha: number; plant_count: number; status: string; is_group: 0 | 1 }[];
+  /** The new units must add up to the old one's area and plants within this percentage. */
+  tolerance_pct: number;
+  /** A split or merge already waiting on this unit. */
+  pending: string | null;
+}
+
+export interface SplitInput {
+  results: { unit_name: string; area_ha: number; plant_count: number }[];
+  effective_date: string;
+  reason: string;
+  cycles: CycleCarry;
+  move_to?: string | null;
+  children?: Record<string, string>;
+}
+
+export interface MergeInput {
+  unit_name: string;
+  effective_date: string;
+  reason: string;
+  cycles: Exclude<CycleCarry, "proportional">;
+}
+
+export interface UnitChangeApplied {
+  request: string;
+  units: string[];
+  retired: string[];
+  cycles_closed: number;
+  cycles_opened: string[];
+  cycles_moved: string[];
+  requests_rejected: number;
+}
+
+/** Applied at once (a manager's), or `pending` (sent to a manager). */
+export type UnitChangeResult = Partial<UnitChangeApplied> & { request: string; pending?: true };
+
+export const unitChangeInfo = (unit: string) => rpc<UnitChangeInfo>("unit_change_info", { unit });
+
+/** A manager's split applies at once; anyone else's waits for a manager. */
+export const splitUnit = (unit: string, data: SplitInput) => rpc<UnitChangeResult>("split_unit", { unit, data });
+
+export const mergeUnits = (units: string[], data: MergeInput) => rpc<UnitChangeResult>("merge_units", { units, data });
+
+/** A sent-back split or merge, changed and sent again. */
+export type ResubmitUnitInput = Partial<Omit<SplitInput, "cycles">> & Partial<Omit<MergeInput, "cycles">> & { cycles?: CycleCarry; units?: string[] };
+
+export const resubmitUnitChange = (name: string, data: ResubmitUnitInput, reason?: string) =>
+  rpc<{ request: string; pending: true }>("resubmit_cycle_change", { name, data, ...(reason !== undefined ? { reason } : {}) });
+
+/** The areas add up when they are within the tolerance (and a thousandth of a hectare) of the old unit's. */
+export function sumsOk(total: number, parts: number[], pct: number, minAbs = 0): boolean {
+  const sum = parts.reduce((s, x) => s + (Number(x) || 0), 0);
+  return Math.abs(sum - total) <= Math.max(minAbs, (total * pct) / 100) + 1e-9;
 }
 
 export const CLEAR_REASONS = ["Uprooted", "Crop failed", "Replanting", "Other"] as const;

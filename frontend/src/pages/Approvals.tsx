@@ -449,7 +449,7 @@ export function Approvals() {
       />
       {resubmitting && (
         <EditCycleDialog
-          cycle={{ name: resubmitting.cycle, unit: resubmitting.unit ?? "", variety: resubmitting.cycle_title } as Cycle}
+          cycle={{ name: resubmitting.cycle ?? "", unit: resubmitting.unit ?? "", variety: resubmitting.cycle_title } as Cycle}
           crop={crop}
           units={units}
           resubmit={{ name: resubmitting.name, reason: resubmitting.reason, changes: resubmitting.changes }}

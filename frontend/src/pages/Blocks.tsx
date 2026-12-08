@@ -16,6 +16,8 @@ import { useToast } from "@/components/Toast";
 import { StatusPill } from "@/components/blocks/StatusPill";
 import { ClearBlockDialog } from "@/components/cycles/ClearBlockDialog";
 import { AddCycleDialog } from "@/components/cycles/AddCycleDialog";
+import { MergeUnitsDialog } from "@/components/blocks/MergeUnitsDialog";
+import { SplitUnitDialog } from "@/components/blocks/SplitUnitDialog";
 import { UnitDrawer } from "@/components/blocks/UnitDrawer";
 import { BODY_ROW, TD, TDR, TH, THEAD_ROW, THR } from "@/components/blocks/tableStyles";
 import { Panel } from "@/components/overview/Panel";
@@ -95,6 +97,7 @@ export function Blocks() {
   const [type, setType] = useState("");
   const [cycleOnly, setCycleOnly] = useState(false);
   const [clearing, setClearing] = useState<string | null>(null);
+  const [changing, setChanging] = useState<{ unit: string; kind: "split" | "merge" } | null>(null);
   const [adding, setAdding] = useState<{ unit?: string } | null>(null);
 
   const load = useCallback(async () => {
@@ -425,8 +428,17 @@ export function Blocks() {
           withCrops={hasFieldCrops(crop)}
           onClear={usesCycles && canManageCycles(crop) && !(units ?? []).find((x) => x.name === open)?.is_group ? () => { setClearing(open); setOpen(null); } : undefined}
           onAddCycle={addable ? () => { setAdding({ unit: open }); setOpen(null); } : undefined}
+          onSplit={canManageCycles(crop) ? () => { setChanging({ unit: open, kind: "split" }); setOpen(null); } : undefined}
+          onMerge={canManageCycles(crop) ? () => { setChanging({ unit: open, kind: "merge" }); setOpen(null); } : undefined}
           onClose={() => setOpen(null)}
         />
+      )}
+
+      {changing?.kind === "split" && (
+        <SplitUnitDialog unit={changing.unit} unitLabel={crop.unit_label} isManager={!!crop.boot.is_manager} onClose={() => setChanging(null)} onDone={() => void load()} />
+      )}
+      {changing?.kind === "merge" && (
+        <MergeUnitsDialog unit={changing.unit} unitLabel={crop.unit_label} isManager={!!crop.boot.is_manager} onClose={() => setChanging(null)} onDone={() => void load()} />
       )}
 
       {clearing && <ClearBlockDialog unit={clearing} isManager={!!crop.boot.is_manager} onClose={() => setClearing(null)} onDone={() => void load()} />}
