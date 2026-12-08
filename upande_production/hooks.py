@@ -309,13 +309,16 @@ MOBILE_ENDPOINTS = (
 	"productionListFieldRejects", "productionListGrowerCandidates",
 )
 # Not overridden, so a site that still runs upande_agriculture keeps its own: the projection / forecast
-# endpoints (getProductionProjection, updateRevisedForecast, getWeekForecast: upande_crop_material_planning) and seedling requests
+# endpoints (getProductionProjection, updateRevisedForecast: upande_crop_material_planning) and seedling requests
 # and propagation (upande_propagation).
 override_whitelisted_methods.update({
 	f"upande_agriculture.mobile.api.{name}": f"upande_production.mobile.crop_production.{name}"
 	for name in MOBILE_ENDPOINTS
 })
 del MOBILE_ENDPOINTS
+# The week's expected harvest from production's Crop Forecast (the roses app's forecast screen).
+override_whitelisted_methods["upande_agriculture.mobile.api.getWeekForecast"] = (
+	"upande_production.mobile.week_forecast.getWeekForecast")
 # Owned by the post-harvest (packhouse) app: bucket scanning, sea freight orders, greenhouse audits. Production keeps
 # none of their code; the old paths forward to the post-harvest app (hook production_post_harvest), else to
 # upande_agriculture while it still runs, else answer a clear error (mobile/post_harvest_paths.py). The names are

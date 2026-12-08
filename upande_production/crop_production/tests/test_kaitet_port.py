@@ -173,7 +173,7 @@ class TestOldMobilePaths(FrappeTestCase):
 		"amendHarvestEntry", "productionListSeaFreightOrders", "productionMarkSeaFreightDone",
 		"productionListUnderHarvestReasons", "productionListAudits", "productionGetAudit", "productionSaveAudit")
 	# owned elsewhere: a site that still runs upande_agriculture keeps serving them itself
-	NOT_PORTED = ("getProductionProjection", "updateRevisedForecast", "getWeekForecast")
+	NOT_PORTED = ("getProductionProjection", "updateRevisedForecast")
 
 	def test_ported_endpoints_resolve(self):
 		for name in self.PORTED:
@@ -192,6 +192,11 @@ class TestOldMobilePaths(FrappeTestCase):
 			self.assertEqual(target, f"upande_production.mobile.post_harvest_paths.{name}", name)
 			self.assertIn(frappe.get_attr(target), frappe.whitelisted, name)
 			self.assertFalse(hasattr(mobile, name), f"{name} belongs to the post-harvest app")
+
+	def test_week_forecast_is_production_s(self):
+		target = _hooked_override("upande_agriculture.mobile.api.getWeekForecast")
+		self.assertEqual(target, "upande_production.mobile.week_forecast.getWeekForecast")
+		self.assertIn(frappe.get_attr(target), frappe.whitelisted)
 
 	def test_owned_elsewhere_not_overridden(self):
 		from upande_production.mobile import crop_production as mobile
