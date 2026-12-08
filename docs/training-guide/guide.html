@@ -170,6 +170,7 @@
     <div class="card"><h4>Harvest and quality</h4><p>Crates are scanned to teams and blocks; a <b>Harvest Batch</b> on submit posts a "Harvesting" Material Receipt, a <b>Production Harvest</b> and picker work. Grading logs, dry matter tests, yield samples and forecasts sit around it.</p></div>
     <div class="card"><h4>Money</h4><p>Block costs = approved labour pay + GL expense on the block's cost centre (inputs, diesel; capital accounts excluded) against harvest value. Establishment costs, opening balances and break-even per block.</p></div>
   </div>
+  <p><b>Tree crops (avocado).</b> A section whose crop has the <code>tree_yield_model</code> property forecasts each block as bearing trees x the variety's kg per tree for the trees' age band (Production Variety, yield by age, with biennial bearing and the late crop share); a real fruit count on the block replaces the age-based estimate. A block's pick is dated to the week its dry matter reaches the variety's target (else the crop's Dry Matter Target %): one test row per visit, and two visits let the block's own rate of gain replace the crop's assumed gain per week. Readings older than Stale Sample Weeks are flagged for a fresh sample. Blocks missing a tree count, variety or planting year are listed as data gaps, never estimated around.</p>
 
   <h2 data-toc2="Lifecycles: protocol and labour approval">Lifecycles</h2>
   <figure><div data-states="protocol"></div>

@@ -1,3 +1,10 @@
+> **Archived (December 2026).** This guide describes the old Avocado Production
+> desk pages (`/avocado-outlook`, `/avocado-production` and so on), which are now
+> views of the production app (`#/avocado/outlook`, `#/avocado/block-forecast`, `#/avocado/dry-matter`, ...).
+> Some records, roles and the fixed 24% dry matter minimum below are out of date.
+> The current guide is [docs/training-guide](../training-guide/) (`guide.html`).
+> The tree yield model and dry matter rules it still describes are summarised there.
+
 # Avocado Production — User Guide
 
 A plain-language guide to the whole Avocado Production module: every page,
