@@ -21,3 +21,4 @@ upande_production.patches.cycle_crop_groups
 upande_production.patches.production_supervisor_follow_employee_rename
 upande_production.patches.retire_avocado_doctypes
 upande_production.patches.silage_cycle_field_crop
+upande_production.patches.section_label_unit_types

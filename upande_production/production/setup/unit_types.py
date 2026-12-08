@@ -79,10 +79,31 @@ def sync_units():
 	)
 
 
+LABEL_FIELDS = ("parent_unit_label", "unit_label", "sub_unit_label")
+
+
+def ensure_section_labels() -> list:
+	"""A crop group's words for its units (Group / Block / Part of a Block Called) link to unit types. A word typed
+	before it was a link, or one that names no type (e.g. "Phase"), would stop the crop group from saving: it becomes a
+	unit type, the farm's own word kept. Returns the types made."""
+	if not frappe.db.exists("DocType", "Production Section"):
+		return []
+	fields = [f for f in LABEL_FIELDS if frappe.db.has_column("Production Section", f)]
+	made = []
+	for sec in frappe.get_all("Production Section", fields=["name", *fields], limit_page_length=0):
+		for f in fields:
+			word = (sec.get(f) or "").strip()
+			if word and word not in made and not frappe.db.exists(UNIT_TYPE, word):
+				frappe.get_doc({"doctype": UNIT_TYPE, "unit_type_name": word,
+					"description": f"The word the crop group {sec.name} uses for its units."}).insert(ignore_permissions=True)
+				made.append(word)
+	return made
+
+
 def run(commit=False) -> dict:
 	if not _ready():
 		return {"skipped": "not migrated"}
-	made = ensure_standard()
+	made = ensure_standard() + ensure_section_labels()
 	marked = mark_defaults()
 	sync_units()
 	if commit:

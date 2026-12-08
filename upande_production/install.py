@@ -54,6 +54,7 @@ INSTALL_PATCHES = (
 	"upande_production.patches.production_supervisor_follow_employee_rename",  # a no-op on a fresh site
 	"upande_production.patches.retire_avocado_doctypes",  # a no-op on a fresh site (no avocado module)
 	"upande_production.patches.silage_cycle_field_crop",  # a no-op on a fresh site (no silage cycles yet)
+	"upande_production.patches.section_label_unit_types",  # a no-op on a fresh site (standard words only)
 )
 # ... of which these need this app's doctypes (Field Operation, Production Section): after_sync runs them.
 AFTER_SYNC_PATCHES = INSTALL_PATCHES[4:]

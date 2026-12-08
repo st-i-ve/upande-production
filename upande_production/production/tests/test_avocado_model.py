@@ -13,6 +13,7 @@ from unittest import mock
 
 import frappe
 from frappe.tests import IntegrationTestCase
+from frappe.utils import cint, flt
 
 from upande_production.api import avocado as api
 from upande_production.api import avocado_model, avocadoapi
@@ -28,6 +29,22 @@ REMOVED = ["SEASON_CALIBRATION", "ESTATE_AGE_CURVE", "DEFAULT_AGE_CURVE", "MIN_T
 		   "MIN_DRY_MATTER_PCT", "MAX_DRY_MATTER_PCT", "STALE_SAMPLE_WEEKS", "DEFAULT_PICK_WEEKS",
 		   "DEFAULT_DM_GAIN_PER_WEEK", "DEFAULT_PRICE_PER_KG", "DEFAULT_CREW", "DEFAULT_AVG_KG",
 		   "PREF_PRICE", "PREF_CREW", "avocado_price_per_kg", "avocado_crew_available"]
+
+
+def _keep_the_seed(test):
+	"""The seed is uncommitted: nothing a test calls may commit it or roll it all back. A refusal through the API
+	envelope rolls the whole transaction back, which would drop the seed and every savepoint with it; a rollback
+	to a savepoint (each test's own undo) still runs."""
+	rollback = frappe.db.rollback
+
+	def to_savepoint_only(*args, save_point=None, **kwargs):
+		if save_point:
+			return rollback(*args, save_point=save_point, **kwargs)
+
+	for name, fn in (("commit", lambda *a, **k: None), ("rollback", to_savepoint_only)):
+		patcher = mock.patch.object(frappe.db, name, fn)
+		patcher.start()
+		test.addCleanup(patcher.stop)
 
 
 class TestNoLiterals(unittest.TestCase):
@@ -59,9 +76,7 @@ class TestAvocadoModel(IntegrationTestCase):
 		avocado_seed.run(commit=False)
 
 	def setUp(self):
-		patcher = mock.patch.object(frappe.db, "commit", lambda *a, **k: None)
-		patcher.start()
-		self.addCleanup(patcher.stop)
+		_keep_the_seed(self)
 		# every test edits settings; undo them so the next one starts from the seeded model
 		frappe.db.savepoint("avocado_model_test")
 		self.addCleanup(frappe.db.rollback, save_point="avocado_model_test")
@@ -143,15 +158,18 @@ class TestAvocadoModel(IntegrationTestCase):
 		self.assertEqual(api.dry_matter()["form"]["sizes"], [{"count": 10, "min_g": 400.0, "max_g": 500.0}])
 
 	def test_yield_by_age_and_biennial_follow_the_variety(self):
-		before = {c["label"]: c["kg_per_tree"] for c in api.production_forecast()["yield_curve"]}
-		self.assertEqual(before["2"], 12.0)
+		# a band the estate has not picked shows the variety's typed figure (a picked band shows the harvests)
 		hass = frappe.get_doc("Production Variety", "Hass")
+		typed = {cint(r.age_years): flt(r.kg_per_plant) for r in hass.yield_by_age}
+		band = next(c for c in api.production_forecast()["yield_curve"]
+					if c["basis"] == "estate history" and typed.get(c["from_age"]))
+		self.assertEqual(band["kg_per_tree"], typed[band["from_age"]])
 		for row in hass.yield_by_age:
-			if row.age_years == 2:
-				row.kg_per_plant = 20
+			if row.age_years == band["from_age"]:
+				row.kg_per_plant = typed[band["from_age"]] + 8
 		hass.save()
 		after = {c["label"]: c["kg_per_tree"] for c in api.production_forecast()["yield_curve"]}
-		self.assertEqual(after["2"], 20.0)
+		self.assertEqual(after[band["label"]], typed[band["from_age"]] + 8)
 		# no biennial setting, no biennial effect and no on/off label
 		hass.biennial_off_factor, hass.on_years = 0, None
 		hass.save()
@@ -229,6 +247,7 @@ class TestCropModelApi(IntegrationTestCase):
 		avocado_seed.run(commit=False)
 
 	def setUp(self):
+		_keep_the_seed(self)
 		frappe.db.savepoint("crop_model_api")
 		self.addCleanup(frappe.db.rollback, save_point="crop_model_api")
 
@@ -247,10 +266,12 @@ class TestCropModelApi(IntegrationTestCase):
 			"min_trees_to_override_curve"} <= names)
 		tables = {t["fieldname"]: t for grp in g.values() for t in grp["tables"]}
 		self.assertEqual([c["fieldname"] for c in tables["count_sizes"]["columns"]], ["count", "min_g", "max_g"])
-		self.assertEqual(len(tables["count_sizes"]["rows"]), frappe.db.count("Production Crop Count Size", {"parent": "Avocado"}))
-		# another crop does not show the avocado model
+		self.assertEqual(len(tables["count_sizes"]["rows"]), frappe.db.count("Production Crop Count Size", {"parent": "Avocado", "parenttype": "Production Section"}))
+		# another crop group, with no tree-model crop and no model value set (its defaults are not a choice), does
+		# not show the avocado model (the harvest seed gives the pivots a price: a price set would show it)
 		pivots = frappe.db.get_value("Production Section", {"crop_key": "fruits-vegetables"})
 		if pivots:
+			frappe.db.set_value("Production Section", pivots, "price_per_kg", 0)
 			other = self.groups(pivots)
 			self.assertNotIn("price_per_kg", {f["fieldname"] for grp in other.values() for f in grp["fields"]})
 			self.assertIn("irrigation_mm_week", {f["fieldname"] for grp in other.values() for f in grp["fields"]})
@@ -261,7 +282,7 @@ class TestCropModelApi(IntegrationTestCase):
 			"count_sizes": [{"count": 12, "min_g": 300, "max_g": 340}]})
 		self.assertNotIn("error", r)
 		self.assertEqual(frappe.db.get_value("Production Section", "Avocado", ["price_per_kg", "default_pick_weeks"]), (120, 4))
-		self.assertEqual(frappe.db.get_all("Production Crop Count Size", {"parent": "Avocado"}, ["count", "min_g"]),
+		self.assertEqual(frappe.db.get_all("Production Crop Count Size", {"parent": "Avocado", "parenttype": "Production Section"}, ["count", "min_g"]),
 			[frappe._dict(count=12, min_g=300)])
 		self.assertEqual(avocado_model.load_model()["default_pick_weeks"], 4)
 

@@ -32,13 +32,27 @@ SECTION_PROPERTIES = {
 }
 
 
+def _holds_value(f, default) -> bool:
+	"""A field someone set: not empty and not the doctype's default (every crop group starts with the defaults, so
+	they say nothing about use). A Select always holds its first option, so it says nothing either."""
+	v = f["value"]
+	if f["fieldtype"] == "Select" or v in (None, "", 0, 0.0):
+		return False
+	if default in (None, ""):
+		return True
+	if f["fieldtype"] in ("Int", "Float", "Currency", "Percent", "Check"):
+		return flt(v) != flt(default)
+	return str(v) != str(default)
+
+
 def _section_visible(section_fieldname, props, group):
-	"""A section shows when it needs no property, the section's crops have one it needs, or it holds a value."""
+	"""A section shows when it needs no property, the section's crops have one it needs, or it holds a value
+	someone set (see _holds_value)."""
 	need = SECTION_PROPERTIES.get(section_fieldname)
 	if not need or any(props.get(k) for k in need):
 		return True
-	# a Select always holds its first option, so it says nothing about use
-	return (any(f["value"] not in (None, "", 0, 0.0) for f in group["fields"] if f["fieldtype"] != "Select")
+	meta = frappe.get_meta("Production Section")
+	return (any(_holds_value(f, (meta.get_field(f["fieldname"]) or frappe._dict()).get("default")) for f in group["fields"])
 		or any(t["rows"] for t in group["tables"]))
 
 
