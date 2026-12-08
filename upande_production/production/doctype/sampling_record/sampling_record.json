@@ -22,7 +22,8 @@
   "samples",
   "average",
   "result_uom",
-  "notes"
+  "notes",
+  "source_record"
  ],
  "fields": [
   {
@@ -137,11 +138,20 @@
    "fieldname": "notes",
    "fieldtype": "Small Text",
    "label": "Notes"
+  },
+  {
+   "fieldname": "source_record",
+   "fieldtype": "Data",
+   "label": "Copied from",
+   "read_only": 1,
+   "no_copy": 1,
+   "depends_on": "source_record",
+   "description": "The record this one was copied from when a crop-specific doctype was retired (doctype: name)."
   }
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-08 18:00:00.000000",
+ "modified": "2026-12-08 21:00:00.000000",
  "modified_by": "Administrator",
  "module": "Production",
  "name": "Sampling Record",

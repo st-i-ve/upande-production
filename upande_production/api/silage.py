@@ -90,7 +90,7 @@ def _options() -> dict:
 	if silage_crops:
 		unit_filters["crop"] = ("in", silage_crops)
 	return {
-		"crops": list(silage.CROPS),
+		"crops": silage.silage_crops(),
 		"statuses": list(silage.STATUSES),
 		"activities": _activity_options(),
 		"production_crops": silage_crops,

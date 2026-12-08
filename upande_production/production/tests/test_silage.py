@@ -38,6 +38,12 @@ class TestSilage(IntegrationTestCase):
 			farm_type=[{"farm_type": "Has Blocks"}])
 		cls.crop = _make("Production Section", crop_name="SL Maize", crop_key="sl-maize", unit_label="Field",
 			yield_uom="Kg", enabled=1, uses_crop_cycles=1, grown_for_silage=1)
+		group = frappe.db.get_value("Production Crop Group", {}) or _make("Production Crop Group",
+			group_name="SL Fodder Crops").name
+		cls.field_crop = _make("Production Field Crop", crop_name="SL Silage Maize", crop_group=group, harvest_uom="Kg",
+			enabled=1, grown_for_silage=1).name
+		cls.not_silage = _make("Production Field Crop", crop_name="SL Grain Maize", crop_group=group, harvest_uom="Kg",
+			enabled=1).name
 		cls.unit = _make("Production Unit", unit_name="SL Field 1", crop=cls.crop.name, farm=cls.farm.name,
 			unit_type="Other", company=cls.company)
 		cls.store = H.new_warehouse("SL Input Store", cls.company, farm=cls.farm.name)
@@ -61,7 +67,7 @@ class TestSilage(IntegrationTestCase):
 		self.addCleanup(p.stop)
 
 	def new_cycle(self, **kw):
-		return _make("Silage Cycle", crop="Maize", production_unit=self.unit.name, start_date=add_days(today(), -30),
+		return _make("Silage Cycle", crop=kw.pop("crop", self.field_crop), production_unit=self.unit.name, start_date=add_days(today(), -30),
 			silage_item=self.silage_item.name, **kw)
 
 	def test_defaults_from_field_and_settings(self):
@@ -70,7 +76,13 @@ class TestSilage(IntegrationTestCase):
 		self.assertEqual(c.company, self.company)
 		self.assertEqual(c.pit_warehouse, self.pit)
 		self.assertEqual(c.status, "Planned")
-		self.assertTrue(c.title.startswith("Maize silage - SL Field 1"))
+		self.assertTrue(c.title.startswith("SL Silage Maize silage - SL Field 1"))
+
+	def test_crop_is_a_field_crop_grown_for_silage(self):
+		self.assertIn(self.field_crop, S.silage_crops())
+		self.assertNotIn(self.not_silage, S.silage_crops())
+		self.assertRaises(frappe.ValidationError, self.new_cycle, crop=self.not_silage)
+		self.assertIn(self.field_crop, api._options()["crops"])
 
 	def test_activity_labour_is_the_typed_cost(self):
 		"""No day rate: a head count is work, the labour cost is what was typed (pay rates are Work Management's)."""

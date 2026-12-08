@@ -36,15 +36,22 @@ from frappe.utils import flt, cint, getdate, nowdate
 from upande_production.api import avocado_model
 from upande_production.api.avocado_model import dm_min_for, variety_for
 
+# Another app's block master and dry matter samples (avocado_production), read only where that app is installed.
+# Everything this app records is in its generic doctypes:
+#   blocks           Production Unit (+ its running Production Crop Cycles: trees, variety, planting date)
+#   harvests         Production Harvest (one pick a row; a row with harvest_to is a period total, the history)
+#   grade split      Harvest Grading Log
+#   fruit counts     Yield Sample (counted on trees)
+#   dry matter       Dry Matter Test (one visit a test, a sample row per fruit size)
+#   ripening trials  Sampling Record of the crop's ripening sampling type
+#   typed forecasts  Crop Forecast (source Manual)
+#   season budget    ERPNext Budget on the crop group's cost centre (logic/production_budget.py)
 BLOCK_DOCTYPE = "Avocado Orchard Block"
-HARVEST_DOCTYPE = "Avocado Harvest Log"
 SAMPLE_DOCTYPE = "Avocado Fruit Sample"
-COUNT_DOCTYPE = "Avocado Fruit Count"
-# Fallback block master, owned by this module. The avocado_production app's
-# orchard master is preferred wherever it is installed; this exists so the page
-# works on a site that does not have that app (and so the estate's own history
-# spreadsheets have somewhere to land).
-LOCAL_BLOCK_DOCTYPE = "Avocado Yield Block"
+HARVEST_DOCTYPE = "Production Harvest"
+GRADING_DOCTYPE = "Harvest Grading Log"
+COUNT_DOCTYPE = "Yield Sample"
+DRY_MATTER_DOCTYPE = "Dry Matter Test"
 
 # Every parameter of the model (export dry matter window, dry matter gain, how long a
 # reading stays usable, picking weeks, the yield-by-age curve, biennial bearing, the
@@ -73,9 +80,8 @@ def biennial_factor(year, variety):
 	never to a fruit count or yield sample, which already are this season.
 
 	TODO (per-block phase): the phase is the variety's (on_years Even/Odd) for every block.
-	A block out of step with the estate could take its own phase from Avocado Yield History
-	(the higher of its last two whole years is its on year), falling back to the variety's,
-	once the history is keyed by live block codes.
+	A block out of step with the estate could take its own phase from its harvest history
+	(the higher of its last two whole years is its on year), falling back to the variety's.
 	"""
 	off = (variety or {}).get("off_factor")
 	if not off:
@@ -115,9 +121,9 @@ _CROP_PARTS = {"Early": ("Early",), "Late": ("Late",), "Whole Season": ("Year", 
 def calibration_seasons(history, forecasts, budgets, season):
 	"""Seasons that have both an estimate and a delivery: rows of season / estimated_kg / actual_kg.
 
-	Estimated is what a person typed (Avocado Production Forecast, one per block and crop;
-	Avocado Production Budget for a closed season with no per-block forecast). Delivered is
-	Avocado Yield History. A forecast is scored only on the blocks that have both an estimate
+	Estimated is what a person typed (a Manual Crop Forecast, one per block and crop; the
+	season's production budget for a closed season with no per-block forecast). Delivered is
+	the harvest history (_history). A forecast is scored only on the blocks that have both an estimate
 	and a delivery, so fruit still on the trees never counts as a miss. A whole-season figure
 	is scored only once the season is over (year before `season`).
 	"""
@@ -209,7 +215,7 @@ def _keep(drop_pct):
 def undo_count_drop(est_kg_per_tree, drop_pct):
 	"""Strip the drop % a fruit count already shaved off its own kg/tree estimate.
 
-	Avocado Fruit Count multiplies its estimate down by the Expected Drop % typed on
+	An old fruit count multiplied its estimate down by the Expected Drop % typed on
 	the record. Undone here so the deduction is decided in one place — the forecast's
 	drop_pct — instead of a leftover default on an old count re-applying it invisibly.
 	"""
@@ -415,14 +421,15 @@ def blocks_from_units(units, cycles, masters=None, model=None, on_date=None, sou
 
 	Trees are each running cycle's plant count (a block running Hass and Fuerte adds both), else the unit's own
 	plant count. Variety and planting date come from the cycles, area from the unit. A row of the block master
-	(`masters` {code: row}, the old Avocado Yield Block) stands in only for a unit with no cycle plants and no
+	(`masters` {code: row}, another app's block master) stands in only for a unit with no cycle plants and no
 	plant count, and fills a planting year or variety the unit's records lack. Bearing trees are derived from
 	the trees' age and the variety's yield-by-age table. A unit with no trees anywhere is returned in `unsized`.
-	Pure over dicts: units [{name, avocado_block_code, farm, area_ha, plant_count}], cycles [{name, unit,
+	Pure over dicts: units [{name, avocado_block_code, farm, area_ha, plant_count, sick_plants, gaps_to_infill,
+	plant_spacing}], cycles [{name, unit,
 	variety, plant_count, planting_date}].
 	"""
 	masters = masters or {}
-	source = source or LOCAL_BLOCK_DOCTYPE
+	source = source or "the block master"
 	by_unit = {}
 	for c in cycles or []:
 		by_unit.setdefault(c["unit"], []).append(c)
@@ -465,9 +472,10 @@ def blocks_from_units(units, cycles, masters=None, model=None, on_date=None, sou
 		area = flt(u.get("area_ha")) or flt(master.get("area_ha"))
 		blocks.append({
 			"name": code, "block_code": code, "unit": u["name"], "farm": u.get("farm") or master.get("farm"),
-			"variety": variety, "status": "Active", "area_ha": area, "spacing": master.get("spacing"),
+			"variety": variety, "status": "Active", "area_ha": area, "spacing": u.get("plant_spacing") or master.get("spacing"),
 			"trees_per_ha": round(live / area) if area else 0, "total_trees": live, "live_trees": live,
-			"sick_trees": cint(master.get("sick_trees")), "to_infill": cint(master.get("to_infill")),
+			"sick_trees": cint(u.get("sick_plants")) or cint(master.get("sick_trees")),
+			"to_infill": cint(u.get("gaps_to_infill")) or cint(master.get("to_infill")),
 			"bearing_trees": bearing, "planting_year": year, "source": how, "cycles": parts,
 		})
 	return blocks, unsized
@@ -1059,25 +1067,13 @@ def seasonal_windows(history, season, on_date=None, shift_days=SEASON_SHIFT_DAYS
 BLOCK_FIELDS = ["name", "block_code", "farm", "variety", "status", "area_ha", "spacing",
 				"trees_per_ha", "total_trees", "live_trees", "sick_trees", "bearing_trees",
 				"planting_year"]
-HARVEST_FIELDS = ["name", "harvest_date", "orchard_block", "farm", "variety", "total_kg",
-				  "trees_harvested", "grade_1_kg", "grade_2_kg", "reject_kg",
-				  "avg_fruit_weight_g", "dry_matter_pct", "status"]
-
-
-def _block_source():
-	"""Whichever block master this site actually has."""
-	if frappe.db.exists("DocType", BLOCK_DOCTYPE):
-		return BLOCK_DOCTYPE
-	if frappe.db.exists("DocType", LOCAL_BLOCK_DOCTYPE):
-		return LOCAL_BLOCK_DOCTYPE
-	frappe.throw("No orchard block master on this site. Install avocado_production, "
-				 "or load blocks into Tree Yield Block.")
 
 
 def retired_codes():
-	"""Block codes whose Production Unit is Retired: they stay in the records, never on a page."""
-	return set(frappe.get_all("Production Unit", filters={"status": "Retired", "avocado_block_code": ("is", "set")},
-							  pluck="avocado_block_code", limit_page_length=0))
+	"""Block codes (a unit's block code, else its name) whose Production Unit is Retired: they stay in the records,
+	never on a page."""
+	return {r.avocado_block_code or r.name for r in frappe.get_all(
+		"Production Unit", filters={"status": "Retired"}, fields=["name", "avocado_block_code"], limit_page_length=0)}
 
 
 def section_units(section, farm=None):
@@ -1091,18 +1087,16 @@ def section_units(section, farm=None):
 						  limit_page_length=0)
 
 
-UNIT_FIELDS = ["name", "avocado_block_code", "farm", "area_ha", "plant_count"]
+UNIT_FIELDS = ["name", "avocado_block_code", "farm", "area_ha", "plant_count", "sick_plants", "gaps_to_infill",
+			   "plant_spacing"]
 # the cycles whose trees are on the ground now (a Planned cycle's are not counted as a unit's trees)
 RUNNING_CYCLES = ("Active", "Harvesting")
 UNIT_SOURCE = "Production Unit"
 
 
 def _master_source():
-	"""The old block master doctype when this site has one, else None (it is only a fallback now)."""
-	for dt in (BLOCK_DOCTYPE, LOCAL_BLOCK_DOCTYPE):
-		if frappe.db.exists("DocType", dt):
-			return dt
-	return None
+	"""Another app's block master when this site has one, else None (it is only a fallback)."""
+	return BLOCK_DOCTYPE if frappe.db.exists("DocType", BLOCK_DOCTYPE) else None
 
 
 def _unit_blocks(section, farm=None, extra=None, on_date=None):
@@ -1124,14 +1118,16 @@ def _unit_blocks(section, farm=None, extra=None, on_date=None):
 
 def _read_blocks(extra=None, farm=None, with_unsized=False):
 	"""(blocks, source) the tree model sizes: the live Production Units of the model's section, sized from their
-	cycles (source "Production Unit"); only a site with no such units reads the old block master as before.
+	cycles (source "Production Unit"); only a site with no such units reads another app's block master.
 	`with_unsized` adds the units that could not be sized as a third item."""
 	section = avocado_model.crop_name()
 	if section and section_units(section):
 		blocks, unsized = _unit_blocks(section, farm, extra)
 		return (blocks, UNIT_SOURCE, unsized) if with_unsized else (blocks, UNIT_SOURCE)
+	source = _master_source()
+	if not source:  # no units yet and no other block master: nothing to size
+		return ([], UNIT_SOURCE, []) if with_unsized else ([], UNIT_SOURCE)
 	fields = BLOCK_FIELDS + (extra or [])
-	source = _block_source()
 	filters = {"farm": farm} if farm else None
 	rows = _live(frappe.get_all(source, fields=fields, filters=filters, limit_page_length=0), "name")
 	return (rows, source, []) if with_unsized else (rows, source)
@@ -1186,26 +1182,9 @@ def _live(rows, *fields):
 
 
 def _latest_counts():
-	"""{block: newest per-tree evidence}: an Avocado Fruit Count on a block code that is a live block, or a Yield
-	Sample on the block's Production Unit (kg per sampled tree), whichever is newer. `source` says which."""
-	rows = _live(frappe.get_all(
-		COUNT_DOCTYPE,
-		fields=["orchard_block", "count_date", "fruit_per_tree", "est_kg_per_tree",
-				"trees_counted", "weight_basis", "drop_pct"],
-		order_by="count_date asc", limit_page_length=0,
-	), "orchard_block") if frappe.db.exists("DocType", COUNT_DOCTYPE) else []
-	out = {r.orchard_block: {"count_date": str(r.count_date),
-							 "fruit_per_tree": flt(r.fruit_per_tree),
-							 "est_kg_per_tree": undo_count_drop(r.est_kg_per_tree, r.drop_pct),
-							 "count_drop_pct": flt(r.drop_pct),
-							 "trees_counted": r.trees_counted,
-							 "weight_basis": r.weight_basis,
-							 "source": "fruit count"}
-		   for r in rows if r.orchard_block}
-	for code, s in _unit_samples().items():
-		if code not in out or getdate(s["count_date"]) >= getdate(out[code]["count_date"]):
-			out[code] = s
-	return out
+	"""{block: newest per-tree evidence}: the newest Yield Sample counted on trees on the block's Production Unit
+	(kg per sampled tree; a fruit count is a yield sample with the count per tree and the fruit weight on it)."""
+	return _unit_samples()
 
 
 def yield_sample_per_tree(sample):
@@ -1218,6 +1197,19 @@ def yield_sample_per_tree(sample):
 	return kg / size if size and kg > 0 else None
 
 
+def _section_unit_codes(section=None, leaves_only=True):
+	"""{unit: block code (the unit's block code, else its name)} of the section's units, retired ones included (their
+	rows are dropped by _live). Group units too when not `leaves_only`."""
+	section = section or avocado_model.crop_name()
+	if not section:
+		return {}
+	filters = {"crop": section}
+	if leaves_only:
+		filters["is_group"] = 0
+	return {u.name: u.avocado_block_code or u.name for u in frappe.get_all(
+		"Production Unit", filters=filters, fields=["name", "avocado_block_code"], limit_page_length=0)}
+
+
 def _unit_samples():
 	"""{block: newest yield sample on its unit, as per-tree evidence} for the model's section."""
 	section = avocado_model.crop_name()
@@ -1226,13 +1218,19 @@ def _unit_samples():
 		return {}
 	code = {u.name: u.avocado_block_code or u.name for u in units}
 	out = {}
-	for s in frappe.get_all("Yield Sample", filters={"unit": ("in", list(code))},
-							fields=["unit", "cycle", "sample_date", "sample_basis", "sample_size", "sampled_yield", "uom"],
+	for s in frappe.get_all(COUNT_DOCTYPE, filters={"unit": ("in", list(code))},
+							fields=["unit", "cycle", "sample_date", "sample_basis", "sample_size", "sampled_yield", "uom",
+									"count_per_plant", "avg_piece_weight_g", "expected_loss_pct"],
 							order_by="sample_date asc, creation asc", limit_page_length=0):
 		per = yield_sample_per_tree(s)
 		if per:
 			out[code[s.unit]] = {"count_date": str(s.sample_date), "est_kg_per_tree": per,
-								 "trees_counted": flt(s.sample_size), "cycle": s.cycle, "source": "yield sample"}
+								 "trees_counted": flt(s.sample_size), "cycle": s.cycle,
+								 # a sample with the fruit counted per tree is a fruit count
+								 "source": "fruit count" if flt(s.count_per_plant) else "yield sample",
+								 "fruit_per_tree": flt(s.count_per_plant) or None,
+								 "avg_fruit_weight_g": flt(s.avg_piece_weight_g) or None,
+								 "count_drop_pct": flt(s.expected_loss_pct)}
 	return out
 
 
@@ -1248,8 +1246,7 @@ def get_blocks():
 @avocado_model.scoped
 def get_forecast(price_per_kg=0, drop_pct=DEFAULT_DROP_PCT, section=None):
 	blocks, source = _read_blocks(["to_infill"])
-	harvests = (_live(frappe.get_all(HARVEST_DOCTYPE, fields=HARVEST_FIELDS, limit_page_length=0), "orchard_block")
-				if frappe.db.exists("DocType", HARVEST_DOCTYPE) else [])
+	harvests = _harvest_rows()
 	model = avocado_model.load_model()
 	out = estimate(blocks, harvests, model, counts=_latest_counts(), price_per_kg=flt(price_per_kg),
 				   drop_pct=flt(drop_pct), seasons=_calibration_seasons(_history()))
@@ -1304,13 +1301,10 @@ def block_minimums(model, blocks=None):
 def _samples(model=None):
 	"""Dry-matter readings per block, from the best source this site has.
 
-	Preferred: a lab sample taken on the block itself. Failing that, the estate's
-	maturity tests — which are run per PLANTING AREA and per export fruit size, not
-	per block, so every block in a cohort inherits its cohort's reading. That is
-	weaker evidence and it is labelled as such all the way through, but it is the
-	difference between a harvest calendar and a blank page: at week 11 the 2018
-	planting read 20.2% dry matter against a 24% export floor, and no amount of
-	block-level precision changes the fact that nothing was ready to pick.
+	Another app's lab samples on the block itself when that app is installed and has any. Otherwise this app's
+	Dry Matter Tests: a test on a block is that block's reading; a test on a group of blocks (a planting, a phase)
+	is spread over the blocks under it that have no reading of their own that day. That is weaker evidence and it
+	is labelled as such all the way through, but it is the difference between a harvest calendar and a blank page.
 	"""
 	model = model or avocado_model.load_model()
 	if frappe.db.exists("DocType", SAMPLE_DOCTYPE):
@@ -1325,87 +1319,77 @@ def _samples(model=None):
 	return _cohort_samples(model)
 
 
-def _cohort_samples(model):
-	"""Maturity tests spread over the blocks of their planting year.
+def _ready_label(dm, minimum):
+	return "Yes - Above Minimum" if dm >= minimum else "No - Below Minimum"
 
-	Every week of every test is returned, not just the latest, so the projection
-	can measure the cohort's OWN rate of dry-matter gain instead of assuming the
-	estate default. Two tests a fortnight apart are worth more than any constant.
+
+def dm_readings(tests, groups, minimums, dm_min):
+	"""Block readings from dry matter tests. Pure.
+
+	`tests` [{block, date, dm, group}]: `block` the tested unit's code, `group` True for a test on a group of units.
+	`groups` {group code: [block codes under it]}. A block's tests of one day are one visit (their mean); a group's
+	reading of a day goes to each block under it that was not tested itself that day ("measured_on": "cohort").
+	Every day is returned, not just the latest, so the projection can measure the block's own rate of gain.
 	"""
-	if not frappe.db.exists("DocType", "Avocado Maturity Test"):
-		return []
-
-	minimums = block_minimums(model)
-	fields = ["planting_year", "week_number", "test_date", "dry_matter_pct"]
-	if frappe.get_meta("Avocado Maturity Test").get_field("orchard_block"):
-		fields.append("orchard_block")
-	tests = _live(frappe.get_all("Avocado Maturity Test", fields=fields,
-								 order_by="week_number asc", limit_page_length=0), "orchard_block")
-
-	# A test naming its own block is a measurement of that block and goes straight
-	# through. Only the rest are spread across their planting year.
-	direct = []
+	direct, cohort = {}, {}
 	for t in tests:
-		if t.get("orchard_block") and flt(t.dry_matter_pct) and t.test_date:
-			direct.append(frappe._dict({
-				"orchard_block": t.orchard_block, "sample_date": str(t.test_date),
-				"avg_dry_matter_pct": flt(t.dry_matter_pct), "min_dry_matter_pct": 0,
-				"avg_fruit_weight_g": 0, "measured_on": "block",
-				"harvest_ready": "Yes - Above Minimum"
-								 if flt(t.dry_matter_pct) >= (minimums.get(t.orchard_block) or model["dm_min"])
-								 else "No - Below Minimum",
-			}))
-	# One visit dries several fruit sizes; they are looks at the same fruit, so a
-	# block's reading for a date is their mean, not whichever size was saved last.
-	merged = {}
-	for d in direct:
-		merged.setdefault((d["orchard_block"], d["sample_date"]), []).append(d)
-	direct = []
-	for (_blk, _date), group in sorted(merged.items(), key=lambda kv: kv[0][1]):
-		dm = sum(g["avg_dry_matter_pct"] for g in group) / len(group)
-		first = group[0]
-		first["avg_dry_matter_pct"] = dm
-		first["harvest_ready"] = ("Yes - Above Minimum" if dm >= (minimums.get(_blk) or model["dm_min"])
-								  else "No - Below Minimum")
-		direct.append(first)
-	blocks_with_own = {d["orchard_block"] for d in direct}
-	tests = [t for t in tests if not t.get("orchard_block")]
-	# Average the fruit sizes: a cohort is at one stage of maturity, and the sizes
-	# are three looks at it rather than three different crops.
-	by_cohort = {}
-	for t in tests:
-		if not (t.planting_year and flt(t.dry_matter_pct) and t.test_date):
+		if not (t.get("block") and flt(t.get("dm")) and t.get("date")):
 			continue
-		key = (cint(t.planting_year), str(t.test_date))
-		agg = by_cohort.setdefault(key, {"dm": 0.0, "n": 0})
-		agg["dm"] += flt(t.dry_matter_pct)
-		agg["n"] += 1
-
-	blocks_by_year = {}
-	for b in _read_blocks()[0]:
-		if b.get("planting_year"):
-			blocks_by_year.setdefault(cint(b["planting_year"]), []).append(b["name"])
-
-	out = list(direct)
-	for (year, date), agg in sorted(by_cohort.items(), key=lambda kv: kv[0][1]):
-		dm = agg["dm"] / agg["n"]
-		for block in blocks_by_year.get(year, []):
-			# A block that was tested itself does not inherit its cohort's figure.
-			if block in blocks_with_own:
+		key = (t["block"], str(t["date"]))
+		(cohort if t.get("group") else direct).setdefault(key, []).append(flt(t["dm"]))
+	out = []
+	for (blk, date), vals in sorted(direct.items(), key=lambda kv: kv[0][1]):
+		dm = sum(vals) / len(vals)
+		out.append(frappe._dict({
+			"orchard_block": blk, "sample_date": date, "avg_dry_matter_pct": dm, "min_dry_matter_pct": 0,
+			"avg_fruit_weight_g": 0, "measured_on": "block",
+			"harvest_ready": _ready_label(dm, minimums.get(blk) or dm_min)}))
+	for (grp, date), vals in sorted(cohort.items(), key=lambda kv: kv[0][1]):
+		dm = sum(vals) / len(vals)
+		for blk in groups.get(grp, []):
+			if (blk, date) in direct:  # a block tested itself that day keeps its own reading
 				continue
 			out.append(frappe._dict({
-				"orchard_block": block, "sample_date": date, "avg_dry_matter_pct": dm,
-				"min_dry_matter_pct": 0, "avg_fruit_weight_g": 0,
-				"harvest_ready": "Yes - Above Minimum" if dm >= (minimums.get(block) or model["dm_min"])
-								 else "No - Below Minimum",
-				# Carried so a page can never present a cohort figure as a block one.
-				"measured_on": "cohort",
-				"cohort": f"{year} planting, {agg['n']} fruit size(s)",
-			}))
+				"orchard_block": blk, "sample_date": date, "avg_dry_matter_pct": dm, "min_dry_matter_pct": 0,
+				"avg_fruit_weight_g": 0, "harvest_ready": _ready_label(dm, minimums.get(blk) or dm_min),
+				# Carried so a page can never present a group figure as a block one.
+				"measured_on": "cohort", "cohort": f"{grp}, {len(vals)} test(s)"}))
+	out.sort(key=lambda r: r["sample_date"])
 	return out
 
 
-RIPENING_DOCTYPE = "Avocado Ripening Test"
+def _dm_tests(section=None):
+	"""(tests, groups) of the section's Dry Matter Tests for dm_readings, retired blocks left out."""
+	section = section or avocado_model.crop_name()
+	if not section:
+		return [], {}
+	units = frappe.get_all("Production Unit", filters={"crop": section},
+						   fields=["name", "avocado_block_code", "is_group", "lft", "rgt", "status"], limit_page_length=0)
+	code = {u.name: u.avocado_block_code or u.name for u in units}
+	gone = retired_codes()
+	groups = {}
+	for g in units:
+		if g.is_group:
+			groups[code[g.name]] = [code[u.name] for u in units if not u.is_group and u.lft and g.lft
+									and g.lft < u.lft and u.rgt < g.rgt and code[u.name] not in gone]
+	is_group = {u.name: bool(u.is_group) for u in units}
+	tests = [{"block": code[t.unit], "date": str(t.test_date), "dm": flt(t.avg_pct), "group": is_group.get(t.unit)}
+			 for t in frappe.get_all(DRY_MATTER_DOCTYPE, filters={"unit": ("in", list(code) or [""])},
+									 fields=["unit", "test_date", "avg_pct"], order_by="test_date asc",
+									 limit_page_length=0)
+			 if code.get(t.unit) not in gone]
+	return tests, groups
+
+
+def _cohort_samples(model):
+	"""This app's Dry Matter Tests as block readings (see dm_readings)."""
+	tests, groups = _dm_tests(model.get("crop"))
+	if not tests:
+		return []
+	return dm_readings(tests, groups, block_minimums(model), model["dm_min"])
+
+
+RIPENING_DOCTYPE = "Sampling Record"  # of the crop's ripening sampling type (Production Field Crop)
 
 # How many completed shelf trials it would take before "ripens in N days" could be
 # turned into a pass/fail line beside the export minimum.
@@ -1493,38 +1477,134 @@ def ripening_agreement(trials, tests, minimum, on_date=None, min_trials=MIN_RIPE
 	}
 
 
-HISTORY_DOCTYPE = "Avocado Yield History"
+def season_part(flowering_season):
+	"""The crop a harvest or a typed figure belongs to: "Early", "Late", or "Year" when it is not split. Pure.
+
+	A flowering season named Early / Late / Year is that crop; any other name containing the model's late word is
+	the late crop, any other name the early one (the crop picked first in the year)."""
+	v = str(flowering_season or "").strip()
+	if not v:
+		return "Year"
+	for part in ("Early", "Late", "Year"):
+		if v.lower() == part.lower():
+			return part
+	return "Late" if avocado_model.LATE_SEASON_WORD in v.lower() else "Early"
+
+
+def history_from_harvests(rows):
+	"""Delivered kilograms per block, year and crop, from harvest rows. Pure.
+
+	`rows` [{block, harvest_date, harvest_to, qty, plants_harvested, flowering_season}]: every pick and every period
+	total (a row with harvest_to). One row out per (block, year, crop) with the window the harvests span and the
+	trees of its period total (None when it has only picks)."""
+	out = {}
+	for r in rows:
+		if not (r.get("block") and r.get("harvest_date") and flt(r.get("qty")) > 0):
+			continue
+		start = getdate(r["harvest_date"])
+		end = getdate(r.get("harvest_to") or r["harvest_date"])
+		part = season_part(r.get("flowering_season"))
+		h = out.setdefault((r["block"], start.year, part), {
+			"block_code": r["block"], "year": start.year, "season_part": part, "kg_harvested": 0.0, "trees": None,
+			"harvest_start": start, "harvest_end": end, "window_basis": "the harvest dates recorded"})
+		h["kg_harvested"] += flt(r["qty"])
+		h["harvest_start"] = min(h["harvest_start"], start)
+		h["harvest_end"] = max(h["harvest_end"], end)
+		if r.get("harvest_to") and cint(r.get("plants_harvested")):
+			h["trees"] = max(cint(h["trees"]), cint(r["plants_harvested"]))
+	rows_out = []
+	for h in out.values():
+		if h["season_part"] == "Year":  # a year not split into crops has no picking window of its own
+			h["harvest_start"] = h["harvest_end"] = h["window_basis"] = None
+		else:
+			h["harvest_start"], h["harvest_end"] = str(h["harvest_start"]), str(h["harvest_end"])
+		rows_out.append(h)
+	return sorted(rows_out, key=lambda h: (h["block_code"], h["year"], h["season_part"]))
+
+
+HARVEST_ROW_FIELDS = ["name", "unit", "harvest_date", "harvest_to", "qty", "uom", "plants_harvested", "pickers",
+					  "containers", "avg_piece_weight_g", "dry_matter_pct", "harvest_batch", "flowering_season", "cycle"]
+
+
+def _section_harvests(section=None):
+	"""(rows, codes) of every Production Harvest on the section's leaf units: picks and period totals."""
+	codes = _section_unit_codes(section)
+	if not codes:
+		return [], codes
+	rows = frappe.get_all(HARVEST_DOCTYPE, filters={"unit": ("in", list(codes))}, fields=HARVEST_ROW_FIELDS,
+						  order_by="harvest_date asc, creation asc", limit_page_length=0)
+	# the model is in kilograms: a harvest in another unit (a crate count with no weight) is not a delivery here
+	return [r for r in rows if str(r.uom or "Kg").lower() in ("kg", "kgs")], codes
 
 
 def _history():
-	"""Delivered kilograms per block per crop, as far as this site has them loaded."""
-	if not frappe.db.exists("DocType", HISTORY_DOCTYPE):
-		return []
-	fields = ["block_code", "year", "kg_harvested", "trees"]
-	meta = frappe.get_meta(HISTORY_DOCTYPE)
-	# A site that has the doctype but not yet the migration still answers, with one
-	# crop a year and no windows. Better than a page that throws.
-	fields += [f for f in ("season_part", "harvest_start", "harvest_end", "window_basis")
-			   if meta.get_field(f)]
-	return _live(frappe.get_all(HISTORY_DOCTYPE, fields=fields, limit_page_length=0), "block_code")
+	"""Delivered kilograms per block per crop: the section's Production Harvests (see history_from_harvests)."""
+	rows, codes = _section_harvests()
+	return _live(history_from_harvests([dict(r, block=codes[r.unit]) for r in rows]), "block_code")
 
 
 def _calibration_seasons(history):
 	"""Seasons with both a typed estimate and a delivery, read from the records (see calibration_seasons)."""
-	forecasts = (_live(frappe.get_all(MANUAL_FORECAST_DOCTYPE,
-									  fields=["orchard_block", "season", "crop", "expected_kg"],
-									  limit_page_length=0), "orchard_block")
-				 if frappe.db.exists("DocType", MANUAL_FORECAST_DOCTYPE) else [])
-	budgets = (frappe.get_all(MANUAL_BUDGET_DOCTYPE, fields=["season", "crop", "budget_kg"],
-							  limit_page_length=0)
-			   if frappe.db.exists("DocType", MANUAL_BUDGET_DOCTYPE) else [])
+	forecasts = _manual_entries()
+	from upande_production.production.logic import production_budget
+
+	section = avocado_model.crop_name()
+	budgets = production_budget.season_rows(section) if section else []
 	return calibration_seasons(history, forecasts, budgets, getdate(nowdate()).year)
 
 
+def _top_grades(section=None):
+	"""The grades the section's crops call their top grade (Production Grade.is_top_grade)."""
+	from upande_production.production.logic import crop_properties
+
+	section = section or avocado_model.crop_name()
+	crops = crop_properties.crops_in_section(section) if section else []
+	return set(frappe.get_all("Production Grade", filters={"parenttype": "Production Field Crop",
+		"parent": ("in", crops or [""]), "is_top_grade": 1}, pluck="grade", distinct=True))
+
+
+def _grades_by_day(units, top):
+	"""{(unit, date): {grade_1_kg, grade_2_kg, reject_kg}} from the Harvest Grading Logs of these units."""
+	out = {}
+	logs = frappe.get_all(GRADING_DOCTYPE, filters={"unit": ("in", list(units) or [""])},
+						  fields=["name", "unit", "grading_date", "rejects_kg"], limit_page_length=0)
+	lines = {}
+	for ln in frappe.get_all("Harvest Grading Line", filters={"parenttype": GRADING_DOCTYPE,
+			"parent": ("in", [g.name for g in logs] or [""])}, fields=["parent", "grade", "kg"], limit_page_length=0):
+		lines.setdefault(ln.parent, []).append(ln)
+	for g in logs:
+		d = out.setdefault((g.unit, str(g.grading_date)), {"grade_1_kg": 0.0, "grade_2_kg": 0.0, "reject_kg": 0.0})
+		d["reject_kg"] += flt(g.rejects_kg)
+		for ln in lines.get(g.name, []):
+			d["grade_1_kg" if ln.grade in top else "grade_2_kg"] += flt(ln.kg)
+	return out
+
+
+def harvest_row(r, block, farm=None, grades=None):
+	"""A Production Harvest pick in the shape the forecasting and labour maths read. Pure."""
+	g = grades or {}
+	return frappe._dict({
+		"name": r.get("name"), "harvest_date": r.get("harvest_date"), "orchard_block": block, "farm": farm,
+		"total_kg": flt(r.get("qty")), "trees_harvested": cint(r.get("plants_harvested")),
+		"pickers_count": cint(r.get("pickers")), "bins_harvested": flt(r.get("containers")),
+		"avg_fruit_weight_g": flt(r.get("avg_piece_weight_g")), "dry_matter_pct": flt(r.get("dry_matter_pct")),
+		"grade_1_kg": flt(g.get("grade_1_kg")), "grade_2_kg": flt(g.get("grade_2_kg")),
+		"reject_kg": flt(g.get("reject_kg")), "status": None,
+		# a harvest a Harvest Batch posted (containers entered in the field), as the labour maths knows it
+		"client_ref": ("harvest-batch:" + r["harvest_batch"]) if r.get("harvest_batch") else None,
+	})
+
+
 def _harvest_rows(names=None):
-	rows = (_live(frappe.get_all(HARVEST_DOCTYPE, fields=HARVEST_FIELDS, limit_page_length=0), "orchard_block")
-			if frappe.db.exists("DocType", HARVEST_DOCTYPE) else [])
-	return [h for h in rows if h.orchard_block in names] if names is not None else rows
+	"""The section's picks (Production Harvests that are not period totals) as harvest rows, live blocks only."""
+	rows, codes = _section_harvests()
+	picks = [r for r in rows if not r.harvest_to]
+	farms = dict(frappe.get_all("Production Unit", filters={"name": ("in", list(codes) or [""])},
+								fields=["name", "farm"], as_list=True, limit_page_length=0))
+	grades = _grades_by_day({r.unit for r in picks}, _top_grades()) if picks else {}
+	out = _live([harvest_row(r, codes[r.unit], farms.get(r.unit), grades.get((r.unit, str(r.harvest_date))))
+				 for r in picks], "orchard_block")
+	return [h for h in out if h.orchard_block in names] if names is not None else out
 
 
 @frappe.whitelist()
@@ -1553,24 +1633,58 @@ def get_late_forecast(price_per_kg=0, drop_pct=DEFAULT_DROP_PCT, farm=None, sect
 	return out
 
 
+def ripening_trials(records):
+	"""Shelf trials from ripening Sampling Records. Pure.
+
+	`records` [{date, samples: [{label, value}]}]: one sample row per fruit, its value the days it took to ripen
+	(blank or 0: not ripe yet), its label the fruit's size class. One trial out per record and size class."""
+	out = []
+	for r in records:
+		by_label = {}
+		for smp in r.get("samples") or []:
+			by_label.setdefault(smp.get("label") or "", []).append(flt(smp.get("value")))
+		for label, days in by_label.items():
+			ripe = [d for d in days if d > 0]
+			out.append({"size_class": label or None, "harvest_date": r["date"], "last_observed": None,
+						"fruit_harvested": len(days), "fruit_ripe": len(ripe),
+						"avg_days_to_ripen": round(sum(ripe) / len(ripe), 1) if ripe else 0})
+	return out
+
+
+def _ripening_records(section=None):
+	"""The section's ripening Sampling Records as [{date, samples}]: their type is a crop's ripening sampling type."""
+	from upande_production.production.logic import crop_properties
+
+	section = section or avocado_model.crop_name()
+	crops = crop_properties.crops_in_section(section) if section else []
+	if not (crops and frappe.db.has_column("Production Field Crop", "ripening_sampling_type")):
+		return []
+	types = set(frappe.get_all("Production Field Crop", filters={"name": ("in", crops),
+		"ripening_sampling_type": ("is", "set")}, pluck="ripening_sampling_type"))
+	if not types:
+		return []
+	recs = frappe.get_all(RIPENING_DOCTYPE, filters={"sampling_type": ("in", list(types)), "crop": section},
+						  fields=["name", "sample_date"], order_by="sample_date asc", limit_page_length=0)
+	samples = {}
+	for v in frappe.get_all("Sampling Record Value", filters={"parenttype": RIPENING_DOCTYPE,
+			"parent": ("in", [r.name for r in recs] or [""])}, fields=["parent", "label", "value"],
+			order_by="idx asc", limit_page_length=0):
+		samples.setdefault(v.parent, []).append(v)
+	return [{"date": str(r.sample_date), "samples": samples.get(r.name, [])} for r in recs]
+
+
 @frappe.whitelist()
 @avocado_model.scoped
 def get_ripening(section=None):
-	"""The shelf trials, beside the dry matter measured on the same weeks' fruit."""
-	minimum = avocado_model.load_model()["dm_min"]
-	if not frappe.db.exists("DocType", RIPENING_DOCTYPE):
-		return ripening_agreement([], [], minimum)
-	trials = frappe.get_all(
-		RIPENING_DOCTYPE,
-		fields=["size_class", "harvest_date", "last_observed", "fruit_harvested",
-				"fruit_ripe", "avg_days_to_ripen"],
-		order_by="harvest_date asc", limit_page_length=0,
-	)
-	tests = (frappe.get_all("Avocado Maturity Test",
-							fields=["planting_area", "planting_year", "week_number",
-									"test_date", "dry_matter_pct"], limit_page_length=0)
-			 if frappe.db.exists("DocType", "Avocado Maturity Test") else [])
-	return ripening_agreement(trials, tests, minimum)
+	"""The shelf trials, beside the dry matter measured on the same weeks' fruit (per tested block or group)."""
+	model = avocado_model.load_model()
+	trials = ripening_trials(_ripening_records(model.get("crop")))
+	if not trials:
+		return ripening_agreement([], [], model["dm_min"])
+	tests, _groups = _dm_tests(model.get("crop"))
+	tests = [{"planting_area": t["block"], "planting_year": None, "week_number": getdate(t["date"]).isocalendar()[1],
+			  "test_date": t["date"], "dry_matter_pct": t["dm"]} for t in tests]
+	return ripening_agreement(trials, tests, model["dm_min"])
 
 
 @frappe.whitelist()
@@ -1634,31 +1748,52 @@ def overview(price_per_kg=0, farm=None, section=None):
 # page toggles between the two; neither ever overwrites the other, and a manual
 # figure is never blended into a calculated one.
 
-MANUAL_FORECAST_DOCTYPE = "Avocado Production Forecast"
-MANUAL_BUDGET_DOCTYPE = "Avocado Production Budget"
+MANUAL_FORECAST_DOCTYPE = "Crop Forecast"
+MANUAL_SOURCE = "Manual"
 MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July",
 			   "August", "September", "October", "November", "December"]
+# the page's crop names <-> a typed Crop Forecast's flowering season
+CROP_PARTS = ("Whole Season", "Early", "Late")
+
+
+def part_of_entry(flowering_season):
+	"""A typed Crop Forecast's crop: "Whole Season" when it has no flowering season, else Early / Late. Pure."""
+	part = season_part(flowering_season)
+	return "Whole Season" if part == "Year" else part
+
+
+def _manual_entries(season=None, crop=None, exclude_crop=None):
+	"""Typed forecasts (Manual Crop Forecasts) on the section's blocks, newest first, as
+	[{name, orchard_block, unit, season, crop, expected_kg, price_per_kg, entered_by, entry_date, notes}]."""
+	codes = _section_unit_codes()
+	if not codes:
+		return []
+	filters = {"unit": ("in", list(codes)), "source": MANUAL_SOURCE}
+	if season:
+		filters["season"] = cint(season)
+	rows = frappe.get_all(MANUAL_FORECAST_DOCTYPE, filters=filters,
+						  fields=["name", "unit", "season", "flowering_season", "total_expected", "price_per_uom",
+								  "entered_by", "entry_date", "notes", "creation"],
+						  order_by="entry_date desc, creation desc", limit_page_length=0)
+	out = []
+	for r in rows:
+		part = part_of_entry(r.flowering_season)
+		if (crop and part != crop) or (exclude_crop and part == exclude_crop):
+			continue
+		out.append(frappe._dict({
+			"name": r.name, "orchard_block": codes[r.unit], "unit": r.unit, "season": cint(r.season), "crop": part,
+			"expected_kg": flt(r.total_expected), "price_per_kg": flt(r.price_per_uom) or None,
+			"entered_by": r.entered_by, "entry_date": r.entry_date or getdate(r.creation), "notes": r.notes}))
+	return _live(out, "orchard_block")
 
 
 def _manual_forecast_rows(season=None, crop=None):
 	"""The newest manual entry per block, joined onto the block master so the page
 	can draw the same bearing-tree bar it draws for the calculated rows — the only
 	thing swapped is where expected_kg came from."""
-	filters = {}
-	if season:
-		filters["season"] = cint(season)
-	if crop:
-		filters["crop"] = crop
-	else:
-		# An Early entry estimates the crop that is already delivered (it is what the
-		# estimate-vs-delivered card scores), not the crop still coming.
-		filters["crop"] = ["!=", "Early"]
-	entries = _live(frappe.get_all(
-		MANUAL_FORECAST_DOCTYPE, filters=filters,
-		fields=["name", "orchard_block", "season", "crop", "expected_kg",
-				"price_per_kg", "entered_by", "entry_date", "notes"],
-		order_by="entry_date desc", limit_page_length=0,
-	), "orchard_block")
+	# An Early entry estimates the crop that is already delivered (it is what the
+	# estimate-vs-delivered card scores), not the crop still coming.
+	entries = _manual_entries(season, crop, exclude_crop=None if crop else "Early")
 	blocks, _ = _read_blocks()
 	by_block = {b["name"]: b for b in blocks}
 	seen, rows = set(), []
@@ -1691,6 +1826,64 @@ def _manual_forecast_rows(season=None, crop=None):
 	return rows
 
 
+def forecast_weeks(total, weeks):
+	"""[(week_start, qty)]: `total` spread over `weeks` (Mondays) in proportion to `weeks`' own figures, evenly when
+	they are all zero; one row on the first week when there is a single week. Pure."""
+	weeks = [(getdate(w), flt(q)) for w, q in weeks]
+	if not weeks:
+		return []
+	base = sum(q for _w, q in weeks)
+	return [(w, round(flt(total) * (q / base if base else 1.0 / len(weeks)), 3)) for w, q in weeks]
+
+
+def _mondays(start, end):
+	start, end = getdate(start), getdate(end)
+	d = frappe.utils.add_days(start, -start.weekday())
+	out = []
+	while getdate(d) <= end:
+		out.append(getdate(d))
+		d = frappe.utils.add_days(d, 7)
+	return out
+
+
+def save_manual_entry(block, expected_kg, season, crop="Whole Season", price_per_kg=None, notes=None):
+	"""Type a block's forecast for a season and crop: a Manual, locked Crop Forecast on the block's unit.
+
+	One entry per block, season and crop: saving again updates it. A whole-season figure on a cycle that already has
+	a forecast for the season takes that forecast over (it becomes Manual and keeps its weekly shape, scaled to the
+	typed total), so the block is never forecast twice. Otherwise the total is spread evenly over the running
+	cycle's expected harvest window, or put on this week when the cycle has none."""
+	b = block_row(block)
+	if not b:
+		frappe.throw(f"There is no block {block}.")
+	unit, season = b.get("unit") or block, cint(season)
+	crop = crop if crop in CROP_PARTS else "Whole Season"
+	part = "" if crop == "Whole Season" else crop
+	cycle = frappe.db.get_value("Production Crop Cycle", {"unit": unit, "status": ("in", RUNNING_CYCLES)},
+								["name", "expected_harvest_start", "expected_harvest_end"], as_dict=True,
+								order_by="start_date desc")
+	existing = [e for e in _manual_entries(season, crop) if e.unit == unit]
+	name = existing[0].name if existing else None
+	if not name and not part and cycle:
+		name = frappe.db.get_value(MANUAL_FORECAST_DOCTYPE, {"unit": unit, "cycle": cycle.name, "season": season})
+	doc = frappe.get_doc(MANUAL_FORECAST_DOCTYPE, name) if name else frappe.new_doc(MANUAL_FORECAST_DOCTYPE)
+	if doc.get("weeks"):
+		shape = [(w.week_start, w.expected_qty) for w in doc.weeks]
+	elif cycle and cycle.expected_harvest_start and getdate(cycle.expected_harvest_start).year <= season:
+		shape = [(w, 0) for w in _mondays(cycle.expected_harvest_start,
+										  cycle.expected_harvest_end or cycle.expected_harvest_start)]
+	else:
+		shape = [(_mondays(nowdate(), nowdate())[0], 0)]
+	doc.update({"unit": unit, "season": season, "source": MANUAL_SOURCE, "locked": 1, "flowering_season": part,
+				"price_per_uom": flt(price_per_kg) or None, "entry_date": nowdate(), "notes": notes,
+				"cycle": doc.cycle or (cycle.name if cycle and not part else None)})
+	doc.set("weeks", [])
+	for week, qty in forecast_weeks(expected_kg, shape):
+		doc.append("weeks", {"week_start": week, "expected_qty": qty})
+	doc.save(ignore_permissions=True)
+	return doc, not name
+
+
 @frappe.whitelist()
 def get_manual_forecast(season=None, crop=None, price_per_kg=0):
 	"""The estate's own typed forecast, block by block — the manual half of the
@@ -1717,46 +1910,17 @@ def get_manual_forecast(season=None, crop=None, price_per_kg=0):
 
 @frappe.whitelist()
 def get_manual_budget(season=None, crop=None):
-	"""The season's typed target. There is no calculated equivalent on purpose — a
-	budget is a decision a person makes, not something arithmetic can produce — so
-	this reports unset rather than inventing a number."""
-	filters = {}
-	if season:
-		filters["season"] = cint(season)
-	if crop:
-		filters["crop"] = crop
-	rows = frappe.get_all(
-		MANUAL_BUDGET_DOCTYPE, filters=filters,
-		fields=["name", "season", "crop", "budget_kg", "budget_price_per_kg",
-				"budget_value", "set_by", "entry_date", "notes"],
-		order_by="entry_date desc", limit_page_length=0,
-	)
-	if not rows:
-		return {"set": False, "season": cint(season) or getdate(nowdate()).year,
-				"crop": crop or "Whole Season", "months": []}
-	b = rows[0]  # the newest entry for this season/crop wins
-	# frappe.get_all never returns child rows, so the months come off the full doc.
-	months = frappe.get_all(
-		"Avocado Production Budget Month", filters={"parent": b.name},
-		fields=["month", "budget_kg", "budget_value"], order_by="idx asc",
-		limit_page_length=0,
-	)
-	month_order = {m: i for i, m in enumerate(MONTH_NAMES)}
-	months.sort(key=lambda m: month_order.get(m.month, 99))
-	return {
-		"set": True,
-		"season": b.season,
-		"crop": b.crop,
-		"budget_kg": flt(b.budget_kg),
-		"budget_price_per_kg": flt(b.budget_price_per_kg) or None,
-		"budget_value": flt(b.budget_value) or None,
-		"set_by": b.set_by,
-		"entry_date": str(b.entry_date) if b.entry_date else None,
-		"notes": b.notes,
-		"months": [{"month": m.month, "budget_kg": flt(m.budget_kg),
-					"budget_value": flt(m.budget_value) if m.budget_value else None}
-				   for m in months],
-	}
+	"""The season's production budget (an ERPNext Budget on the crop group's cost centre, with its target
+	quantity). There is no calculated equivalent on purpose — a budget is a decision a person makes, not something
+	arithmetic can produce — so this reports unset rather than inventing a number."""
+	from upande_production.production.logic import production_budget
+
+	season = cint(season) or getdate(nowdate()).year
+	section = avocado_model.crop_name()
+	out = production_budget.read(section, season) if section else None
+	if not out:
+		return {"set": False, "season": season, "crop": crop or "Whole Season", "months": []}
+	return out
 
 
 # ── Push notifications ───────────────────────────────────────────────────────
@@ -1814,17 +1978,22 @@ def send_test_push():
 	return {"ok": 1}
 
 
-def notify_new_fruit_count(doc, method=None):
-	"""Avocado Fruit Count after_insert hook — lets Agriculture Managers know a
-	field count landed, without them having to go looking for it."""
+
+def notify_new_yield_sample(doc, method=None):
+	"""Yield Sample after_insert hook — lets Agriculture Managers know a field count
+	or yield sample landed, without them having to go looking for it. Not for records a patch or an import copies."""
+	if frappe.flags.in_patch or frappe.flags.in_migrate or frappe.flags.in_install or frappe.flags.in_import:
+		return
 	managers = frappe.get_all("Has Role", filters={"role": "Agriculture Manager", "parenttype": "User"},
 							  pluck="parent")
 	managers = [m for m in managers if m != frappe.session.user]  # not to whoever just typed it
 	if not managers:
 		return
+	what = (f"{flt(doc.get('count_per_plant')):.0f} per plant over {flt(doc.sample_size):g} {str(doc.sample_basis or '').lower()}"
+			if flt(doc.get("count_per_plant")) else f"{flt(doc.sampled_yield):g} {doc.uom or ''} over "
+			f"{flt(doc.sample_size):g} {str(doc.sample_basis or '').lower()}")
 	_push_to_users(
-		managers, f"Fruit count: {doc.orchard_block}",
-		f"{flt(doc.fruit_per_tree):.0f} fruit/tree over {cint(doc.trees_counted)} trees, "
-		f"est. {flt(doc.est_block_kg):,.0f} kg.",
-		{"kind": "fruit_count", "name": doc.name, "block": doc.orchard_block},
+		managers, f"Yield sample: {doc.unit}",
+		f"{what.strip()}, est. {flt(doc.est_unit_yield):,.0f} {doc.uom or ''} on the block.".replace("  ", " "),
+		{"kind": "yield_sample", "name": doc.name, "unit": doc.unit},
 	)

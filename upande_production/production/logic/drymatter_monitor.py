@@ -256,20 +256,16 @@ def blocks_of(crop, farm=None):
 
 
 def lab_points(units):
-	"""{unit: [{date, dm_pct}]}: the lab maturity tests (count-size readings) of each block, averaged per test date."""
-	if not frappe.db.exists("DocType", "Avocado Maturity Test") or not units:
+	"""{unit: [{date, dm_pct}]}: the Dry Matter Tests (lab samples, e.g. one per count size) of each block, averaged
+	per test date."""
+	if not units:
 		return {}
-	by_code = {}
-	for u in units:
-		by_code[u["name"]] = u["name"]
-		if u.get("avocado_block_code"):
-			by_code[u["avocado_block_code"]] = u["name"]
-	rows = frappe.get_all("Avocado Maturity Test", filters={"orchard_block": ("in", list(by_code))},
-		fields=["orchard_block", "test_date", "dry_matter_pct"], order_by="test_date asc", limit_page_length=0)
+	rows = frappe.get_all("Dry Matter Test", filters={"unit": ("in", [u["name"] for u in units])},
+		fields=["unit", "test_date", "avg_pct"], order_by="test_date asc", limit_page_length=0)
 	acc = {}
 	for r in rows:
-		if flt(r.dry_matter_pct):
-			acc.setdefault((by_code[r.orchard_block], str(r.test_date)), []).append(flt(r.dry_matter_pct))
+		if flt(r.avg_pct):
+			acc.setdefault((r.unit, str(r.test_date)), []).append(flt(r.avg_pct))
 	out = {}
 	for (u, d), v in sorted(acc.items(), key=lambda kv: kv[0][1]):
 		out.setdefault(u, []).append({"date": d, "dm_pct": round(sum(v) / len(v), 2)})

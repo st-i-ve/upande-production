@@ -6,11 +6,8 @@
 # bearing nothing, and the Saboti blocks whose tree counts are missing).
 #
 # Run: env/bin/python -m upande_production.tests.test_avocado_yield
-#      (no site needed — the arithmetic takes plain rows, and the spreadsheet parse is
-#       run against a miniature of the estate's own sheet written into a temp dir)
+#      (no site needed — the arithmetic takes plain rows)
 
-import os
-import tempfile
 from datetime import date
 
 from upande_production.api.avocadoapi import (
@@ -472,7 +469,7 @@ def main():
 	assert by_block["LA9"]["measured_on"] == "last season", by_block
 	assert set(mixed["blocks_by_basis"]) == {"dry matter", "last season"}
 
-	# 15. Reading the estate's dry matter summary, on a miniature of the real sheet.
+	# 15. A fresh dry matter reading dates a pick, a stale one refuses to.
 	summary()
 
 	# 16. The model is the records: change a setting and the output changes.
@@ -591,93 +588,8 @@ def model_follows_settings(est, late):
 	assert season_calibration(calibration_seasons([], fc, [], 2026))["factor"] == 1.0
 
 
-def _write_summary(folder):
-	"""A miniature of the estate's dry matter summary, with every trap the real one has.
-
-	One planting section, the 1.00 placeholder the sheet parks in unsampled weeks, the
-	Min/Max reference lines that draw the export band, the SECOND set of week columns
-	that mirror the moisture as dry matter, and the "Average All Lokitela" block at the
-	foot which is the mean of the sections above it.
-	"""
-	import openpyxl
-	from upande_production.avocado_yield.import_history import SUMMARY, SUMMARY_SHEET
-
-	wb = openpyxl.Workbook()
-	ws = wb.active
-	ws.title = SUMMARY_SHEET
-	weeks = ["Wk.7", "Wk.8", "Wk.31", "Wk.32", "Wk.33"]
-	for row in [
-		["LOKITELA AVOCADO MATURITY TESTING."],
-		[None] * 3 + ["Moiture %"] + [None] * 4 + ["Dry Matter %"],
-		["Wk. no'", "Fruit Mass", None] + weeks + weeks,
-		# The section heading carries the planting year, and the reference lines sit
-		# on it and on the row below — neither is a reading.
-		["23Ha  - 2018", None, "Min"] + [0.76] * 5 + [0.24] * 5,
-		[None, None, "Max"] + [0.66] * 5 + [0.34] * 5,
-		#                       wk7    8     31     32    33 | the same cells mirrored
-		[14, 275, 317, 0.81, 1, 0.756, 0.766, 1, 0.19, 0, 0.244, 0.234, 0],
-		[20, 196, 216, 1, 1, 1, 0.74, 1, 0, 0, 0, 0.26, 0],
-		[None] * 3,
-		# Everything below here is the mean of the sections above it.
-		["Average All Lokitela "],
-		[14, 275, 317, 0.81, 1, 0.756, 0.766, 1, 0.19, 0, 0.244, 0.234, 0],
-	]:
-		ws.append(row)
-	path = os.path.join(folder, SUMMARY)
-	wb.save(path)
-	return path
-
-
 def summary():
-	"""The dry matter summary parse, and the pick dates it does or does not produce."""
-	from upande_production.avocado_yield.import_history import (
-		MAX_MOISTURE, MIN_MOISTURE, _plausible_moisture, read_summary_maturity,
-	)
-
-	with tempfile.TemporaryDirectory() as folder:
-		_write_summary(folder)
-		refused = []
-		rows = read_summary_maturity(folder, refused=refused)
-
-	# Four readings and no more. Row 14 gave three, row 20 gave one.
-	assert len(rows) == 4, rows
-	assert all(r["planting_area"] == "23 Ha" for r in rows), rows
-	assert all(r["planting_year"] == 2018 for r in rows), rows
-	got = {(r["week_number"], r["fruit_count_size"]): r["moisture_pct"] for r in rows}
-	assert got == {(7, 14): 0.81, (31, 14): 0.756, (32, 14): 0.766, (32, 20): 0.74}, got
-	assert rows[0]["fruit_min_g"] == 275 and rows[0]["fruit_max_g"] == 317
-
-	# The mirror. The same weeks appear twice across the header — moisture on the
-	# left, its own dry-matter complement on the right — and reading past the repeat
-	# would double every planting on the estate, half of it inverted.
-	assert len(got) == len(rows), "a week was read twice"
-	assert all(MIN_MOISTURE <= m <= MAX_MOISTURE for m in got.values()), got
-	assert 0.19 not in got.values() and 0.234 not in got.values(), "the mirror got in"
-	# Ten week columns, only five of them moisture. Scanning all ten is the regression
-	# to watch for, and it shows up here long before it shows up in a pick date.
-	assert len(refused) == 6, (f"{len(refused)} cells scanned where 6 were offered — "
-							   f"the dry-matter mirror is being read as moisture")
-
-	# The 1.00 placeholder. An avocado that was all water would be juice, and the
-	# sheet writes one into every week nobody has sampled yet.
-	assert refused, "nothing was refused — the placeholder filter is not running"
-	assert {v for _a, _w, _c, v in refused} == {1}, refused
-	assert all(r["moisture_pct"] != 1 for r in rows)
-
-	# ...and the average section at the foot, which is the other four sections added
-	# up. Import it and every planting is counted twice over.
-	assert sum(1 for r in rows if r["week_number"] == 7) == 1, "Average All Lokitela got in"
-
-	# What is and is not a moisture reading, one cell at a time.
-	assert _plausible_moisture(0.77) == 0.77
-	assert _plausible_moisture(77) == 0.77          # typed as a percentage
-	assert _plausible_moisture(1) is None           # the formula artifact
-	assert _plausible_moisture(1.0) is None
-	assert _plausible_moisture(0.23) is None        # dry matter, off the mirror
-	assert _plausible_moisture(0.5) is None
-	assert _plausible_moisture(None) is None
-	assert _plausible_moisture(True) is None        # a tick box, not a test
-
+	"""The pick dates a fresh or a stale dry matter reading does or does not produce."""
 	# Week to date: the sheet records a week and never a day, so a test is dated to
 	# the Monday of its ISO week. Week 33 of 2026 is the week of 10 August, and week
 	# 7 is 9 February — which is the date on every reading that went stale.

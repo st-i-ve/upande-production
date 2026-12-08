@@ -155,7 +155,7 @@ class TestRetiredUnits(IntegrationTestCase):
 		finally:
 			frappe.db.set_value("Production Unit", self.gone, "status", "Retired")
 
-	def test_live_unit_is_sized_from_its_cycles_then_unit_then_master(self):
+	def test_live_unit_is_sized_from_its_cycles_then_unit(self):
 		# Regression (Mutara, 2026-12): the block master held only the retired units' codes, so the tree model
 		# answered with no blocks. It now sizes the live units from their cycles and plant counts.
 		from upande_production.api import avocadoapi
@@ -163,8 +163,6 @@ class TestRetiredUnits(IntegrationTestCase):
 		self._as_model_section()
 		frappe.db.set_value("Production Unit", self.gone, "avocado_block_code", "RTOLD1")
 		frappe.db.set_value("Production Unit", self.live, {"avocado_block_code": "RTNEW1", "plant_count": 0})
-		_make("Avocado Yield Block", block_code="RTOLD1", farm="RT Farm", variety="Hass", status="Active", area_ha=2,
-			total_trees=100, live_trees=100, bearing_trees=100, planting_year=2018)
 		cycle = frappe.db.get_value("Production Crop Cycle", {"unit": self.live})
 		frappe.db.set_value("Production Crop Cycle", cycle, "plant_count", 0)
 
@@ -173,16 +171,11 @@ class TestRetiredUnits(IntegrationTestCase):
 			return {b["unit"]: b for b in blocks}, [(u["unit"], u["block"], u["issue"]) for u in unsized]
 
 		by, unsized = sized()
-		self.assertNotIn(self.gone, by)  # the retired unit's master row stays hidden
+		self.assertNotIn(self.gone, by)  # the retired unit stays hidden
 		self.assertEqual(unsized, [(self.live, "RTNEW1", "no tree count")])
-		_make("Avocado Yield Block", block_code="RTNEW1", farm="RT Farm", variety="Hass", status="Active", area_ha=2,
-			total_trees=80, live_trees=80, bearing_trees=75, planting_year=2018)
-		by, unsized = sized()
-		self.assertEqual((by[self.live]["source"], by[self.live]["live_trees"], unsized), ("Avocado Yield Block", 80, []))
 		frappe.db.set_value("Production Unit", self.live, "plant_count", 90)
-		by, _ = sized()
-		self.assertEqual((by[self.live]["source"], by[self.live]["live_trees"], by[self.live]["planting_year"]),
-			("unit", 90, 2018))
+		by, unsized = sized()
+		self.assertEqual((by[self.live]["source"], by[self.live]["live_trees"], unsized), ("unit", 90, []))
 		frappe.db.set_value("Production Crop Cycle", cycle, {"plant_count": 120, "planting_date": "2017-03-01"})
 		by, _ = sized()
 		self.assertEqual((by[self.live]["source"], by[self.live]["live_trees"], by[self.live]["planting_year"],

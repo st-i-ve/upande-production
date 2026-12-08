@@ -111,6 +111,7 @@ after_migrate = [
 	"upande_production.install.after_migrate",
 	"upande_production.production.setup.stock_entry_fields.after_migrate",
 	"upande_production.production.setup.silage_fields.ensure_silage_fields",
+	"upande_production.production.setup.budget_fields.ensure_budget_fields",
 	"upande_production.summer_flowers.protocol_merge.after_migrate",
 	"upande_production.summer_flowers.tours.sync_form_tours",
 ]
@@ -175,12 +176,13 @@ doc_events = {
 		"on_update": "upande_production.production.doctype.production_supervisor.production_supervisor.employee_updated",
 		"after_rename": "upande_production.production.doctype.production_supervisor.production_supervisor.employee_renamed",
 	},
-	"Yield Sample": {"validate": "upande_production.production.logic.field_crops.stamp_doc_event"},
 	"Crop Forecast": {"validate": "upande_production.production.logic.field_crops.stamp_doc_event"},
 	"Buyer Commitment": {"validate": "upande_production.production.logic.field_crops.stamp_doc_event"},
 	"Harvest Grading Log": {"validate": "upande_production.production.logic.field_crops.stamp_doc_event"},
-	"Avocado Fruit Count": {
-		"after_insert": "upande_production.api.avocadoapi.notify_new_fruit_count",
+	# a field count or yield sample lets the managers know (push to their phones)
+	"Yield Sample": {
+		"validate": "upande_production.production.logic.field_crops.stamp_doc_event",
+		"after_insert": "upande_production.api.avocadoapi.notify_new_yield_sample",
 	},
 	# A Stock Entry tagged with a silage cycle must be a Material Issue to an open cycle (its pit receipt aside).
 	"Stock Entry": {

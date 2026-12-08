@@ -20,7 +20,15 @@
   "generated_on",
   "basis",
   "weeks",
-  "total_expected"
+  "total_expected",
+  "entry_section",
+  "flowering_season",
+  "price_per_uom",
+  "entered_by",
+  "entry_col",
+  "entry_date",
+  "notes",
+  "source_record"
  ],
  "fields": [
   {
@@ -118,11 +126,57 @@
    "fieldtype": "Float",
    "label": "Total Expected",
    "read_only": 1
+  },
+  {
+   "fieldname": "entry_section",
+   "fieldtype": "Section Break",
+   "label": "Typed entry",
+   "collapsible": 1
+  },
+  {
+   "fieldname": "flowering_season",
+   "fieldtype": "Data",
+   "label": "Flowering season",
+   "description": "The part of the season a typed figure is for (e.g. Early, Late). Blank: the whole season."
+  },
+  {
+   "fieldname": "price_per_uom",
+   "fieldtype": "Currency",
+   "label": "Price per unit"
+  },
+  {
+   "fieldname": "entered_by",
+   "fieldtype": "Link",
+   "label": "Entered by",
+   "options": "Employee"
+  },
+  {
+   "fieldname": "entry_col",
+   "fieldtype": "Column Break"
+  },
+  {
+   "fieldname": "entry_date",
+   "fieldtype": "Date",
+   "label": "Entry date"
+  },
+  {
+   "fieldname": "notes",
+   "fieldtype": "Small Text",
+   "label": "Notes"
+  },
+  {
+   "fieldname": "source_record",
+   "fieldtype": "Data",
+   "label": "Copied from",
+   "read_only": 1,
+   "no_copy": 1,
+   "depends_on": "source_record",
+   "description": "The record this one was copied from when a crop-specific doctype was retired (doctype: name)."
   }
  ],
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-12-08 18:00:00.000000",
+ "modified": "2026-12-08 21:00:00.000000",
  "modified_by": "Administrator",
  "module": "Production",
  "name": "Crop Forecast",

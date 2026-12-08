@@ -11,9 +11,13 @@
 # to mistype the block.
 #
 # The lab records MOISTURE. Dry matter is the remainder, and the export window is
-# set on the avocado crop. Nobody should be doing that subtraction by hand — reading 0.77 as dry
+# set on the crop. Nobody should be doing that subtraction by hand — reading 0.77 as dry
 # matter instead of moisture calls a green fruit ripe, and that is a rejected
 # container.
+#
+# A visit is saved as one Dry Matter Test on the block's Production Unit (or on a group
+# of blocks, a planting, when the fruit was taken per planting), one sample row per
+# fruit size with its count size and dry matter.
 
 import frappe
 from frappe.utils import cint, flt, getdate, nowdate
@@ -21,7 +25,7 @@ from frappe.utils import cint, flt, getdate, nowdate
 from upande_production.api import avocado_model
 from upande_production.production.logic import count_sizes
 
-DOCTYPE = "Avocado Maturity Test"
+DOCTYPE = "Dry Matter Test"
 
 # The export count sizes and the gram band each one covers are rows on the avocado
 # Production Section (count_sizes); the window is its dry matter target and max.
@@ -61,7 +65,10 @@ def get_form(section=None):
 		# test is still worth recording.
 		blocks = []
 
-	areas = sorted({a for a in frappe.get_all(DOCTYPE, pluck="planting_area", limit_page_length=0) if a})
+	# a planting area is a group of the section's blocks (a Production Unit with units under it)
+	section = avocado_model.crop_name()
+	areas = frappe.get_all("Production Unit", filters={"crop": section, "is_group": 1, "status": ("!=", "Retired")},
+						   pluck="name", order_by="name asc", limit_page_length=0) if section else []
 	return {
 		"blocks": blocks,
 		"block_source": source,
@@ -84,14 +91,31 @@ def count_for_weight(grams, section=None):
 			"warning": count_sizes.weight_warning(crop, grams) if crop else None}
 
 
+def _unit_for(orchard_block, planting_area):
+	"""(unit, block row or None): the block's Production Unit, else the planting area's (a group unit)."""
+	from upande_production.api.avocadoapi import block_row
+
+	if orchard_block:
+		b = block_row(orchard_block)
+		if not b:
+			frappe.throw(f"There is no block {orchard_block}.")
+		return b.get("unit") or orchard_block, b
+	section = avocado_model.crop_name()
+	unit = frappe.db.get_value("Production Unit", {"name": planting_area, "crop": section}, "name") if section else None
+	if not unit:
+		frappe.throw(f"{planting_area} is not a block or a group of blocks of {section or 'this crop'}.")
+	return unit, None
+
+
 @frappe.whitelist()
 @avocado_model.scoped
 def save_readings(readings, orchard_block=None, planting_area=None, week_number=None,
 				  test_date=None, notes=None, section=None):
-	"""Save one visit: several fruit sizes for one block, in one go.
+	"""Save one visit: several fruit sizes for one block (or one planting area), in one go: one Dry Matter Test.
 
 	`readings` is [{count_size, moisture}] — sizes left blank are simply not saved,
-	because a size that was not tested is not a zero.
+	because a size that was not tested is not a zero. `week_number` is kept for the
+	old form; the test's date says the week.
 	"""
 	if isinstance(readings, str):
 		import json
@@ -104,22 +128,10 @@ def save_readings(readings, orchard_block=None, planting_area=None, week_number=
 	if not (orchard_block or planting_area):
 		frappe.throw("Say which block the fruit came off, or which planting area it "
 					 "belongs to. A reading with neither cannot be used.")
-	if not cint(week_number):
-		frappe.throw("A week number is needed — it is how the maturity run is tracked.")
+	unit, block = _unit_for(orchard_block, planting_area)
+	minimum = avocado_model.dm_min_for(model, (block or {}).get("variety"))
 
-	planting_year = None
-	minimum = model["dm_min"]
-	if orchard_block:
-		try:
-			from upande_production.api.avocadoapi import block_row
-
-			b = block_row(orchard_block) or {}
-			planting_year, variety = b.get("planting_year"), b.get("variety")
-			minimum = avocado_model.dm_min_for(model, variety)
-		except Exception:
-			planting_year = None
-
-	saved, skipped = [], []
+	samples, skipped = [], []
 	for r in readings:
 		size = cint(r.get("count_size"))
 		if not size and r.get("weight_g") not in (None, ""):
@@ -137,29 +149,17 @@ def save_readings(readings, orchard_block=None, planting_area=None, week_number=
 		if not dm:
 			skipped.append({"count_size": size, "why": "not a reading we can use"})
 			continue
-		band = next((b for b in model["count_sizes"] if b[0] == size), None)
-		doc = frappe.get_doc({
-			"doctype": DOCTYPE,
-			"orchard_block": orchard_block or None,
-			"planting_area": planting_area or None,
-			"planting_year": planting_year,
-			"week_number": cint(week_number),
-			"test_date": getdate(test_date or nowdate()),
-			"fruit_count_size": size,
-			"fruit_min_g": band[1] if band else None,
-			"fruit_max_g": band[2] if band else None,
-			"moisture_pct": flt(moisture),
-			"notes": notes,
-			"source": "entered on the maturity screen",
-		}).insert(ignore_permissions=False)
-		saved.append({"name": doc.name, "count_size": size,
-					  "dry_matter_pct": flt(doc.dry_matter_pct),
-					  "ready": flt(doc.dry_matter_pct) >= minimum})
+		samples.append({"count_size": size, "dry_matter_pct": dm})
 
-	if not saved:
+	if not samples:
 		frappe.throw("Nothing to save — enter the moisture for at least one fruit size.")
-
+	doc = frappe.get_doc({
+		"doctype": DOCTYPE, "unit": unit, "test_date": getdate(test_date or nowdate()), "notes": notes,
+		"samples": [{"sample_no": i, **smp} for i, smp in enumerate(samples, start=1)],
+	}).insert(ignore_permissions=False)
 	frappe.db.commit()
+	saved = [{"name": doc.name, "count_size": smp.count_size, "dry_matter_pct": flt(smp.dry_matter_pct),
+			  "ready": flt(smp.dry_matter_pct) >= minimum} for smp in doc.samples]
 	dms = [s["dry_matter_pct"] for s in saved]
 	return {
 		"saved": saved,
@@ -183,37 +183,34 @@ def _verdict(dm, minimum, maximum):
 @frappe.whitelist()
 @avocado_model.scoped
 def recent(orchard_block=None, limit=40, section=None):
-	"""This block's own readings, newest first, with what they imply."""
+	"""This block's own visits (Dry Matter Tests), newest first, with what they imply."""
+	from upande_production.api.avocadoapi import _section_unit_codes, retired_codes
+
 	model = avocado_model.load_model()
 	minimums = _block_minimums(model)
-	filters = {"orchard_block": orchard_block} if orchard_block else {}
-	from upande_production.api.avocadoapi import _live
-
-	rows = _live(frappe.get_all(
-		DOCTYPE, filters=filters,
-		fields=["name", "orchard_block", "planting_area", "week_number", "test_date",
-				"fruit_count_size", "moisture_pct", "dry_matter_pct", "cycle_stage"],
-		order_by="test_date desc, fruit_count_size asc", limit_page_length=cint(limit) or 40,
-	), "orchard_block")
-	# Group a visit back together: one date is one trip to one block, however many
-	# sizes were dried.
-	visits = {}
-	for r in rows:
-		key = (str(r.test_date), r.orchard_block or r.planting_area, r.week_number)
-		v = visits.setdefault(key, {"test_date": str(r.test_date),
-									"where": r.orchard_block or r.planting_area,
-									"measured_on": "block" if r.orchard_block else "area",
-									"week_number": r.week_number, "stage": r.cycle_stage or None, "sizes": []})
-		v["sizes"].append({"count_size": r.fruit_count_size,
-						   "dry_matter_pct": flt(r.dry_matter_pct),
-						   "moisture_pct": flt(r.moisture_pct)})
+	codes = _section_unit_codes(model.get("crop"), leaves_only=False)
+	gone = retired_codes()
+	units = [u for u, c in codes.items() if c not in gone and (not orchard_block or c == orchard_block)]
+	groups = set(frappe.get_all("Production Unit", filters={"name": ("in", units or [""]), "is_group": 1},
+								pluck="name"))
+	tests = frappe.get_all(DOCTYPE, filters={"unit": ("in", units or [""])},
+						   fields=["name", "unit", "test_date", "stage", "avg_pct"],
+						   order_by="test_date desc, creation desc", limit_page_length=cint(limit) or 40)
+	samples = {}
+	for smp in frappe.get_all("Dry Matter Sample", filters={"parenttype": DOCTYPE,
+			"parent": ("in", [t.name for t in tests] or [""])}, fields=["parent", "count_size", "dry_matter_pct"],
+			order_by="count_size asc, idx asc", limit_page_length=0):
+		samples.setdefault(smp.parent, []).append(smp)
 	out = []
-	for v in visits.values():
-		dms = [s["dry_matter_pct"] for s in v["sizes"] if s["dry_matter_pct"]]
-		v["average_dry_matter"] = round(sum(dms) / len(dms), 1) if dms else 0
-		v["ready"] = v["average_dry_matter"] >= (minimums.get(v["where"]) or model["dm_min"])
-		out.append(v)
-	out.sort(key=lambda v: v["test_date"], reverse=True)
+	for t in tests:
+		where = codes[t.unit]
+		sizes = [{"count_size": smp.count_size, "dry_matter_pct": flt(smp.dry_matter_pct),
+				  "moisture_pct": round(100 - flt(smp.dry_matter_pct), 1)} for smp in samples.get(t.name, [])]
+		avg = round(flt(t.avg_pct), 1)
+		out.append({"test_date": str(t.test_date), "where": where,
+					"measured_on": "area" if t.unit in groups else "block",
+					"week_number": getdate(t.test_date).isocalendar()[1], "stage": t.stage or None, "sizes": sizes,
+					"average_dry_matter": avg, "ready": avg >= (minimums.get(where) or model["dm_min"])})
 	return {"visits": out, "min_pct": model["dm_min"], "max_pct": model["dm_max"]}
 
 

@@ -7,6 +7,7 @@
  "engine": "InnoDB",
  "field_order": [
   "sample_no",
+  "count_size",
   "fresh_g",
   "dry_g",
   "dish_g",
@@ -18,6 +19,14 @@
    "fieldtype": "Int",
    "label": "Sample No",
    "in_list_view": 1
+  },
+  {
+   "fieldname": "count_size",
+   "fieldtype": "Int",
+   "label": "Count size",
+   "in_list_view": 1,
+   "columns": 1,
+   "description": "The pack count size of the sampled fruit, when the crop grades by count size."
   },
   {
    "fieldname": "fresh_g",
@@ -48,7 +57,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-03 09:00:00.000000",
+ "modified": "2026-12-08 21:00:00.000000",
  "modified_by": "Administrator",
  "module": "Production",
  "name": "Dry Matter Sample",

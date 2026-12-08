@@ -10,7 +10,7 @@
 # against the crew that exists, and the weeks where those two disagree are the
 # only weeks worth a meeting.
 #
-# The picking RATE is measured, never assumed. A harvest log records the kilograms
+# The picking RATE is measured, never assumed. A harvest records the kilograms
 # and the number of pickers who took them off, so kg per picker-day is a fact
 # about that block. It is a property of the BLOCK, not the person: a heavy block
 # with big fruit fills a bin quickly and a thin, tall, gappy block does not, and
@@ -24,14 +24,13 @@ from frappe.utils import cint, flt
 
 from upande_production.api import avocado_model
 
-HARVEST_DOCTYPE = "Avocado Harvest Log"
-
 # The crate weight, the picking rate used for a block nobody has picked, the range
 # of rates that counts as one day's picking and the picking days per week are all on
 # the avocado Production Section (avocado_model.load_model()); every function here takes
 # that `model`.
 
-# Logs written by a closed Harvest Batch (crates scanned in the field) carry this client_ref.
+# A harvest a Harvest Batch posted (containers entered or scanned in the field) carries this client_ref
+# (avocadoapi.harvest_row).
 CRATE_BATCH_REF = "harvest-batch:"
 
 
@@ -217,13 +216,10 @@ def build_plan(forecast_rows, projection, windows, harvests, model, crew_availab
 
 
 def read_harvests():
-	from upande_production.api.avocadoapi import _live
+	"""The model section's picks (Production Harvests), as harvest rows (avocadoapi.harvest_row)."""
+	from upande_production.api.avocadoapi import _harvest_rows
 
-	return (_live(frappe.get_all(HARVEST_DOCTYPE,
-								 fields=["orchard_block", "harvest_date", "total_kg",
-										 "pickers_count", "bins_harvested", "client_ref"],
-								 limit_page_length=0), "orchard_block")
-			if frappe.db.exists("DocType", HARVEST_DOCTYPE) else [])
+	return _harvest_rows()
 
 
 @frappe.whitelist()

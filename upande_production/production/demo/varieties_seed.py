@@ -123,7 +123,7 @@ DEMO = {
 	# avocado flowering actuals: days before the cycle record the flowering was observed
 	"flowering_days_before_start": {"Hass": 190, "Fuerte": 130},
 	# Template fields per variety (weeks; plants per m2). `is_flowering` ones derive weeks to first harvest.
-	# Avocado dry matter stays on the Avocado Maturity Test, whose minimum is 24%, so Hass and Fuerte use 24
+	# Avocado dry matter is the Dry Matter Test against the crop's 24% export minimum, so Hass and Fuerte use 24
 	# (the avocado model reads the variety's target for each block, so 21 would move Fuerte blocks' pick dates).
 	"templates": {
 		"Hass": {"is_flowering": 1, "harvest_pattern": "Interval", "harvest_interval_weeks": 52,

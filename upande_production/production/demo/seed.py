@@ -215,19 +215,18 @@ def seed_units_and_cycles():
 	# demo-only units and take the outlines from the warehouses first.
 	real_blocks.run()
 
-	# avocado: every real block gets its master record; the bearing ones also a cycle
+	# avocado: every real block gets its block code, trees, sick trees and gaps on its unit; the bearing ones also a
+	# cycle, planted in the block's planting year (the tree model ages the trees from it)
 	for b in real_blocks.avocado_blocks():
 		u = b["name"]
-		frappe.db.set_value("Production Unit", u, {"avocado_block_code": b["code"], "plant_count": b["trees"]},
-			update_modified=False)
-		vals = {"farm": farm, "variety": b["variety"], "status": "Active", "area_ha": b["area"], "total_trees": b["trees"],
-			"live_trees": b["live"], "bearing_trees": b["bearing"], "sick_trees": b["sick"], "to_infill": b["infill"],
-			"planting_year": b["planting_year"], "trees_per_ha": DEMO["avocado"]["trees_per_ha"]}
-		if not frappe.db.exists("Avocado Yield Block", b["code"]):
-			_insert({"doctype": "Avocado Yield Block", "block_code": b["code"], **vals})
+		frappe.db.set_value("Production Unit", u, {"avocado_block_code": b["code"], "plant_count": b["trees"],
+			"sick_plants": b["sick"], "gaps_to_infill": b["infill"]}, update_modified=False)
 		if b["active"]:
-			cycle(u, "Avocado", b["item"], DEMO["avocado"]["start_ago"], "Harvesting", "Avocado Season",
+			cyc = cycle(u, "Avocado", b["item"], DEMO["avocado"]["start_ago"], "Harvesting", "Avocado Season",
 				plant_count=b["trees"], harvest_off=80)
+			if not frappe.db.get_value("Production Crop Cycle", cyc, "planting_date"):
+				frappe.db.set_value("Production Crop Cycle", cyc, "planting_date", f"{b['planting_year']}-01-01",
+					update_modified=False)
 	frappe.db.commit()
 
 	# fruits & vegetables: one cycle per real pivot block, with the previous crop's closed cycle behind it
@@ -569,8 +568,8 @@ def seed_production_data():
 		fields=["name", "unit", "item", "crop"])
 	for cy in harvest_status:
 		if cy.crop == "Avocado":
-			# One source of truth: avocado_seed mirrors the Avocado Harvest Log / forecast into
-			# Production Harvest / Crop Forecast. Nothing invented here.
+			# One source of truth: avocado_seed makes the avocado harvests and the forecast generator
+			# its Crop Forecasts. Nothing invented here.
 			continue
 		u = frappe.db.get_value("Production Unit", cy.unit, ["area_ha", "plant_count"], as_dict=True)
 		prod = product_item(cy.item)  # varieties keep their product's figures
@@ -617,7 +616,7 @@ def seed_production_data():
 	frappe.db.commit()
 
 	# buyer commitments
-	# Avocado commitments are made by avocado_seed, scaled to the mirrored forecast.
+	# Avocado commitments are made by avocado_seed, scaled to the generated forecast.
 	offers = [("Twiga Foods", "Potatoes", 45, 4000), ("Twiga Foods", "Passion Fruit", 110, 900)]
 	crop_of = {"Potatoes": "Fruits & Vegetables", "Passion Fruit": "Fruits & Vegetables"}
 	for k in range(1, 7):
@@ -632,25 +631,7 @@ def seed_production_data():
 				"price_per_uom": price, "status": "Confirmed" if k <= 3 else "Open"})
 	frappe.db.commit()
 
-	# avocado fruit counts + forecasts
-	sampled = DEMO["avocado"]["sampled"]
-	for b in [b for b in real_blocks.active_avocado() if b["name"] in sampled]:
-		code = b["code"]
-		for i in range(2):
-			d = td - timedelta(days=14 * (i + 1))
-			# dates move daily: count this seed's own (no client_ref; avocado_seed's counts have one)
-			if frappe.db.count("Avocado Fruit Count", {"orchard_block": code, "client_ref": ("is", "not set")}) >= 2:
-				break
-			r = _rng(f"afc:{code}:{i}")
-			fpt, wt = round(r.uniform(65, 95), 1), round(r.uniform(190, 240))
-			_insert({"doctype": "Avocado Fruit Count", "naming_series": "AFC-.YYYY.-.####", "orchard_block": code,
-				"count_date": d, "trees_counted": 40, "fruit_per_tree": fpt, "avg_fruit_weight_g": wt,
-				"drop_pct": 8, "est_kg_per_tree": round(fpt * wt / 1000, 1), "est_block_kg": round(fpt * wt / 1000 * b["bearing"]),
-				"bearing_trees": b["bearing"]})
-		if not frappe.db.exists("Avocado Production Forecast", {"orchard_block": code, "season": mon.year}):
-			_insert({"doctype": "Avocado Production Forecast", "naming_series": "APF-.YYYY.-.####", "orchard_block": code,
-				"season": mon.year, "crop": "Whole Season", "entry_date": td, "expected_kg": b["bearing"] * 60, "price_per_kg": 120})
-	frappe.db.commit()
+	# avocado fruit counts and typed forecasts: avocado_seed (Yield Samples, Manual Crop Forecasts)
 
 
 def seed_journals():

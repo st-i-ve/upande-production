@@ -11,11 +11,10 @@ A Harvest Batch (submittable) carries either. Submitting it, in the same transac
 * a Stock Entry of type "Harvesting" (Material Receipt) in the crop's harvest unit at the *estimate*:
   containers x content per container (or the weighed quantity), into the harvest warehouse, on the
   block's cost centre;
-* a Production Harvest for the block (the generic harvest record: Overview, Forecast, Block Costs);
+* a Production Harvest for the block (the generic harvest record: Overview, Forecast, Block Costs, and the tree
+  model's pages), with the pickers and the containers of the batch;
 * Casual Labour Work drafts per picker, with built-in labour only (qty = containers in the container's unit, or the
   weighed quantity in the harvest unit; Pending approval);
-* for a crop with the tree yield model, an Avocado Harvest Log row (the tree-model pages still read that
-  doctype; to be retired once they read Production Harvest);
 * and, with a post-harvest app, its own packhouse linking (on_harvest_batch_submit).
 
 The crate names (crate_count, avg_kg_per_crate, harvests_in_crates ...) are kept for the mobile app and old
@@ -35,7 +34,7 @@ from upande_production.production.logic.settings import get_company
 
 OPEN_STATUSES = ("Filling", "Full")
 STOCK_ENTRY_TYPE = "Harvesting"
-BATCH_LOG_PREFIX = "harvest-batch:"  # client_ref of the Avocado Harvest Log a batch writes
+BATCH_LOG_PREFIX = "harvest-batch:"  # how the tree model's labour maths marks a harvest a batch posted
 
 
 # ---------------------------------------------------------------- masters
@@ -458,47 +457,19 @@ def _what(doc) -> str:
 	return f"{n} {containers.label(doc.container, n)}"
 
 
-def _uses_tree_model(doc) -> bool:
-	from upande_production.production.logic import crop_properties as cp
-
-	return cp.has_property(doc.crop, "tree_yield_model", doc.field_crop or None, doc.sub_crop or None)
-
-
-def _avocado_log(doc, pickers: int):
-	"""The tree-model pages still read Avocado Harvest Log, so a batch of a crop with the tree yield model on a
-	block with a block code writes one row (estimated kg). The generic record is the Production Harvest; this row
-	goes once those pages read it. pickers_count is held inside the plausible kg-per-picker-day band so the row is
-	not thrown out as a data problem: a batch is part of a day, not a picker-day."""
-	code, section = frappe.db.get_value("Production Unit", doc.unit, ["avocado_block_code", "crop"]) or (None, None)
-	if not code or not frappe.db.exists("Avocado Yield Block", code) or not _uses_tree_model(doc):
-		return None
-	from upande_production.api.avocado_model import load_model, with_model
-	lo, hi = load_model(with_model(doc.crop or section))["plausible_rate"]
-	kg = flt(doc.estimated_kg)
-	n = max(int(kg // hi) + (1 if kg % hi else 0), min(max(pickers, 1), max(int(kg // lo), 1)))
-	log = frappe.get_doc({
-		"doctype": "Avocado Harvest Log", "naming_series": "AHL-.YYYY.-.####", "harvest_date": doc.harvest_date,
-		"orchard_block": code, "farm": doc.farm, "variety": doc.item, "total_kg": kg, "pickers_count": n,
-		"bins_harvested": doc.crate_count, "status": "Batched (estimated)",
-		"client_ref": BATCH_LOG_PREFIX + doc.name,
-		"notes": f"Estimated from {_what(doc)} x {flt(doc.avg_kg_per_crate):g} {doc.uom or 'kg'} ({doc.name}).",
-	})
-	log.insert(ignore_permissions=True)
-	return log.name
-
-
 def post_batch(doc):
-	"""on_submit: stock entry, production harvest, picker work drafts, tree-model log, containers -> Batched."""
+	"""on_submit: stock entry, production harvest, picker work drafts, containers -> Batched."""
 	company = frappe.db.get_value("Production Unit", doc.unit, "company") or get_company()
 	se = _stock_entry(doc, company)
+	per_picker = picker_work(doc.crates, bool(doc.container))
 	harvest = frappe.get_doc({
 		"doctype": "Production Harvest", "harvest_date": doc.harvest_date, "unit": doc.unit, "crop": doc.crop,
 		"cycle": doc.cycle, "field_crop": doc.field_crop, "sub_crop": doc.sub_crop, "item": doc.item, "qty": doc.estimated_kg, "uom": doc.uom or "Kg",
 		"harvest_batch": doc.name, "stock_entry": se.name,
+		"pickers": len(per_picker) or None, "containers": cint(doc.crate_count) if doc.container else None,
 	})
 	harvest.insert(ignore_permissions=True)
 
-	per_picker = picker_work(doc.crates, bool(doc.container))
 	# the work unit is the container (Crate, Bucket, Bunch ...), or the harvest unit for a weighed harvest
 	work_uom = doc.container or doc.uom or "Kg"
 	op = harvest_operation(doc.crop, work_uom)
@@ -510,12 +481,10 @@ def post_batch(doc):
 			"harvest_batch": doc.name,
 		}).insert(ignore_permissions=True)
 
-	log = _avocado_log(doc, len(per_picker))
 	for r in doc.crates:
 		if r.crate_scan:
 			frappe.db.set_value("Harvest Crate Scan", r.crate_scan, {"status": "Batched", "batch_id_ref": doc.name})
-	doc.db_set({"stock_entry": se.name, "production_harvest": harvest.name, "avocado_harvest_log": log},
-		update_modified=False)
+	doc.db_set({"stock_entry": se.name, "production_harvest": harvest.name}, update_modified=False)
 	post_harvest.notify("submit", doc)  # the post-harvest app links the batch to its packhouse records
 
 
@@ -548,12 +517,10 @@ def reverse_batch(doc):
 			se.cancel()
 		finally:
 			doc.db_set("stock_entry", se.name, update_modified=False)
-	harvest, log = doc.production_harvest, doc.avocado_harvest_log
-	doc.db_set({"production_harvest": None, "avocado_harvest_log": None}, update_modified=False)
+	harvest = doc.production_harvest
+	doc.db_set({"production_harvest": None}, update_modified=False)
 	if harvest and frappe.db.exists("Production Harvest", harvest):
 		frappe.delete_doc("Production Harvest", harvest, force=True, ignore_permissions=True)
-	if log and frappe.db.exists("Avocado Harvest Log", log):
-		frappe.delete_doc("Avocado Harvest Log", log, force=True, ignore_permissions=True)
 	for name in frappe.get_all("Casual Labour Work", filters={"harvest_batch": doc.name, "docstatus": 0}, pluck="name"):
 		frappe.delete_doc("Casual Labour Work", name, force=True, ignore_permissions=True)
 	for r in doc.crates:  # the crates are open again, back with their team

@@ -1,7 +1,7 @@
 import frappe
 
 from upande_production.api import avocado_model
-from upande_production.api.avocadoapi import _read_blocks, is_on_year, primary_variety
+from upande_production.api.avocadoapi import _history, _read_blocks, is_on_year, primary_variety
 
 
 def get_context(context):
@@ -23,9 +23,9 @@ def get_context(context):
 @frappe.whitelist()
 @avocado_model.scoped
 def get_years(section=None):
-	"""Kilograms actually delivered, per season, from the harvest history.
+	"""Kilograms actually delivered, per season, from the harvest history (the section's Production Harvests).
 
-	Only what the doctype holds — no gap filling, no smoothing. A season the
+	Only what the records hold — no gap filling, no smoothing. A season the
 	estate has no rows for simply is not in the list, because a missing season
 	and a bad season look identical once you draw a zero bar for both.
 
@@ -35,22 +35,20 @@ def get_years(section=None):
 	"""
 	model = avocado_model.load_model()
 	primary = primary_variety(_read_blocks()[0], model)
-	rows = frappe.db.sql(
-		"""select year, sum(kg_harvested) as kg, count(distinct block_code) as blocks
-		   from `tabAvocado Yield History`
-		   where ifnull(year, 0) > 0
-		   group by year order by year""",
-		as_dict=True,
-	)
+	years = {}
+	for h in _history():
+		y = years.setdefault(int(h["year"]), {"kg": 0.0, "blocks": set()})
+		y["kg"] += float(h["kg_harvested"] or 0)
+		y["blocks"].add(h["block_code"])
 	return {
 		"rows": [
 			{
-				"year": int(r.year),
-				"kg": round(float(r.kg or 0), 0),
-				"blocks": int(r.blocks or 0),
-				"on_year": is_on_year(r.year, primary),
+				"year": year,
+				"kg": round(y["kg"], 0),
+				"blocks": len(y["blocks"]),
+				"on_year": is_on_year(year, primary),
 			}
-			for r in rows
+			for year, y in sorted(years.items())
 		],
-		"source": "Avocado Yield History",
+		"source": "Production Harvest",
 	}
