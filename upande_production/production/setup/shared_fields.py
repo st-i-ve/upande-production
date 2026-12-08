@@ -10,9 +10,10 @@ customisation at install). So:
 * Stock Entry and Stock Entry Detail: the roses harvest / grading fields are declared here and written with
   validation off, the pattern stock_entry_fields.py and silage_fields.py follow.
 * Fields and connections that point at another app's doctype (Block from upande_propagation, Crop Material
-  Stage, Summer Flower Market Demand, Summer Flower Motherstock Batch, Bucket QR Code, ...) are made only when
+  Stage, Summer Flower Market Demand, Summer Flower Motherstock Batch, ...) are made only when
   the doctype they point at, and the doctype they sit on, both exist. Installing that app later and migrating
-  adds them.
+  adds them. Stock Entry's Bucket Id (custom_bucket_id -> Bucket QR Code) is the post-harvest app's field now
+  (docs/post-harvest-handover.md): production no longer makes it, and a site that has it keeps it.
 * Bed.status / Bed.plant_count, the bed ledger mirror (Bed belongs to upande_core).
 
 Runs after install (after_sync, once fixtures and customisations are in) and on every migrate. Idempotent;
@@ -64,9 +65,6 @@ STOCK_ENTRY_FIELDS = {
 
 # (doctype the field sits on, doctype it points at, field). Made only where both exist.
 LINKED_FIELDS = [
-	("Stock Entry", "Bucket QR Code",
-	 {"fieldname": "custom_bucket_id", "fieldtype": "Link", "insert_after": "custom_greenhouse", "label": "Bucket Id",
-	  "options": "Bucket QR Code", "search_index": 1}),
 	("Bed", "Block",
 	 {"fieldname": "custom_block", "fieldtype": "Link", "insert_after": "custom_summer_flowers_section", "label": "Block",
 	  "options": "Block", "module": MODULE,
@@ -138,8 +136,8 @@ def ensure_stock_entry_fields():
 	if not _doctype_exists("Stock Entry"):
 		return
 	fields = {dt: [dict(f) for f in rows] for dt, rows in STOCK_ENTRY_FIELDS.items()}
-	if not _doctype_exists("Bucket QR Code"):
-		# no bucket field on this site (LINKED_FIELDS): the harvester follows the greenhouse instead
+	if not _has_column("Stock Entry", "custom_bucket_id"):
+		# no bucket field on this site (the post-harvest app's): the harvester follows the greenhouse instead
 		for f in fields["Stock Entry"]:
 			if f["insert_after"] == "custom_bucket_id":
 				f["insert_after"] = "custom_greenhouse"

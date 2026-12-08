@@ -1,7 +1,7 @@
 import { StageChip } from "@/components/varieties/StageChip";
 import { cropLabel, hasFieldCrops } from "@/lib/field-crops";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ChevronDown, ChevronRight, Plus, TriangleAlert } from "lucide-react";
+import { ChevronDown, ChevronRight, Plus, Scale, TriangleAlert } from "lucide-react";
 import { ClearFiltersPill } from "@/components/ClearFiltersPill";
 import { FilterSelect } from "@/components/FilterSelect";
 import { KpiCard, KpiGrid } from "@/components/KpiCard";
@@ -19,6 +19,8 @@ import { AddCycleDialog } from "@/components/cycles/AddCycleDialog";
 import { MergeUnitsDialog } from "@/components/blocks/MergeUnitsDialog";
 import { SplitUnitDialog } from "@/components/blocks/SplitUnitDialog";
 import { UnitDrawer } from "@/components/blocks/UnitDrawer";
+import { HarvestsPanel } from "@/components/harvest/HarvestsPanel";
+import { RecordHarvestDialog } from "@/components/harvest/RecordHarvestDialog";
 import { BODY_ROW, TD, TDR, TH, THEAD_ROW, THR } from "@/components/blocks/tableStyles";
 import { Panel } from "@/components/overview/Panel";
 import { LeafEmpty } from "@/components/LeafArt";
@@ -99,6 +101,9 @@ export function Blocks() {
   const [clearing, setClearing] = useState<string | null>(null);
   const [changing, setChanging] = useState<{ unit: string; kind: "split" | "merge" } | null>(null);
   const [adding, setAdding] = useState<{ unit?: string } | null>(null);
+  // Record harvest (data entry): from the toolbar (any block) or from a block's drawer (that block).
+  const [harvesting, setHarvesting] = useState<{ unit?: string } | null>(null);
+  const [harvestsKey, setHarvestsKey] = useState(0);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -205,6 +210,12 @@ export function Blocks() {
         }}
       />
       <RefreshButton onClick={load} loading={loading} label={`the ${plural.toLowerCase()}`} />
+      {usesCycles && (
+        <ToolbarButton onClick={() => setHarvesting({})}>
+          <Scale className="h-4 w-4" />
+          Record harvest
+        </ToolbarButton>
+      )}
       {addable && (
         <ToolbarButton onClick={() => setAdding({})}>
           <Plus className="h-4 w-4" />
@@ -430,6 +441,11 @@ export function Blocks() {
           onAddCycle={addable ? () => { setAdding({ unit: open }); setOpen(null); } : undefined}
           onSplit={canManageCycles(crop) ? () => { setChanging({ unit: open, kind: "split" }); setOpen(null); } : undefined}
           onMerge={canManageCycles(crop) ? () => { setChanging({ unit: open, kind: "merge" }); setOpen(null); } : undefined}
+          onRecordHarvest={
+            usesCycles && !(units ?? []).find((x) => x.name === open)?.is_group && !!(units ?? []).find((x) => x.name === open)?.current_cycle
+              ? () => { setHarvesting({ unit: open }); setOpen(null); }
+              : undefined
+          }
           onClose={() => setOpen(null)}
         />
       )}
@@ -439,6 +455,19 @@ export function Blocks() {
       )}
       {changing?.kind === "merge" && (
         <MergeUnitsDialog unit={changing.unit} unitLabel={crop.unit_label} isManager={!!crop.boot.is_manager} onClose={() => setChanging(null)} onDone={() => void load()} />
+      )}
+      {usesCycles && <HarvestsPanel key={harvestsKey} className="mt-4" crop={crop.name} />}
+
+      {harvesting && (
+        <RecordHarvestDialog
+          crop={crop.name}
+          defaultBlock={harvesting.unit}
+          onClose={() => setHarvesting(null)}
+          onSaved={() => {
+            setHarvestsKey((k) => k + 1);
+            void load();
+          }}
+        />
       )}
 
       {clearing && <ClearBlockDialog unit={clearing} isManager={!!crop.boot.is_manager} onClose={() => setClearing(null)} onDone={() => void load()} />}

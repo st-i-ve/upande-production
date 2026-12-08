@@ -4,6 +4,7 @@
 # install-app marks every entry here as done without running it: install.py runs the ones an install needs.
 upande_production.patches.take_over_from_upande_agriculture
 upande_production.patches.take_over_from_upande_summer_flowers
+upande_production.patches.move_out_post_harvest_doctypes
 
 [post_model_sync]
 # Patches added in this section will be executed after doctypes are migrated
@@ -15,3 +16,4 @@ upande_production.patches.cycle_type_season
 upande_production.patches.harvest_containers
 upande_production.patches.forecast_method_defaults
 upande_production.patches.lock_manual_forecasts
+upande_production.patches.harvest_batch_entry_mode

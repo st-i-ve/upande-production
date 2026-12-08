@@ -26,7 +26,9 @@ DOCTYPES = [
 	"Crop Cycle", "Crop Cycle Bed", "Crop Cycle Uproot", "Crop Cycle Variety",
 	"Crop Protocol", "Crop Protocol Flush", "Crop Protocol Grade Mix", "Crop Protocol Growth Stage",
 	"Crop Protocol Length Distribution",
-	"Cut Stage", "Bucket Reuse Anomaly", "Scan Location Mapping", "Scan Location Mapping Items",
+	# Bucket Reuse Anomaly and Scan Location Mapping (+ Items) are the post-harvest app's: never taken over here
+	# (move_out_post_harvest_doctypes leaves them custom in the "Post Harvest" module, data kept)
+	"Cut Stage",
 	"Production Plan Form", "Production Plan Task", "Production Plan Variety",
 	"Irrigation Plan Task", "Crop Protection Plan Task",
 	"Agriculture Settings",

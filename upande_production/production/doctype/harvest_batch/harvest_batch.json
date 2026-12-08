@@ -17,6 +17,7 @@
   "farm",
   "cycle",
   "status",
+  "entry_mode",
   "section_weight",
   "item",
   "container",
@@ -52,9 +53,9 @@
    "fieldtype": "Link",
    "label": "Team",
    "options": "Harvest Team",
-   "reqd": 1,
    "in_list_view": 1,
-   "in_standard_filter": 1
+   "in_standard_filter": 1,
+   "description": "Optional: the team that picked. Entered containers or weight with no picker are shared over its members."
   },
   {
    "fieldname": "team_number",
@@ -127,6 +128,16 @@
    "read_only": 1,
    "in_list_view": 1,
    "in_standard_filter": 1
+  },
+  {
+   "fieldname": "entry_mode",
+   "fieldtype": "Select",
+   "label": "Recorded By",
+   "options": "Entry\nScan",
+   "default": "Entry",
+   "read_only": 1,
+   "in_standard_filter": 1,
+   "description": "Entry: containers or weight entered on the phone or desk. Scan: containers scanned (needs the post-harvest module)."
   },
   {
    "fieldname": "section_weight",
@@ -264,7 +275,7 @@
  ],
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-12-08 09:00:00.000000",
+ "modified": "2026-12-08 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Production",
  "name": "Harvest Batch",

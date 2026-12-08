@@ -54,6 +54,7 @@ export function UnitDrawer({
   onClear,
   onSplit,
   onMerge,
+  onRecordHarvest,
   onClose,
 }: {
   name: string;
@@ -75,6 +76,8 @@ export function UnitDrawer({
   onSplit?: () => void;
   /** Opens the Merge dialog. */
   onMerge?: () => void;
+  /** Opens the Record harvest dialog for this block (blocks with a running cycle). */
+  onRecordHarvest?: () => void;
   onClose: () => void;
 }) {
   const toast = useToast();
@@ -126,6 +129,11 @@ export function UnitDrawer({
               <>
                 <span>{u.parent ? `${u.unit_type} in ${u.parent}` : u.unit_type}</span>
                 <StatusPill status={u.status} clearedOn={u.cleared_on as string | null | undefined} />
+                {onRecordHarvest && (
+                  <Button size="sm" onClick={onRecordHarvest}>
+                    Record harvest
+                  </Button>
+                )}
                 {onClear && (
                   <Button size="sm" variant="outline" onClick={onClear}>
                     Clear block

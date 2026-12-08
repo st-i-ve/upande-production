@@ -1,13 +1,13 @@
-"""Idempotent demo data for harvesting (crates -> Harvest Batch -> Harvesting stock entry).
+"""Idempotent demo data for harvesting (entered containers -> Harvest Batch -> Harvesting stock entry).
 
 bench --site mutara.local execute upande_production.production.demo.harvest_seed.run
 
 Sets up the harvest warehouse, the crate crops' average crate weights, 400 numbered crates
 (C-0001..C-0400, the QR ids), two harvest teams (leaders from the Production Supervisors, pickers from
-the Casual Labourers), then scans and closes a few batches today: PH1-B1 (two batches, one
-crate load still open) and two fruit & vegetable blocks. Closing a batch posts its Harvesting stock
-entry, Production Harvest, picker work drafts and, on PH1-B1, an Avocado Harvest Log row. Run after
-avocado_seed (all.py does).
+the Casual Labourers), then enters a few harvests today (crates per picker): PH1-B1 (two batches) and two
+fruit & vegetable blocks. Each posts its Harvesting stock entry, Production Harvest, picker work drafts and, on
+PH1-B1, an Avocado Harvest Log row. With a post-harvest app installed the crates are scanned and closed instead
+(and one crate load stays open). Run after avocado_seed (all.py does).
 """
 
 import frappe
@@ -15,7 +15,7 @@ from frappe.utils import today
 
 from upande_production.mobile import harvest as api
 from upande_production.production.demo.config import DEMO as BASE
-from upande_production.production.logic import harvest as H
+from upande_production.production.logic import harvest as H, post_harvest
 
 CRATES = 400
 PREFIX = "C"
@@ -118,14 +118,22 @@ def _free_crates(n: int) -> list[str]:
 
 
 def seed_batches(teams: dict) -> int:
-	"""Scan crates picker by picker, then close each batch. Skipped once the seeded batches exist (on
-	any day: the batch date is today, so a date key would add a new set of batches every day)."""
+	"""Enter each batch (its crates shared over the team's pickers), or with a post-harvest app scan the crates picker
+	by picker and close them. Skipped once the seeded batches exist (on any day: the batch date is today, so a date
+	key would add a new set of batches every day)."""
 	made = 0
 	if frappe.db.exists("Harvest Batch", {"team": ("in", list(teams.values())), "docstatus": 1}):
 		return 0
+	scanning = post_harvest.installed()
 	for number, unit, crates, close in BATCHES:
 		team = teams.get(number)
 		if not team or not frappe.db.exists("Production Unit", unit):
+			continue
+		if not scanning:
+			if close:
+				res = api.record_harvest_entry(block=unit, team_id=number, containers=crates)
+				assert not res.get("error"), res
+				made += 1
 			continue
 		members = frappe.get_all("Harvest Team Member", filters={"parent": team}, pluck="employee", order_by="idx asc")
 		ids = _free_crates(crates)

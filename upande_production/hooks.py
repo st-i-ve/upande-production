@@ -269,7 +269,6 @@ scheduler_events = {
 	"daily": [
 		"upande_production.production.logic.stages.refresh_all_open",
 		"upande_production.production.logic.cycle_chain.refresh_flags_all",
-		"upande_production.scheduled.release_stale_buckets",
 		"upande_production.scheduled.rollup_plan_tasks",
 	],
 }
@@ -299,8 +298,7 @@ override_whitelisted_methods = {
 	"upande_agriculture.farm_map.weather_now": "upande_production.farm_map.weather_now",
 }
 MOBILE_ENDPOINTS = (
-	"createGradingStockEntry", "createHarvestStockEntry", "fetchBucketContents", "getBucketStatus",
-	"amendHarvestEntry", "getGreenhouseData", "productionCreateCropCycle", "productionGetGreenhouseSpec",
+	"getGreenhouseData", "productionCreateCropCycle", "productionGetGreenhouseSpec",
 	"productionGetPlanForm", "productionHarvestReport", "productionGreenhouseVarietyBreakdown",
 	"productionListCropCycles", "productionListFarms", "productionListGreenhouseSpecs",
 	"productionListGreenhouses", "productionListPlanForms", "productionListRejectionReasons",
@@ -311,15 +309,30 @@ MOBILE_ENDPOINTS = (
 	"productionListFieldRejects", "productionListGrowerCandidates",
 )
 # Not overridden, so a site that still runs upande_agriculture keeps its own: the projection / forecast
-# endpoints (getProductionProjection, updateRevisedForecast, getWeekForecast: upande_crop_material_planning),
-# seedling requests and propagation (upande_propagation), sea freight orders (productionListSeaFreightOrders,
-# productionMarkSeaFreightDone, productionListUnderHarvestReasons) and the greenhouse audits
-# (productionListAudits, productionGetAudit, productionSaveAudit): packhouse / quality.
+# endpoints (getProductionProjection, updateRevisedForecast: upande_crop_material_planning) and seedling requests
+# and propagation (upande_propagation).
 override_whitelisted_methods.update({
 	f"upande_agriculture.mobile.api.{name}": f"upande_production.mobile.crop_production.{name}"
 	for name in MOBILE_ENDPOINTS
 })
 del MOBILE_ENDPOINTS
+# The week's expected harvest from production's Crop Forecast (the roses app's forecast screen).
+override_whitelisted_methods["upande_agriculture.mobile.api.getWeekForecast"] = (
+	"upande_production.mobile.week_forecast.getWeekForecast")
+# Owned by the post-harvest (packhouse) app: bucket scanning, sea freight orders, greenhouse audits. Production keeps
+# none of their code; the old paths forward to the post-harvest app (hook production_post_harvest), else to
+# upande_agriculture while it still runs, else answer a clear error (mobile/post_harvest_paths.py). The names are
+# production/logic/post_harvest.py LEGACY_ENDPOINTS.
+POST_HARVEST_ENDPOINTS = (
+	"createHarvestStockEntry", "createGradingStockEntry", "fetchBucketContents", "getBucketStatus", "amendHarvestEntry",
+	"productionListSeaFreightOrders", "productionMarkSeaFreightDone", "productionListUnderHarvestReasons",
+	"productionListAudits", "productionGetAudit", "productionSaveAudit",
+)
+override_whitelisted_methods.update({
+	f"upande_agriculture.mobile.api.{name}": f"upande_production.mobile.post_harvest_paths.{name}"
+	for name in POST_HARVEST_ENDPOINTS
+})
+del POST_HARVEST_ENDPOINTS
 
 # scheduler_events = {
 # 	"all": [
