@@ -113,7 +113,7 @@ export function Supervisors() {
     image: p.image,
     inactive: !p.active,
     keywords: `${p.farm ?? ""} ${p.phone ?? ""}`,
-    sub: [p.farm || crop.name, `${p.blocks} ${p.blocks === 1 ? "block" : "blocks"}${p.activities ? `, ${p.activities} ${p.activities === 1 ? "activity" : "activities"}` : ""}`, p.overseer ? "Overseer" : null, p.active ? null : "Inactive"]
+    sub: [p.farm || crop.name, `${p.blocks} ${p.blocks === 1 ? "unit" : "units"}${p.activities ? `, ${p.activities} ${p.activities === 1 ? "activity" : "activities"}` : ""}`, p.overseer ? "Overseer" : null, p.active ? null : "Inactive"]
       .filter(Boolean)
       .join(" · "),
     figure: p.metrics.on_time_pct == null ? undefined : `${fmt(p.metrics.on_time_pct)}%`,
@@ -235,7 +235,7 @@ export function Supervisors() {
                     description={`Median of the ${shown.filter((p) => p.active && p.metrics.assigned).length} active supervisors with tasks in the period.`}
                   />
                   <FlagsCard flags={selected.flags} description="Overdue work, labour waiting on their check, open tasks with no progress." />
-                  <ShareBars title="Where they worked" description="Share of their tasks by block." rows={selected.where} icon={MapPinned} empty="No tasks in this period." />
+                  <ShareBars title="Where they worked" description="Share of their tasks by unit." rows={selected.where} icon={MapPinned} empty="No tasks in this period." />
                   <WeekStrip
                     weeks={data.weeks}
                     description="Tasks done and progress logs per week."
@@ -255,7 +255,7 @@ export function Supervisors() {
                     facts={[
                       { label: "Farm", value: selected.farm || "—" },
                       { label: "Phone", value: selected.phone || "—" },
-                      { label: "This week", value: `${selected.blocks} ${selected.blocks === 1 ? "block" : "blocks"}` },
+                      { label: "This week", value: `${selected.blocks} ${selected.blocks === 1 ? "unit" : "units"}` },
                       { label: "Crew", value: String(selected.crew) },
                     ]}
                   />

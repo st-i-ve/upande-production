@@ -90,7 +90,7 @@ export function viewLabel(
     case "outlook":
       return "Season Outlook";
     case "block-forecast":
-      return "Block Forecast";
+      return `${UNIT} Forecast`;
     case "harvest-calendar":
       return "Harvest Calendar";
     case "picking-plan":
@@ -102,7 +102,7 @@ export function viewLabel(
     case "dry-matter-tests":
       return "Dry Matter Tests";
     case "irrigation":
-      return "Pivot Irrigation";
+      return "Irrigation";
     case "grading":
       return "Harvest Grading";
     case "protocols":

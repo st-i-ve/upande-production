@@ -247,7 +247,7 @@ export function EstimateCard({ e }: { e: EstimateVsDelivered }) {
     <SectionCard
       testId="forecast-estimate"
       title="Estimate vs delivered"
-      description="What the estate said each block would give, next to what it delivered. Only blocks carrying both an estimate and a harvest are scored."
+      description="What the estate said each unit would give, next to what it delivered. Only units carrying both an estimate and a harvest are scored."
     >
       {none ? (
         <EmptyNote>
@@ -257,24 +257,24 @@ export function EstimateCard({ e }: { e: EstimateVsDelivered }) {
               Estimate <b>{tonnes(e.estimated_kg)}</b> across <b>{e.blocks_estimated}</b> {e.blocks_estimated === 1 ? "block" : "blocks"}.
             </>
           ) : (
-            "No block carries a season estimate either."
+            "No unit carries a season estimate either."
           )}
         </EmptyNote>
       ) : (
         <div className="flex flex-col gap-5">
           <FigRow>
-            <Fig label="Delivered" value={tonnes(e.delivered_kg)} hint={`${qty(e.delivered_kg)} kg over ${e.blocks_delivered} ${e.blocks_delivered === 1 ? "block" : "blocks"} · ${e.season} ${e.crop}`} />
+            <Fig label="Delivered" value={tonnes(e.delivered_kg)} hint={`${qty(e.delivered_kg)} kg over ${e.blocks_delivered} ${e.blocks_delivered === 1 ? "unit" : "units"} · ${e.season} ${e.crop}`} />
             <Fig
               label="Against estimate"
               value={signedTonnes(e.diff_kg ?? 0)}
               tone={(e.diff_kg ?? 0) >= 0 ? "good" : "bad"}
               hint={`${(e.diff_kg ?? 0) >= 0 ? "more than estimated" : "short of estimate"}${e.diff_pct != null ? ` · ${pct1(Math.abs(e.diff_pct))}` : ""}`}
             />
-            <Fig label="Performance" value={pct1(e.performance_pct)} hint={`estimate was ${tonnes(e.estimated_kg)} over ${e.blocks_estimated} ${e.blocks_estimated === 1 ? "block" : "blocks"}`} />
-            {e.best && <Fig label="Best block" value={e.best.block} tone="good" hint={`${pct1(e.best.pct_of_estimate)} of its estimate${e.best.farm ? ` · ${e.best.farm}` : ""}`} />}
+            <Fig label="Performance" value={pct1(e.performance_pct)} hint={`estimate was ${tonnes(e.estimated_kg)} over ${e.blocks_estimated} ${e.blocks_estimated === 1 ? "unit" : "units"}`} />
+            {e.best && <Fig label="Best unit" value={e.best.block} tone="good" hint={`${pct1(e.best.pct_of_estimate)} of its estimate${e.best.farm ? ` · ${e.best.farm}` : ""}`} />}
             {e.weakest && (
               <Fig
-                label="Weakest block"
+                label="Weakest unit"
                 value={e.weakest.block}
                 tone={(e.weakest.pct_of_estimate ?? 100) < 100 ? "bad" : undefined}
                 hint={`${pct1(e.weakest.pct_of_estimate)} of its estimate${e.weakest.farm ? ` · ${e.weakest.farm}` : ""}`}
@@ -287,7 +287,7 @@ export function EstimateCard({ e }: { e: EstimateVsDelivered }) {
               <table className="w-full text-[13px]">
                 <thead>
                   <tr className={THEAD_ROW}>
-                    <th className={TH}>Block</th>
+                    <th className={TH}>Unit</th>
                     <th className={THR}>Estimate</th>
                     <th className={THR}>Delivered</th>
                     <th className={TH}>Of estimate</th>
@@ -311,7 +311,7 @@ export function EstimateCard({ e }: { e: EstimateVsDelivered }) {
               </table>
             </div>
           )}
-          <p className="text-[13px] text-[var(--sd-muted)]" title="Either the fruit was never picked, or the harvest went in under another block">
+          <p className="text-[13px] text-[var(--sd-muted)]" title="Either the fruit was never picked, or the harvest went in under another unit">
             {e.waiting.length ? (
               <>
                 <b>Estimated but never harvested: {e.waiting.length} {e.waiting.length === 1 ? "block" : "blocks"}.</b>{" "}
@@ -319,7 +319,7 @@ export function EstimateCard({ e }: { e: EstimateVsDelivered }) {
                 {e.waiting.length > 8 ? ` and ${e.waiting.length - 8} more` : ""}
               </>
             ) : e.basis === "block" ? (
-              "Every block with an estimate has a harvest against it."
+              "Every unit with an estimate has a harvest against it."
             ) : (
               <>
                 <b>These are whole-estate totals.</b> No block can be scored.
@@ -340,17 +340,17 @@ export function PlantingYearCard({ rows }: { rows: PlantingYearRow[] }) {
     <SectionCard
       testId="forecast-years"
       title="By planting year"
-      description="The same comparison grouped by planting year. Young blocks and old blocks miss their estimate for different reasons."
+      description="The same comparison grouped by planting year. Young units and old units miss their estimate for different reasons."
     >
       {!withHarvest.length ? (
-        <EmptyNote>Nothing to group — no harvest has been recorded against a block estimate.</EmptyNote>
+        <EmptyNote>Nothing to group — no harvest has been recorded against a unit estimate.</EmptyNote>
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-[13px]">
             <thead>
               <tr className={THEAD_ROW}>
                 <th className={TH}>Planted</th>
-                <th className={THR}>Blocks picked</th>
+                <th className={THR}>Units picked</th>
                 <th className={THR}>Estimate</th>
                 <th className={THR}>Delivered</th>
                 <th className={THR}>Of estimate</th>

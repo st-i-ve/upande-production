@@ -46,8 +46,8 @@ export function RunningCycles({
   const area = running.reduce((t, c) => t + (c.area_ha || 0), 0);
   const trees = running.reduce((t, c) => t + (c.plant_count || 0), 0);
   const warnings: string[] = [];
-  if (blockArea && area > blockArea * 1.0001) warnings.push(`Running cycles cover ${ha(area)} ha, more than the block's ${ha(blockArea)} ha.`);
-  if (blockTrees && trees > blockTrees) warnings.push(`Running cycles hold ${qty(trees)} trees, more than the block's ${qty(blockTrees)}.`);
+  if (blockArea && area > blockArea * 1.0001) warnings.push(`Running cycles cover ${ha(area)} ha, more than the unit's ${ha(blockArea)} ha.`);
+  if (blockTrees && trees > blockTrees) warnings.push(`Running cycles hold ${qty(trees)} trees, more than the unit's ${qty(blockTrees)}.`);
   return (
     <div className="flex flex-col gap-2" data-testid="running-cycles">
       {warnings.map((w) => (

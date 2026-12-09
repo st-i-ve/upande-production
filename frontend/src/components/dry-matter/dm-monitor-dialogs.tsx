@@ -249,7 +249,7 @@ export function TagFruitDialog({
   const taken = monitor.tags.some((t) => t.unit === unit && t.tree_label === tree.trim() && t.fruit_tag === fruit.trim());
   const ev = evaluate(d, monitor.target_pct);
   const problems = [
-    ...(!unit ? ["Choose the block."] : []),
+    ...(!unit ? ["Choose the unit."] : []),
     ...(!tree.trim() ? ["Name the tree, e.g. R12-T7."] : []),
     ...(!fruit.trim() ? ["Give the fruit its tag number."] : []),
     ...(taken ? [`Fruit ${fruit.trim()} on ${tree.trim()} is already tagged.`] : []),
@@ -284,13 +284,13 @@ export function TagFruitDialog({
       <DialogContent className="max-w-4xl" aria-describedby="dmt-desc">
         <DialogHeader>
           <DialogTitle>Tag a fruit</DialogTitle>
-          <DialogDescription id="dmt-desc">Pick a fruit on a tree and keep measuring that same fruit as it matures. A tree is its block and a label such as R12-T7.</DialogDescription>
+          <DialogDescription id="dmt-desc">Pick a fruit on a tree and keep measuring that same fruit as it matures. A tree is its unit and a label such as R12-T7.</DialogDescription>
         </DialogHeader>
         <DraftBar restored={draft.restored} onDiscard={draft.discard} />
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="dmt-block">Block</Label>
-            <Picker id="dmt-block" label="Block" value={unit} onChange={setUnit} placeholder="Choose a block" options={monitor.blocks.map((b) => ({ value: b.unit, label: b.farm ? `${b.unit} · ${b.farm}` : b.unit }))} />
+            <Label htmlFor="dmt-block">Unit</Label>
+            <Picker id="dmt-block" label="Unit" value={unit} onChange={setUnit} placeholder="Choose a unit" options={monitor.blocks.map((b) => ({ value: b.unit, label: b.farm ? `${b.unit} · ${b.farm}` : b.unit }))} />
           </div>
           <div className="flex flex-col gap-1.5">
             <Label>Tagged on</Label>

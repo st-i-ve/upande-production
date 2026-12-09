@@ -168,7 +168,7 @@ def build_values(data) -> dict:
 	unit = frappe.db.get_value("Production Unit", data.get("unit"),
 		["name", "crop", "area_ha", "plant_count", "is_group", "status"], as_dict=True)
 	if not unit:
-		frappe.throw(_("Block {0} not found").format(data.get("unit")), frappe.ValidationError)
+		frappe.throw(_("Unit {0} not found").format(data.get("unit")), frappe.ValidationError)
 	if unit.is_group:
 		frappe.throw(_("{0} is a group; choose a block").format(unit.name), frappe.ValidationError)
 	if unit.status == "Retired":
@@ -346,7 +346,7 @@ def check_rows(crop, rows) -> list:
 		errors, warnings, vals = [], [], {"existing": 1}
 		unit = _unit_for(crop, raw.get("block"))
 		if not unit:
-			errors.append(_("Block {0} not found").format(raw.get("block") or "(empty)"))
+			errors.append(_("Unit {0} not found").format(raw.get("block") or "(empty)"))
 		vals["unit"] = unit
 		field_crop = None
 		crop_text = raw.get("field_crop") if raw.get("field_crop") not in (None, "") else raw.get("crop")

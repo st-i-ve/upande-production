@@ -1,6 +1,6 @@
 /**
  * Typed client for `upande_production.api.avocado`: one endpoint per tree yield model page
- * (Outlook, Block Forecast, Harvest Calendar, Picking Plan, Dry Matter).
+ * (Outlook, Unit Forecast, Harvest Calendar, Picking Plan, Dry Matter).
  *
  * Every function resolves to an `Envelope<T>` (data, or `{error}`); nothing throws,
  * check `isError(r)` first. Units are in the field names: `_kg` kilograms, `_kes`

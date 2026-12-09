@@ -473,7 +473,7 @@ export function LabourerDialog({
                       <tr className={THEAD_ROW}>
                         <th className={TH}>Date</th>
                         <th className={TH}>Operation</th>
-                        <th className={TH}>Block</th>
+                        <th className={TH}>Unit</th>
                         <th className={THR}>Qty</th>
                         <th className={THR}>Day vs target</th>
                       </tr>

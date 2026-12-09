@@ -339,6 +339,26 @@ def copy_history(units, out, forced):
 		out["history_totals"] += 1
 
 
+def typed_history_left() -> list[dict]:
+	"""The old yield-history season totals copy_history did not copy because their season had picks: typed entries
+	{unit, year, part, kg, source, record} for logic/season_totals (the picks are what the numbers use; the typed
+	total is shown beside them). [] when the old table is not in the database."""
+	if not _have("history"):
+		return []
+	copied = set(frappe.get_all("Production Harvest", filters={"source_record": ("like", f"{OLD['history']}: %")},
+		pluck="source_record", limit_page_length=0))
+	units, out = None, []
+	for h in _rows("history"):
+		if ref(OLD["history"], h.name) in copied or flt(h.kg_harvested) <= 0 or not cint(h.year):
+			continue
+		units = units or Units()
+		u = units.get(h.block_code)
+		if u:
+			out.append({"unit": u.name, "year": cint(h.year), "part": h.season_part or "Year",
+				"kg": flt(h.kg_harvested), "source": "Old yield history", "record": h.name})
+	return out
+
+
 def copy_counts(units, out, forced):
 	for c in _rows("count"):
 		if _copied("Yield Sample", "count", c.name):

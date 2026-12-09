@@ -280,7 +280,7 @@ def problems(p: dict, ctx: dict) -> list[str]:
 	for u in p["units"]:
 		row = units.get(u)
 		if not row:
-			out.append(_("Block {0} not found.").format(u))
+			out.append(_("Unit {0} not found.").format(u))
 			continue
 		if row.get("status") == "Retired":
 			out.append(_("{0} is retired.").format(u))

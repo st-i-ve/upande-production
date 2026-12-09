@@ -236,7 +236,7 @@ export function SupervisorPlanView({
           {saveError}
         </div>
       )}
-      <section className={CARD} aria-label="Supervisors by block">
+      <section className={CARD} aria-label="Supervisors by unit">
         <header className="flex flex-wrap items-center gap-3 px-4 pb-2 pt-3.5">
           <h2 className="flex-1 text-[15px] font-semibold tracking-tight text-[var(--sd-ink)]">Supervisors by {unitLabel.toLowerCase()}</h2>
           {canEdit && (

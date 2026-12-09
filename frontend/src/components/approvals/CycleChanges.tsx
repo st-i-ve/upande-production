@@ -172,7 +172,7 @@ export function CycleChanges({
   }
 
   const approve = (row: CycleChangeRequest) =>
-    act(row, () => approveCycleChange(row.name, stale[row.name] && anyway[row.name] ? 1 : 0), row.action === "Delete" ? `Cycle ${row.cycle} deleted.` : row.action === "Clear block" ? `${row.payload?.unit ?? "Block"} cleared.` : row.action === "Split unit" ? `${subject(row)} split.` : row.action === "Merge units" ? `${subject(row)} merged.` : `Change to ${row.cycle} applied.`);
+    act(row, () => approveCycleChange(row.name, stale[row.name] && anyway[row.name] ? 1 : 0), row.action === "Delete" ? `Cycle ${row.cycle} deleted.` : row.action === "Clear block" ? `${row.payload?.unit ?? "Unit"} cleared.` : row.action === "Split unit" ? `${subject(row)} split.` : row.action === "Merge units" ? `${subject(row)} merged.` : `Change to ${row.cycle} applied.`);
 
   async function confirmNote(text: string) {
     if (!note) return;
@@ -221,7 +221,7 @@ export function CycleChanges({
               <div>
                 <h3 className="text-[15px] font-semibold text-[var(--sd-ink)]">
                   {r.action === "Clear block" ? (
-                    <>Clear block {r.payload?.unit ?? r.unit}</>
+                    <>Clear unit {r.payload?.unit ?? r.unit}</>
                   ) : isUnitChange(r) ? (
                     <>{r.action === "Split unit" ? "Split" : "Merge"} {subject(r)}</>
                   ) : (
@@ -239,7 +239,7 @@ export function CycleChanges({
               <UnitChangeBody r={r} />
             ) : r.action === "Clear block" ? (
               <ul className="text-[13px] text-[var(--sd-ink)]">
-                <li><span className="text-[var(--sd-muted)]">Block:</span> {r.payload?.unit}</li>
+                <li><span className="text-[var(--sd-muted)]">Unit:</span> {r.payload?.unit}</li>
                 <li><span className="text-[var(--sd-muted)]">Cleared on:</span> {r.payload?.on_date}</li>
                 <li><span className="text-[var(--sd-muted)]">Reason:</span> {r.payload?.reason}</li>
                 {r.payload?.note && <li><span className="text-[var(--sd-muted)]">Note:</span> {r.payload.note}</li>}

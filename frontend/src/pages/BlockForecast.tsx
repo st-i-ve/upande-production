@@ -68,16 +68,16 @@ function ModeNote({ data, mode }: { data: ProductionForecast; mode: ForecastMode
   const n = data.manual_note.entries;
   return n ? (
     <>
-      Showing <b>{n} manually entered</b> block {n === 1 ? "forecast" : "forecasts"} of {data.manual_note.blocks_total} orchard blocks. Switch to Automatic for the estate's calculated forecast.
+      Showing <b>{n} manually entered</b> {n === 1 ? "forecast" : "forecasts"} of {data.manual_note.blocks_total} units. Switch to Automatic for the estate's calculated forecast.
     </>
   ) : (
     <>
-      No manual forecasts have been entered yet for this season — click a block's forecast in the table to type one. Switch to Automatic to see the calculated forecast.
+      No manual forecasts have been entered yet for this season — click a unit's forecast in the table to type one. Switch to Automatic to see the calculated forecast.
     </>
   );
 }
 
-/** Block Forecast: the season's crop by block, calculated or typed, against budget and what was delivered. */
+/** Unit Forecast: the season's crop by unit, calculated or typed, against budget and what was delivered. */
 export function BlockForecast() {
   const crop = useCurrentCrop();
   const toast = useToast();
@@ -199,7 +199,7 @@ export function BlockForecast() {
         {!data || !view ? (
           <>
             <SectionCard title="Season budget"><ChartSkeleton height={180} /></SectionCard>
-            <SectionCard title="Blocks"><ChartSkeleton height={280} /></SectionCard>
+            <SectionCard title="Units"><ChartSkeleton height={280} /></SectionCard>
           </>
         ) : (
           <>

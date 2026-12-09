@@ -4,8 +4,10 @@ import { KpiCard, KpiGrid } from "@/components/KpiCard";
 import { RowsSkeleton } from "@/components/Loading";
 import { useToast } from "@/components/Toast";
 import { RunningCycles } from "@/components/blocks/RunningCycles";
+import { SeasonTotalsTable } from "@/components/forecast/SeasonTotals";
 import { BlockFigure, type Callout } from "@/components/BlockFigure";
 import { StatusPill } from "@/components/blocks/StatusPill";
+import { CostCentre } from "@/components/StatusKit";
 import { Button } from "@/components/ui/button";
 import { listVarieties } from "@/lib/varieties-api";
 import { BODY_ROW, TD, TDR, TH, THEAD_ROW, THR } from "@/components/blocks/tableStyles";
@@ -70,7 +72,7 @@ export function UnitDrawer({
   withCrops?: boolean;
   /** Shows an Add crop cycle button (sections that add cycles here). */
   onAddCycle?: () => void;
-  /** Opens the Clear block dialog. */
+  /** Opens the Clear unit dialog. */
   onClear?: () => void;
   /** Opens the Split dialog (any unit type, any crop). */
   onSplit?: () => void;
@@ -136,7 +138,7 @@ export function UnitDrawer({
                 )}
                 {onClear && (
                   <Button size="sm" variant="outline" onClick={onClear}>
-                    Clear block
+                    Clear unit
                   </Button>
                 )}
                 {onSplit && u.status !== "Retired" && (
@@ -194,11 +196,9 @@ export function UnitDrawer({
                 {String(u.derived_from)}
               </p>
             )}
-            {u.cost_center && (
-              <p className="text-[12px] text-[var(--sd-quiet)]">
-                Cost centre <span className="tabular-nums text-[var(--sd-muted)]">{u.cost_center}</span>
-              </p>
-            )}
+            <p className="flex items-center gap-2 text-[12px] text-[var(--sd-quiet)]" data-testid="unit-cost-centre">
+              Cost centre <CostCentre value={u.cost_center as string | null | undefined} className="text-[var(--sd-muted)]" />
+            </p>
 
             {usesCycles && (
             <section className="flex flex-col gap-2">
@@ -257,6 +257,17 @@ export function UnitDrawer({
                 </div>
               )}
             </section>
+            )}
+
+            {(data.season_totals?.rows.length ?? 0) > 0 && (
+              <section className="flex flex-col gap-2" data-testid="unit-season-totals">
+                <h3 className="text-[13px] font-semibold text-[var(--sd-ink)]">Season totals</h3>
+                <p className="text-[12px] text-[var(--sd-quiet)]">
+                  The recorded picks are what the numbers use; a typed total is kept beside them and used only for a
+                  season with no picks.
+                </p>
+                <SeasonTotalsTable rows={data.season_totals!.rows} />
+              </section>
             )}
 
             {(data.plugin_activity?.length ?? 0) > 0 && (

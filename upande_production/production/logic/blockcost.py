@@ -31,7 +31,7 @@ def links(crop: str) -> list[dict]:
 		if not r.warehouse:
 			problems.append(_("No warehouse"))
 		if r.cost_center and r.warehouse and r.cost_center != r.warehouse:
-			problems.append(_("Warehouse '{0}' and cost centre '{1}' differ — chemicals issued to this block are charged elsewhere")
+			problems.append(_("Warehouse '{0}' and cost centre '{1}' differ — chemicals issued to this unit are charged elsewhere")
 				.format(r.warehouse, r.cost_center))
 		out.append({"unit": r.name, "cost_center": r.cost_center, "warehouse": r.warehouse,
 			"ok": not problems, "problems": problems})
@@ -121,7 +121,7 @@ def _scope(unit: str):
 	"""(units, cost centres, area_ha): the block, or a group and every unit below it."""
 	row = frappe.db.get_value("Production Unit", unit, ["name", "lft", "rgt", "is_group", "area_ha", "cost_center"], as_dict=True)
 	if not row:
-		frappe.throw(_("Block {0} not found").format(unit), frappe.ValidationError)
+		frappe.throw(_("Unit {0} not found").format(unit), frappe.ValidationError)
 	if row.is_group and row.lft:
 		subs = frappe.get_all("Production Unit", filters={"lft": (">=", row.lft), "rgt": ("<=", row.rgt)},
 			fields=["name", "cost_center", "area_ha", "is_group"])
@@ -221,7 +221,8 @@ def breakdown(unit: str, from_date, to_date, can_see_pay=None) -> dict:
 	oth_total = round(sum(r["amount"] for r in other), 2)
 	total = round((lab_total or 0) + inp_total + oth_total, 2)
 	actual = actual_this_fy(units, ccs, with_wm_pay=pay)
-	return {"unit": unit, "area_ha": area, "labour": labour, "inputs": inputs, "other": other,
+	return {"unit": unit, "area_ha": area, "cost_center": frappe.db.get_value("Production Unit", unit, "cost_center"),
+		"labour": labour, "inputs": inputs, "other": other,
 		"totals": {"person_days": _person_days(units, frm, to), "labour_paid": lab_total, "inputs": inp_total,
 			"other": oth_total, "total": total, "per_ha": round(total / area, 2) if area else 0},
 		"budget": {"erp_budget": round(sum(erp_budget(cc) for cc in ccs), 2), "actual_this_fy": round(actual, 2)}}

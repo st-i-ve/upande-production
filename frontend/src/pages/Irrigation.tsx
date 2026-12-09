@@ -67,7 +67,7 @@ export function Irrigation() {
       actions={
         <>
           <DateRangePicker label="Period" value={range} onChange={setRange} max={todayISO()} />
-          <FilterSelect label="Pivot" value={pivot} onChange={setPivot} options={data?.pivot_names ?? []} allLabel="All pivots" />
+          <FilterSelect label="Unit" value={pivot} onChange={setPivot} options={data?.pivot_names ?? []} allLabel="All units" />
           <ClearFiltersPill active={dirty} onClear={clear} />
           <RefreshButton onClick={load} loading={loading} label="the irrigation runs" />
           <ToolbarButton onClick={() => setRecording(true)} disabled={!data}>
@@ -79,9 +79,9 @@ export function Irrigation() {
     >
       <AccentScope accent={accent} className="flex flex-col gap-4">
         <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
-          <KpiCard loading={first} label="Runs" value={k ? fmtNum(k.runs) : "—"} hint={k ? `${fmtNum(k.hours, 0)} pivot hours` : undefined} series={data ? weeklySeries(data.series, (s) => s.runs) : undefined} goodDirection="up" />
+          <KpiCard loading={first} label="Runs" value={k ? fmtNum(k.runs) : "—"} hint={k ? `${fmtNum(k.hours, 0)} hours irrigated` : undefined} series={data ? weeklySeries(data.series, (s) => s.runs) : undefined} goodDirection="up" />
           <KpiCard loading={first} label="Water per slice" value={k ? `${fmtNum(k.mm_per_slice_avg, 0)} mm` : "—"} hint={k ? `${fmtNum(k.mm_total, 0)} mm applied in total · ${k.slices_on_target} of ${k.slices} slices on target` : undefined} series={data ? weeklySeries(data.series, (s) => s.mm_per_slice) : undefined} goodDirection="up" tone="good" />
-          <KpiCard loading={first} label="Pivot utilisation" value={k ? `${fmtNum(k.utilisation_pct, 1)}%` : "—"} hint="hours run of hours in the period" series={data ? weeklySeries(data.series, (s) => s.hours) : undefined} />
+          <KpiCard loading={first} label="Utilisation" value={k ? `${fmtNum(k.utilisation_pct, 1)}%` : "—"} hint="hours run of hours in the period" series={data ? weeklySeries(data.series, (s) => s.hours) : undefined} />
           <KpiCard loading={first} label="Faults" value={k ? fmtNum(k.faults) : "—"} hint={k ? (k.faults ? "runs cut short or stopped" : "no faults") : undefined} tone={k?.faults ? "critical" : "default"} />
         </div>
 
@@ -106,7 +106,7 @@ export function Irrigation() {
           <Card>
             <CardHeaderRow>
               <CardHeading>
-                <CardTitle>Pivots</CardTitle>
+                <CardTitle>Units</CardTitle>
                 <CardDescription>Average mm per slice against target.</CardDescription>
               </CardHeading>
             </CardHeaderRow>
@@ -139,7 +139,7 @@ export function Irrigation() {
           <CardHeaderRow>
             <CardHeading>
               <CardTitle>Run timeline</CardTitle>
-              <CardDescription>One lane per pivot. Red bars are runs that had a fault; hover a bar for the detail.</CardDescription>
+              <CardDescription>One lane per unit. Red bars are runs that had a fault; hover a bar for the detail.</CardDescription>
             </CardHeading>
           </CardHeaderRow>
           {first || !data ? (

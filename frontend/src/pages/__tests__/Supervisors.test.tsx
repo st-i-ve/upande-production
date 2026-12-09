@@ -88,7 +88,7 @@ describe("Supervisors page", () => {
     const record = await screen.findByTestId("supervisor-record");
     const roster = screen.getByTestId("person-E1");
     expect(within(roster).getByText("Grace Wambui")).toBeTruthy();
-    expect(within(roster).getByText(/2 blocks, 1 activity · Overseer/)).toBeTruthy();
+    expect(within(roster).getByText(/2 units, 1 activity · Overseer/)).toBeTruthy();
     expect(within(roster).getByText("62.5%")).toBeTruthy();
     expect(screen.queryByTestId("person-E2")).toBeNull(); // inactive hidden by default
     const table = within(record).getByRole("table", { name: "Against the farm median" });

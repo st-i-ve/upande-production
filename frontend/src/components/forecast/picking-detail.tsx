@@ -34,14 +34,14 @@ export function WeekDetail({ week }: { week: PlanWeek }) {
       </div>
       {week.pct_kg_measured != null && (
         <p className="px-5 pb-3 text-[12px] text-[var(--sd-quiet)]">
-          {fmtNum(week.pct_kg_measured)}% of this week's kilograms use a block's own measured picking rate, the rest the estate's.
+          {fmtNum(week.pct_kg_measured)}% of this week's kilograms use a unit's own measured picking rate, the rest the estate's.
         </p>
       )}
       <ScrollTable>
         <table className="w-full text-[13px]">
           <thead className={STICKY_HEAD}>
             <tr className={THEAD_ROW}>
-              <th className={TH}>Block</th>
+              <th className={TH}>Unit</th>
               <th className={THR}>Kg</th>
               <th className={THR}>Crates</th>
               <th className={THR}>Kg per picker day</th>
@@ -74,13 +74,13 @@ export function WeekDetail({ week }: { week: PlanWeek }) {
 }
 
 export function RatesTable({ rates }: { rates: PickingPlan["rates"] }) {
-  if (!rates.blocks.length && !rates.estate) return <Empty>No harvest records yet, so every block uses the estate's usual rate.</Empty>;
+  if (!rates.blocks.length && !rates.estate) return <Empty>No harvest records yet, so every unit uses the estate's usual rate.</Empty>;
   return (
     <ScrollTable>
       <table className="w-full text-[13px]">
         <thead className={STICKY_HEAD}>
           <tr className={THEAD_ROW}>
-            <th className={TH}>Block</th>
+            <th className={TH}>Unit</th>
             <th className={THR}>Kg per picker day</th>
             <th className={TH}>Basis</th>
             <th className={THR}>Records</th>
@@ -110,13 +110,13 @@ export function RatesTable({ rates }: { rates: PickingPlan["rates"] }) {
 }
 
 export function UnscheduledTable({ rows }: { rows: PickingPlan["unscheduled"] }) {
-  if (!rows.length) return <Empty>Every forecast block has a pick date. Nothing waiting.</Empty>;
+  if (!rows.length) return <Empty>Every forecast unit has a pick date. Nothing waiting.</Empty>;
   return (
     <ScrollTable>
       <table className="w-full text-[13px]">
         <thead className={STICKY_HEAD}>
           <tr className={THEAD_ROW}>
-            <th className={TH}>Block</th>
+            <th className={TH}>Unit</th>
             <th className={THR}>Forecast</th>
             <th className={TH}>Why</th>
           </tr>
@@ -142,7 +142,7 @@ export function RejectedTable({ rows }: { rows: PickingPlan["rejected_records"] 
       <table className="w-full text-[13px]">
         <thead className={STICKY_HEAD}>
           <tr className={THEAD_ROW}>
-            <th className={TH}>Block</th>
+            <th className={TH}>Unit</th>
             <th className={TH}>Date</th>
             <th className={THR}>Implied kg per picker</th>
             <th className={TH}>Why refused</th>

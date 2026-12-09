@@ -31,7 +31,7 @@ export function YieldCurveCard({ rows }: { rows: CurveRow[] }) {
       description="Kilograms picked divided by trees picked, straight off the harvest logs. Age bands the estate has never harvested stay a typed estimate."
     >
       {!rows.length || !has ? (
-        <EmptyNote>No yield curve yet — one harvest against a block with a planting year starts it.</EmptyNote>
+        <EmptyNote>No yield curve yet — one harvest against a unit with a planting year starts it.</EmptyNote>
       ) : (
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
           <div>
@@ -165,19 +165,19 @@ export function BlocksCard({
   return (
     <SectionCard
       testId="forecast-blocks"
-      title="Blocks"
+      title="Units"
       description={
         manual
-          ? "Sized on bearing trees, never planted trees. Click a forecast to type your own figure for the block."
-          : "Sized on bearing trees, never planted trees. A block bearing nothing forecasts nothing."
+          ? "Sized on bearing trees, never planted trees. Click a forecast to type your own figure for the unit."
+          : "Sized on bearing trees, never planted trees. A unit bearing nothing forecasts nothing."
       }
     >
       {!view.block_rows.length ? (
-        <EmptyNote>No block has a live tree count yet — fill in live and bearing trees.</EmptyNote>
+        <EmptyNote>No unit has a live tree count yet — fill in live and bearing trees.</EmptyNote>
       ) : (
         <div className="flex flex-col gap-6">
           {view.top_blocks.length > 0 && (
-            <ul className="flex flex-col gap-2.5" aria-label="Heaviest blocks">
+            <ul className="flex flex-col gap-2.5" aria-label="Heaviest units">
               {view.top_blocks.map((b) => (
                 <li key={b.block} className="grid grid-cols-[5rem_1fr_auto] items-center gap-3 text-[13px]">
                   <span className="truncate font-medium">{b.block}</span>
@@ -193,7 +193,7 @@ export function BlocksCard({
             <table className="w-full text-[13px]">
               <thead>
                 <tr className={cn(THEAD_ROW, STICKY_HEAD)}>
-                  <th className={TH}>Block</th>
+                  <th className={TH}>Unit</th>
                   <th className={TH}>Farm</th>
                   <th className={THR}>Age</th>
                   <th className={THR}>Live</th>
@@ -244,7 +244,7 @@ export function ScheduleCard({ s }: { s: ProductionForecast["schedule"] }) {
     <SectionCard
       testId="forecast-schedule"
       title="Pick schedule"
-      description={`Each block's kilograms from the week its dry matter crosses ${s.minimum_pct}%, spread over ${s.pick_weeks} picks. Unsampled blocks are listed below, not dropped into week one.`}
+      description={`Each unit's kilograms from the week its dry matter crosses ${s.minimum_pct}%, spread over ${s.pick_weeks} picks. Unsampled units are listed below, not dropped into week one.`}
     >
       {!s.weeks.length ? (
         <EmptyNote>
@@ -257,7 +257,7 @@ export function ScheduleCard({ s }: { s: ProductionForecast["schedule"] }) {
             <Chip kind="good">{tonnes(s.scheduled_kg)} dated</Chip>
             <Chip>{tonnes(s.next_6_weeks_kg)} in the next 6 weeks</Chip>
             {Object.entries(s.kg_by_basis).map(([k, v]) => (
-              <Chip key={k}>{tonnes(v)} by {k}{s.blocks_by_basis[k] ? ` · ${s.blocks_by_basis[k]} ${s.blocks_by_basis[k] === 1 ? "block" : "blocks"}` : ""}</Chip>
+              <Chip key={k}>{tonnes(v)} by {k}{s.blocks_by_basis[k] ? ` · ${s.blocks_by_basis[k]} ${s.blocks_by_basis[k] === 1 ? "unit" : "units"}` : ""}</Chip>
             ))}
             {s.unscheduled_kg > 0 && <Chip kind="warn">{tonnes(s.unscheduled_kg)} undated</Chip>}
           </div>
@@ -288,7 +288,7 @@ export function ScheduleCard({ s }: { s: ProductionForecast["schedule"] }) {
               <table className="w-full text-[13px]">
                 <thead>
                   <tr className={THEAD_ROW}>
-                    <th className={TH}>Block</th>
+                    <th className={TH}>Unit</th>
                     <th className={TH}>Starts</th>
                     <th className={THR}>Picks</th>
                     <th className={THR}>Expected</th>
@@ -328,17 +328,17 @@ export function LossesTableCard({ losses }: { losses: ProductionForecast["losses
     <SectionCard
       testId="forecast-losses"
       title="Losses"
-      description="Sick trees and gaps priced at the kilograms that block's own age band delivers."
+      description="Sick trees and gaps priced at the kilograms that unit's own age band delivers."
       tools={losses.lost_kg > 0 ? <Chip kind="neg">{tonnes(losses.lost_kg)}{losses.lost_value_kes ? ` · ${kes(losses.lost_value_kes)}` : ""}</Chip> : undefined}
     >
       {!losses.rows.length ? (
-        <EmptyNote>Nothing to price — fill in sick trees and trees to infill on the block.</EmptyNote>
+        <EmptyNote>Nothing to price — fill in sick trees and trees to infill on the unit.</EmptyNote>
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full text-[13px]">
             <thead>
               <tr className={THEAD_ROW}>
-                <th className={TH}>Block</th>
+                <th className={TH}>Unit</th>
                 <th className={TH}>Farm</th>
                 <th className={THR}>Age</th>
                 <th className={THR}>Sick</th>
@@ -387,7 +387,7 @@ export function MaturityCard({ m }: { m: ProductionForecast["maturity"] }) {
           <table className="w-full text-[13px]">
             <thead>
               <tr className={THEAD_ROW}>
-                <th className={TH}>Block</th>
+                <th className={TH}>Unit</th>
                 <th className={TH}>Sampled</th>
                 <th className={THR}>Dry matter</th>
                 <th className={THR}>Short by</th>
@@ -420,7 +420,7 @@ export function DataGapsCard({ gaps }: { gaps: ProductionForecast["data_gaps"] }
       description="Reported, not patched. A forecast that invents the missing half is worse than one that says what it does not know."
     >
       {!gaps.length ? (
-        <EmptyNote>Nothing missing — every block has trees, an age and a cultivar.</EmptyNote>
+        <EmptyNote>Nothing missing — every unit has trees, an age and a cultivar.</EmptyNote>
       ) : (
         <ul className="flex flex-col divide-y divide-[var(--sd-line-soft)]">
           {gaps.map((g) => (

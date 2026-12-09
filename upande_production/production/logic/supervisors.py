@@ -162,7 +162,7 @@ def save_week(crop, farm, year, week, rows) -> dict:
 		if sup not in current and not active_map([{"supervisor": sup}]).get(sup):
 			frappe.throw(_("{0} is not an active supervisor.").format(sup), frappe.ValidationError)
 		if not cat and any(k[0] == unit and not k[1] for k in seen):
-			frappe.throw(_("Block {0} already has an overseer this week.").format(unit), frappe.ValidationError)
+			frappe.throw(_("Unit {0} already has an overseer this week.").format(unit), frappe.ValidationError)
 		seen.add((unit, cat, sup))
 		wanted.setdefault((unit, cat), []).append(sup)
 	existing = {}

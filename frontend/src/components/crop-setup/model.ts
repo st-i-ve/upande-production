@@ -27,13 +27,13 @@ export const STEP_TITLES: Record<StepKey, string> = {
 
 export const STEP_INTROS: Record<StepKey, string> = {
   crop: "Name the crop and say what it is: its category, the unit it is harvested in and the item its harvest is stocked as.",
-  group: "A crop sits in exactly one crop group. Dashboards, plans and blocks are kept per crop group, so crops that share land and teams belong together. A new crop group gets its own dashboard.",
+  group: "A crop sits in exactly one crop group. Dashboards, plans and units are kept per crop group, so crops that share land and teams belong together. A new crop group gets its own dashboard.",
   properties: "Tick what this crop does. Each tick switches on its own pages and settings; leave a tick off and nobody sees screens the crop does not need. You can change these later in Settings.",
   harvest: "How a harvest of this crop is counted. Only the parts its ticks need are asked.",
   forecast: "How the crop's harvest is forecast. Pick a method, then give the figures it works from. Varieties take these figures unless they give their own.",
   drymatter: "Dry matter testing is ticked: say how the crop's maturity is followed and what counts as ready.",
   varieties: "The varieties of this crop you grow. Each needs an item for its harvest; a new item is made for you. A variety's own yield wins over the crop's.",
-  where: "Put the crop on blocks now, or leave it for later. With crop cycles you can start the first cycle on each block straight away.",
+  where: "Put the crop on units now, or leave it for later. With crop cycles you can start the first cycle on each unit straight away.",
   review: "Check everything below, then create the crop. Nothing is saved until you do: if anything fails, nothing is made.",
 };
 
@@ -49,9 +49,9 @@ export const PROPERTY_EXPLAIN: Record<PropertyKey, string> = {
   has_flushes: "Cut again and again from one planting: weeks between cuts and flushes per planting, and the Per cut forecast.",
   dry_matter_testing: "Test maturity by dry matter: adds the Dry Matter pages and a step to set the target.",
   grown_for_silage: "Grown for silage: adds the Silage page for silage cycles, pit stock and cost per kg.",
-  has_irrigation: "Irrigated: adds the Pivot Irrigation page for runs and water use, with a weekly target.",
+  has_irrigation: "Irrigated: adds the Irrigation page for runs and water use, with a weekly target.",
   harvest_grading: "Graded at harvest: adds the Harvest Grading page with the crop's grades.",
-  tree_yield_model: "A tree crop forecast by tree age: adds Season Outlook, Block Forecast, Harvest Calendar and Picking Plan.",
+  tree_yield_model: "A tree crop forecast by tree age: adds Season Outlook, Unit Forecast, Harvest Calendar and Picking Plan.",
 };
 
 /** Properties whose settings the Harvest, Forecast and Dry matter steps ask; the others' sit under their tick. */
@@ -262,7 +262,7 @@ export function stepProblem(step: StepKey, d: Draft, data: CropSetupData): strin
       if (!n) return "Name the new crop group.";
       if (data.sections.some((s) => s.name.toLowerCase() === n.toLowerCase() || (s.crop_name || "").toLowerCase() === n.toLowerCase()))
         return `A crop group called ${n} already exists: join it instead.`;
-      if (!trimmed(g.unit_label)) return "Say what one block of the new crop group is called.";
+      if (!trimmed(g.unit_label)) return "Say what one unit of the new crop group is called.";
       return null;
     }
     case "forecast": {
@@ -290,7 +290,7 @@ export function stepProblem(step: StepKey, d: Draft, data: CropSetupData): strin
     }
     case "where": {
       if (d.where === "later") return null;
-      if (!d.units.length) return "Pick the blocks, or choose Later.";
+      if (!d.units.length) return "Pick the units, or choose Later.";
       if (d.first_cycle && !d.cycle_start) return "Give the first cycle a start date.";
       return null;
     }

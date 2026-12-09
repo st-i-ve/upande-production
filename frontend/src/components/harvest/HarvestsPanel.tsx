@@ -59,7 +59,7 @@ export function HarvestsPanel({ crop, className }: { crop: string; className?: s
       {farms.length > 1 && (
         <FilterSelect label="Farm" value={farm} onChange={(v) => { setFarm(v); setBlock(""); }} options={farms} allLabel="All farms" />
       )}
-      <FilterSelect label="Block" value={block} onChange={setBlock} options={blocks} allLabel="All blocks" />
+      <FilterSelect label="Unit" value={block} onChange={setBlock} options={blocks} allLabel="All units" />
       <ToolbarButton onClick={() => setRecording(true)}>
         <Plus className="h-4 w-4" />
         Record harvest
@@ -83,7 +83,7 @@ export function HarvestsPanel({ crop, className }: { crop: string; className?: s
           <thead>
             <tr className={THEAD_ROW}>
               <th className={TH}>Date</th>
-              <th className={TH}>Block</th>
+              <th className={TH}>Unit</th>
               <th className={TH}>Crop</th>
               <th className={THR}>Picked</th>
               <th className={THR}>Received</th>

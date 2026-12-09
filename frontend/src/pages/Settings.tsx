@@ -278,7 +278,7 @@ export function Settings() {
             <TabsTrigger value="labour">Labour</TabsTrigger>
             <TabsTrigger value="forecast">Forecast</TabsTrigger>
             <TabsTrigger value="model">Crop model</TabsTrigger>
-            <TabsTrigger value="links">Block links</TabsTrigger>
+            <TabsTrigger value="links">Unit links</TabsTrigger>
             <TabsTrigger value="bands">Bands</TabsTrigger>
           </TabsList>
           )
@@ -567,8 +567,8 @@ export function Settings() {
           <Card>
             <CardHeaderRow>
               <CardHeading>
-                <CardTitle>Block links</CardTitle>
-                <CardDescription>Each block needs a cost centre and a warehouse of the same name, so chemicals issued to it are costed to it.</CardDescription>
+                <CardTitle>Unit links</CardTitle>
+                <CardDescription>Each unit needs a cost centre and a warehouse of the same name, so chemicals issued to it are costed to it. Accounts assign the cost centre; production never creates one.</CardDescription>
               </CardHeading>
             </CardHeaderRow>
             <CardContent>

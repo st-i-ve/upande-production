@@ -25,6 +25,16 @@ export const TONE = {
   quiet: "bg-[var(--sd-bg-soft)] text-[var(--sd-quiet)]",
 } as const;
 
+/** A unit's cost centre, or an orange "No cost centre" tag: production never creates one, accounts assign it. */
+export function CostCentre({ value, className }: { value?: string | null; className?: string }) {
+  if (value) return <span className={cn("tabular-nums", className)}>{value}</span>;
+  return (
+    <Chip className={TONE.warn} title="Accounts assign the cost centre; production never creates one.">
+      No cost centre
+    </Chip>
+  );
+}
+
 export function EmptyNote({ children }: { children: React.ReactNode }) {
   return <p className="px-5 py-8 text-center text-[13px] text-[var(--sd-quiet)]">{children}</p>;
 }

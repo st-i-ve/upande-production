@@ -92,7 +92,7 @@ describe("Approvals", () => {
     fireEvent.click(screen.getByRole("combobox", { name: "Farm" }));
     fireEvent.click(await screen.findByRole("option", { name: "South" }));
     await waitFor(() => expect(vi.mocked(listApprovals).mock.calls.at(-1)?.[1]).toMatchObject({ farm: "South" }));
-    fireEvent.click(screen.getByRole("combobox", { name: "Block" }));
+    fireEvent.click(screen.getByRole("combobox", { name: "Unit" }));
     expect(await screen.findByRole("option", { name: "Block 2" })).toBeInTheDocument();
     expect(screen.queryByRole("option", { name: "Block 1" })).toBeNull();
   });

@@ -242,7 +242,45 @@ export interface Unit {
   recent_work: Row[];
   /** What installed plug-in apps (crop nutrition, crop protection) recorded here, newest first. */
   plugin_activity?: PluginActivity[];
+  /** Typed season totals beside the recorded picks (picks win; the typed total is the fallback). */
+  season_totals?: SeasonTotals;
 }
+
+/** One unit and season: a typed total beside the recorded picks (logic/season_totals.py). */
+export interface SeasonTotalRow {
+  unit: string;
+  unit_name: string;
+  crop: string | null;
+  farm: string | null;
+  status: string | null;
+  year: number | null;
+  season_part: "Year" | "Early" | "Late" | string;
+  /** "2026 early crop", "Season not dated" */
+  season: string;
+  typed_kg: number;
+  typed_sources: { source: string; record: string | null; kg: number }[];
+  picks_kg: number;
+  picks: number;
+  /** Picks keyed as several days in one row: still counted, only reported. */
+  mis_keyed_kg: number;
+  /** What the numbers use: the picks when there are any, else the typed total. */
+  used_kg: number;
+  used_basis: "picks" | "typed" | null;
+  /** Picks minus typed; null with no picks. */
+  diff_kg: number | null;
+  diff_pct: number | null;
+  flagged: boolean;
+}
+
+export interface SeasonTotals {
+  tolerance_pct: number;
+  rows: SeasonTotalRow[];
+  flagged: number;
+  typed_only: number;
+}
+
+export const seasonDiscrepancies = (crop: string, farm?: string) =>
+  rpc<SeasonTotals>("season_discrepancies", { crop, farm });
 
 export interface PluginActivity {
   date: string;

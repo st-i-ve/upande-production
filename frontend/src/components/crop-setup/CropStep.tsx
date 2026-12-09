@@ -134,9 +134,9 @@ export function GroupStep({ draft, data, set }: StepProps) {
             />
           </div>
           <div className="grid gap-4 sm:grid-cols-3">
-            <TextField id="cs-group-parent-unit" label="A group of blocks is called (optional)" list="cs-unit-types" value={g.parent_unit_label} onChange={(v) => setNew({ parent_unit_label: v })} placeholder="e.g. Pivot or Farm" />
-            <TextField id="cs-group-unit" label="One block is called" list="cs-unit-types" value={g.unit_label} onChange={(v) => setNew({ unit_label: v })} placeholder="e.g. Block, Greenhouse, Pond" />
-            <TextField id="cs-group-sub-unit" label="Part of a block is called (optional)" list="cs-unit-types" value={g.sub_unit_label} onChange={(v) => setNew({ sub_unit_label: v })} placeholder="e.g. Bed or Row" />
+            <TextField id="cs-group-parent-unit" label="A group of units is called (optional)" list="cs-unit-types" value={g.parent_unit_label} onChange={(v) => setNew({ parent_unit_label: v })} placeholder="e.g. Pivot or Farm" />
+            <TextField id="cs-group-unit" label="One unit is called" list="cs-unit-types" value={g.unit_label} onChange={(v) => setNew({ unit_label: v })} placeholder="e.g. Block, Greenhouse, Pond" />
+            <TextField id="cs-group-sub-unit" label="Part of a unit is called (optional)" list="cs-unit-types" value={g.sub_unit_label} onChange={(v) => setNew({ sub_unit_label: v })} placeholder="e.g. Bed or Row" />
           </div>
           <datalist id="cs-unit-types">
             {data.unit_types.map((u) => <option key={u} value={u} />)}

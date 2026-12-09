@@ -1,7 +1,7 @@
 import type { FieldChanges } from "@/lib/cycle-setup-api";
 
 export const FIELD_LABELS: Record<string, string> = {
-  unit: "Block",
+  unit: "Unit",
   crop: "Crop",
   field_crop: "Crop",
   sub_crop: "Sub-crop",

@@ -60,7 +60,7 @@ export function HarvestCalendar() {
     <PageShell
       title={viewLabel("harvest-calendar", crop)}
       eyebrow={crop.name}
-      description="One row a block, one column a week starting Monday. Locked weeks are blocks still under the dry matter minimum."
+      description="One row a unit, one column a week starting Monday. Locked weeks are units still under the dry matter minimum."
       actions={
         <>
           <FilterSelect label="Farm" value={farm} onChange={setFarm} options={data?.filters.farms ?? []} allLabel="All farms" />
@@ -103,14 +103,14 @@ export function HarvestCalendar() {
           loading={first}
           label="Pickable now"
           value={now ? `${fmtNum(now.blocks)} of ${fmtNum(now.of)}` : "—"}
-          hint={now ? `blocks at or above ${now.minimum_pct}% dry matter` : ""}
+          hint={now ? `units at or above ${now.minimum_pct}% dry matter` : ""}
           tone={now && now.blocks > 0 ? "good" : "default"}
         />
         <KpiCard
           loading={first}
           label="No pick date"
           value={nod ? fmtKgTonnes(nod.kg) : "—"}
-          hint={nod ? `${fmtNum(nod.blocks)} blocks waiting on a dry matter sample` : ""}
+          hint={nod ? `${fmtNum(nod.blocks)} units waiting on a dry matter sample` : ""}
           tone={nod && nod.blocks > 0 ? "warning" : "default"}
         />
       </AccentScope>
@@ -118,7 +118,7 @@ export function HarvestCalendar() {
       <Card className="mt-4 overflow-hidden">
         <CardHeaderRow>
           <CardHeading>
-            <CardTitle>Which block, which week</CardTitle>
+            <CardTitle>Which unit, which week</CardTitle>
             <CardDescription>
               Hatched weeks are locked, the block is under {data?.minimum_pct}% dry matter. Dotted rows have never been sampled: a missing
               measurement, not a verdict.

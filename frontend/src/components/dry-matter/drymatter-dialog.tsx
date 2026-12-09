@@ -78,7 +78,7 @@ export function RecordSampleDialog({
   const weekN = Number(week);
 
   const problems: string[] = [];
-  if (!block && !area.trim()) problems.push("Name the block, or the planting area the test was run for.");
+  if (!block && !area.trim()) problems.push("Name the unit, or the planting area the test was run for.");
   if (!Number.isInteger(weekN) || weekN < 1 || weekN > 53) problems.push("Week number must be between 1 and 53.");
   if (!entered.length) problems.push("Enter at least one moisture reading.");
   if (bad.length) problems.push(`Cannot read the moisture for ${bad.map((b) => `${b.count}s`).join(", ")}.`);
@@ -119,13 +119,13 @@ export function RecordSampleDialog({
 
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="flex flex-col gap-1.5 sm:col-span-2">
-            <Label htmlFor="dm-block">Block</Label>
+            <Label htmlFor="dm-block">Unit</Label>
             <Picker
               id="dm-block"
-              label="Block"
+              label="Unit"
               value={block}
               onChange={setBlock}
-              placeholder="Choose a block, or leave for an area test"
+              placeholder="Choose a unit, or leave for an area test"
               clearable
               clearLabel="None, an area test"
               options={form.blocks.map((b) => ({ value: b.block, label: b.farm ? `${b.block} · ${b.farm}` : b.block }))}

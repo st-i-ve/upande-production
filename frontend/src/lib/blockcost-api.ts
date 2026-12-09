@@ -38,6 +38,8 @@ export interface BreakdownOther {
 export interface BlockBreakdown {
   unit: string;
   area_ha?: number | null;
+  /** The unit's own cost centre; null until accounts assign one (production never creates it). */
+  cost_center?: string | null;
   labour: BreakdownLabour[];
   inputs: BreakdownInput[];
   other: BreakdownOther[];

@@ -83,7 +83,7 @@ export function Grading() {
       actions={
         <>
           <DateRangePicker label="Period" value={range} onChange={setRange} max={todayISO()} />
-          <FilterSelect label="Block" value={unit} onChange={setUnit} options={data?.units ?? []} allLabel="All blocks" />
+          <FilterSelect label="Unit" value={unit} onChange={setUnit} options={data?.units ?? []} allLabel="All units" />
           {!switcher && !!data?.field_crops?.length && <FilterSelect label="Crop" value={fieldCrop} onChange={setFieldCrop} options={cropPickerOptions(data.field_crops.map((n) => ({ name: n, crop_name: n, crop_group: crop.field_crops?.find((c) => c.name === n)?.crop_group })))} allLabel="All crops" />}
           <FilterSelect label="Crop item" value={item} onChange={setItem} options={data?.items ?? []} allLabel="All crops" />
           <ClearFiltersPill active={dirty} onClear={clear} />
@@ -134,8 +134,8 @@ export function Grading() {
           <Card>
             <CardHeaderRow>
               <CardHeading>
-                <CardTitle>Grade split by block</CardTitle>
-                <CardDescription>Which blocks give the best class 1.</CardDescription>
+                <CardTitle>Grade split by unit</CardTitle>
+                <CardDescription>Which units give the best class 1.</CardDescription>
               </CardHeading>
             </CardHeaderRow>
             {first || !data ? <div className="px-5 pb-5"><ChartSkeleton height={160} /></div> : <GradeBars rows={data.by_block} grades={data.grades} accent={accent} testId="by-block" />}
@@ -167,7 +167,7 @@ export function Grading() {
                   <thead className={STICKY_HEAD}>
                     <tr className={THEAD_ROW}>
                       <th className={TH}>Date</th>
-                      <th className={TH}>Block</th>
+                      <th className={TH}>Unit</th>
                       <th className={TH}>Crop</th>
                       <th className={THR}>Received kg</th>
                       <th className={THR}>Class 1 kg</th>

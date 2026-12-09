@@ -105,7 +105,7 @@ export function CalendarGrid({
                   "top-0 z-[3] min-w-[250px] px-5 py-2 text-left text-[11px] font-medium uppercase tracking-[0.1em] text-[var(--sd-quiet)] shadow-[0_1px_0_0_var(--sd-line)]",
                 )}
               >
-                Block
+                Unit
               </th>
               {data.weeks.map((w) => (
                 <th

@@ -160,7 +160,7 @@ export function RecordHarvestDialog({
         </DialogHeader>
         <DraftBar restored={draft.restored} onDiscard={draft.discard} />
         {!opts ? (
-          <p className="text-[13px] text-[var(--sd-muted)]">Loading the blocks…</p>
+          <p className="text-[13px] text-[var(--sd-muted)]">Loading the units…</p>
         ) : !opts.blocks.length ? (
           <p className="text-[13px] text-[var(--sd-muted)]">No block of {crop} has a running cycle to harvest.</p>
         ) : (
@@ -170,8 +170,8 @@ export function RecordHarvestDialog({
                 <Picker id="rh-farm" label="Farm" value={farm} onChange={setFarm} clearable clearLabel="All farms" placeholder="All farms"
                   options={opts.farms.map((f) => ({ value: f.name, label: f.label }))} />
               </Field>
-              <Field label="Block" htmlFor="rh-block">
-                <Picker id="rh-block" label="Block" value={block} onChange={setBlock} placeholder="Pick a block"
+              <Field label="Unit" htmlFor="rh-block">
+                <Picker id="rh-block" label="Unit" value={block} onChange={setBlock} placeholder="Pick a unit"
                   options={blocks.map((b) => ({ value: b.name, label: farm || opts.farms.length < 2 ? b.label : `${b.farm} · ${b.label}` }))} />
               </Field>
               {chosen && chosen.cycles.length > 1 && (

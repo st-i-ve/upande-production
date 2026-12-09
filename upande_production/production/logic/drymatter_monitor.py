@@ -306,7 +306,7 @@ def tag_context(doc):
 	"""Fill the unit-derived fields of a tag (crop, farm, cycle, variety)."""
 	unit = frappe.db.get_value("Production Unit", doc.unit, ["crop", "farm"], as_dict=True)
 	if not unit:
-		frappe.throw(_("Block {0} was not found.").format(doc.unit), frappe.ValidationError)
+		frappe.throw(_("Unit {0} was not found.").format(doc.unit), frappe.ValidationError)
 	doc.farm = unit.farm
 	if not doc.cycle:
 		doc.cycle = drymatter.cycle_on(doc.unit, doc.tagged_on)

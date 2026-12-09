@@ -70,7 +70,7 @@ describe("Grading", () => {
   it("validates the dialog: block, received kg, balance and reject reason", async () => {
     const dialog = await openDialog();
     fireEvent.click(within(dialog).getByRole("button", { name: "Save grading" }));
-    expect(await within(dialog).findByText("Choose the block.")).toBeInTheDocument();
+    expect(await within(dialog).findByText("Choose the unit.")).toBeInTheDocument();
     expect(within(dialog).getByText("Enter the kg received, more than zero.")).toBeInTheDocument();
     fireEvent.change(within(dialog).getByLabelText("Received (kg)"), { target: { value: "1000" } });
     fireEvent.change(within(dialog).getByLabelText("Grade 1 kg"), { target: { value: "900" } });
@@ -83,7 +83,7 @@ describe("Grading", () => {
 
   it("saves a grading with its lines, then refreshes", async () => {
     const dialog = await openDialog();
-    fireEvent.click(within(dialog).getByRole("combobox", { name: "Block" }));
+    fireEvent.click(within(dialog).getByRole("combobox", { name: "Unit" }));
     fireEvent.click(await screen.findByRole("option", { name: "P1-B4 · Cabbage" }));
     fireEvent.change(within(dialog).getByLabelText("Received (kg)"), { target: { value: "1000" } });
     fireEvent.change(within(dialog).getByLabelText("Grade 1 kg"), { target: { value: "700" } });

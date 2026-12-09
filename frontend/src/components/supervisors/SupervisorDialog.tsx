@@ -75,16 +75,16 @@ export function SupervisorDialog({
         ) : (
           <div className="flex flex-col gap-5">
             <KpiGrid cols={4}>
-              <KpiCard label="Blocks" value={data.blocks.length} hint={`week ${data.week}, ${data.year}`} />
+              <KpiCard label="Units" value={data.blocks.length} hint={`week ${data.week}, ${data.year}`} />
               <KpiCard label="Done" value={data.tasks.done} hint={`of ${data.tasks.total} tasks`} tone="good" />
               <KpiCard label="Open" value={data.tasks.open} hint={data.tasks.late ? `${data.tasks.late} late` : "none late"} tone={data.tasks.late ? "warning" : "default"} />
               <KpiCard label="To approve" value={data.pending ?? "—"} hint={data.pending == null ? "not shown to you" : "crew entries pending"} tone={data.pending ? "warning" : "default"} />
             </KpiGrid>
 
             <section>
-              <h3 className="mb-2 text-[13px] font-semibold text-[var(--sd-ink)]">Blocks this week</h3>
+              <h3 className="mb-2 text-[13px] font-semibold text-[var(--sd-ink)]">Units this week</h3>
               {data.blocks.length === 0 ? (
-                <p className="text-[13px] text-[var(--sd-muted)]">Not assigned to any block this week.</p>
+                <p className="text-[13px] text-[var(--sd-muted)]">Not assigned to any unit this week.</p>
               ) : (
                 <ul className="divide-y divide-[var(--sd-line-soft)] rounded-[var(--sd-radius-lg)] bg-[var(--sd-bg-soft)] px-4">
                   {data.blocks.map((b) => (

@@ -175,7 +175,7 @@ class TestCropSetupPure(unittest.TestCase):
 			return logic.problems(logic.normalize(_payload(**kw)), ctx)
 
 		self.assertEqual(probs(units=["U1"]), [])
-		self.assertTrue(any("Block Nowhere not found" in m for m in probs(units=["Nowhere"])))
+		self.assertTrue(any("Unit Nowhere not found" in m for m in probs(units=["Nowhere"])))
 		self.assertTrue(any("retired" in m for m in probs(units=["R"])))
 		self.assertTrue(any("group of blocks" in m for m in probs(units=["G"])))
 		# moving a block that runs another group's cycle is refused; a planned first cycle waits behind it

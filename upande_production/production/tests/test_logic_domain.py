@@ -4,6 +4,7 @@ from frappe.utils import add_days, get_datetime, getdate, now_datetime, today
 
 from upande_production.production.logic import approvals, plans, units, work
 from upande_production.production.logic.weeks import iso_of
+from upande_production.production.tests.cost_centres import assign_cost_centre
 from upande_production.production.tests.labour_mode import use_builtin_labour
 
 
@@ -67,17 +68,25 @@ class TestLogicDomain(IntegrationTestCase):
 		plan.save()
 		return plan, plan.tasks[-1]
 
-	def test_unit_cost_center_tree(self):
+	def test_units_never_make_cost_centres(self):
+		before = frappe.db.count("Cost Center")
 		pivot = self._unit("TC Pivot", unit_type="Pivot", is_group=1)
 		b1 = self._unit("TC B1", parent_production_unit=pivot.name)
 		b2 = self._unit("TC B2", parent_production_unit=pivot.name)
-		pcc = frappe.db.get_value("Production Unit", pivot.name, "cost_center")
-		self.assertTrue(pcc)
-		self.assertEqual(frappe.db.get_value("Cost Center", pcc, "is_group"), 1)
-		for b in (b1, b2):
-			cc = frappe.db.get_value("Production Unit", b.name, "cost_center")
-			self.assertEqual(frappe.db.get_value("Cost Center", cc, "parent_cost_center"), pcc)
+		b2.area_ha = 3
+		b2.save()  # a save does not make one either
+		self.assertEqual(frappe.db.count("Cost Center"), before)
+		for u in (pivot, b1, b2):
+			self.assertFalse(frappe.db.get_value("Production Unit", u.name, "cost_center"))
+			self.assertIsNone(units.unit_cost_center(u.name))
 		self.assertEqual(set(units.subtree(pivot.name)), {pivot.name, b1.name, b2.name})
+		# one accounts assigned is kept through a save, and work on the unit takes it
+		cc = assign_cost_centre(b1.name)
+		doc = frappe.get_doc("Production Unit", b1.name)
+		doc.area_ha = 4
+		doc.save()
+		self.assertEqual(frappe.db.get_value("Production Unit", b1.name, "cost_center"), cc)
+		self.assertEqual(units.unit_cost_center(b1.name), cc)
 
 	def test_generate_week_idempotent(self):
 		unit = self._unit("TC GenUnit")

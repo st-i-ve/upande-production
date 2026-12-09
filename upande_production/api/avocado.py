@@ -315,11 +315,8 @@ def _budget_months_actual(budget, ctx, season, sched_weeks):
 		return budget
 	got, ahead = {}, {}
 	for h in ctx.harvests:
-		# Same rule as the picking plan's refused records (one shared rule): a row whose implied
-		# rate is not one day's picking is a mis-keyed record, not a delivery. Crate batches always
-		# count; rows without a picker count can't be judged and count too.
-		if flt(h.get("pickers_count")) and not avocadolabour.is_plausible(h, ctx.model):
-			continue
+		# Every recorded pick is delivered (logic/season_totals): a row keyed as several days in one is
+		# left out of the picking plan's rates only, never out of what was delivered.
 		if h.harvest_date and getdate(h.harvest_date).year == cint(season):
 			m = _month_name(h.harvest_date)
 			got[m] = got.get(m, 0.0) + flt(h.total_kg)
@@ -566,8 +563,8 @@ def _cohorts(ctx, minimum):
 def _picked_by_week(ctx, season):
 	by = {}
 	for h in ctx.harvests:
-		# mis-keyed logs (several days in one row) are not picks: same rule as the labour plan
-		if h.harvest_date and getdate(h.harvest_date).year == cint(season) and avocadolabour.is_plausible(h, ctx.model):
+		# every recorded pick counts as picked (logic/season_totals); a row keyed as several days in one sits on its date
+		if h.harvest_date and getdate(h.harvest_date).year == cint(season):
 			w = str(_monday(h.harvest_date))
 			by[w] = by.get(w, 0.0) + flt(h.total_kg)
 	return by

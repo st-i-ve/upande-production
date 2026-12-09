@@ -87,11 +87,11 @@ export function ClearBlockDialog({
     <Dialog open onOpenChange={(o) => !o && !busy && onClose()}>
       <DialogContent className="max-w-lg">
         <DialogHeader>
-          <DialogTitle>Clear block {unit}</DialogTitle>
+          <DialogTitle>Clear unit {unit}</DialogTitle>
           <DialogDescription>
             {isManager
-              ? "Closes what is running, removes what was planned and leaves the block fallow."
-              : "A manager decides whether the block is cleared. It stays as it is until then."}
+              ? "Closes what is running, removes what was planned and leaves the unit fallow."
+              : "A manager decides whether the unit is cleared. It stays as it is until then."}
           </DialogDescription>
         </DialogHeader>
         <DraftBar restored={draft.restored} onDiscard={draft.discard} />
@@ -129,7 +129,7 @@ export function ClearBlockDialog({
             <>
               <Group title={`Cycles to close (${preview.cycles.length})`} items={preview.cycles} />
               <Group title={`Planned cycles (${preview.planned.length}): removed, or closed if they have records`} items={preview.planned} />
-              {!preview.cycles.length && !preview.planned.length && <p className="text-[13px] text-[var(--sd-muted)]">No cycles on this block.</p>}
+              {!preview.cycles.length && !preview.planned.length && <p className="text-[13px] text-[var(--sd-muted)]">No cycles on this unit.</p>}
               <p className="text-[13px] text-[var(--sd-ink)]">{plural(preview.tasks_skipped, "open task")} will be skipped.</p>
             </>
           )}
@@ -140,7 +140,7 @@ export function ClearBlockDialog({
             Cancel
           </Button>
           <Button onClick={() => void go()} disabled={!ok}>
-            {busy ? "Working…" : isManager ? "Clear block" : "Send clear request"}
+            {busy ? "Working…" : isManager ? "Clear unit" : "Send clear request"}
           </Button>
         </div>
       </DialogContent>

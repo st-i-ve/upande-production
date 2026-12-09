@@ -14,6 +14,7 @@ import {
   UndatedChip,
 } from "@/components/forecast/outlook-cards";
 import { SectionCard } from "@/components/forecast/forecast-ui";
+import { SeasonDiscrepancyCard } from "@/components/forecast/SeasonTotals";
 import { PillEditor } from "@/components/forecast/forecast-ui";
 import { OrchardMap } from "@/components/forecast/outlook-map";
 import { SeasonTimeline } from "@/components/forecast/outlook-timeline";
@@ -77,7 +78,7 @@ export function Outlook() {
   const h = data?.header;
   const sub = h
     ? h.blocks
-      ? `${data!.crop} crop forecast · ${qty(h.blocks)} blocks · ${h.stale_readings} stale · ${h.weeks_dated} weeks dated${
+      ? `${data!.crop} crop forecast · ${qty(h.blocks)} ${h.blocks === 1 ? "unit" : "units"} · ${h.stale_readings} stale · ${h.weeks_dated} weeks dated${
           h.biennial_factor === 1 ? " · on year" : h.biennial_factor ? ` · off year ×${h.biennial_factor}` : ""
         }`
       : "Nothing to forecast yet"
@@ -129,8 +130,8 @@ export function Outlook() {
         {!data ? (
           <>
             <CardSkeleton title="Season timeline" height={240} />
-            <CardSkeleton title="Orchard" height={320} />
-            <CardSkeleton title="Blocks" height={300} />
+            <CardSkeleton title="Map" height={320} />
+            <CardSkeleton title="Units" height={300} />
           </>
         ) : (
           <>
@@ -147,6 +148,7 @@ export function Outlook() {
               <AlertsList alerts={data.alerts} />
               <DeliveredBySeason rows={data.delivered_by_season} />
             </div>
+            <SeasonDiscrepancyCard crop={crop.name} farm={farm || undefined} />
           </>
         )}
       </AccentScope>

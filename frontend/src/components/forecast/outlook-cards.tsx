@@ -10,8 +10,8 @@ import { ACCENT, Chip, EmptyNote, SectionCard, ShareBar, dayMonth, kesShort, pct
 const KPI_TITLES: Record<OutlookKpi["key"], string> = {
   season_crop: "Forecast for the season, calibrated against what was delivered so far.",
   crop_value: "Forecast kilograms at the price in the toolbar. Nothing here is invoiced.",
-  ready_to_pick: "A block is ready when a sample that is still current puts it at or above the dry matter floor. A stale sample cannot say.",
-  crew_next_week: "Pickers the first dated week needs, at each block's own measured kilograms per picker-day.",
+  ready_to_pick: "A unit is ready when a sample that is still current puts it at or above the dry matter floor. A stale sample cannot say.",
+  crew_next_week: "Pickers the first dated week needs, at each unit's own measured kilograms per picker-day.",
   estimate_accuracy: "Fitted, not proven. One season is thin evidence.",
   stale_readings: "A dry matter sample past the crop's stale-sample limit describes fruit that has already been picked, so it cannot date a harvest.",
 };
@@ -42,7 +42,7 @@ function cardFor(k: OutlookKpi, bands: Bands | undefined): { value: string; hint
     case "crop_value":
       return { value: kesShort(k.value), hint: k.note, tone: "default" };
     case "ready_to_pick":
-      return { value: k.value == null ? "—" : `${qty(k.value)} ${k.value === 1 ? "block" : "blocks"}`, hint: k.note, tone: k.value ? "good" : "default" };
+      return { value: k.value == null ? "—" : `${qty(k.value)} ${k.value === 1 ? "unit" : "units"}`, hint: k.note, tone: k.value ? "good" : "default" };
     case "crew_next_week":
       return {
         value: k.value == null ? "—" : `${qty(k.value)} pickers`,
@@ -221,7 +221,7 @@ export function LossesCard({ losses, block }: { losses: LossView; block: string 
     >
       {!rows.length ? (
         <EmptyNote>
-          <b className="text-[var(--sd-text)]">{all.length ? "0" : "0 kg"}</b> — {all.length ? "lost on this block." : "no sick trees or gaps recorded."}
+          <b className="text-[var(--sd-text)]">{all.length ? "0" : "0 kg"}</b> — {all.length ? "lost on this unit." : "no sick trees or gaps recorded."}
         </EmptyNote>
       ) : (
         <ul className="flex flex-col gap-2.5">
@@ -292,7 +292,7 @@ export function AlertsList({ alerts }: { alerts: OutlookAlert[] }) {
 export function DeliveredBySeason({ rows }: { rows: SeasonOutlook["delivered_by_season"] }) {
   const hi = Math.max(1, ...rows.map((r) => r.kg));
   return (
-    <SectionCard testId="outlook-delivered" title="Delivered by season" description="Kilograms delivered per season from the yield history; tree crops alternate on and off years.">
+    <SectionCard testId="outlook-delivered" title="Delivered by season" description="Kilograms delivered per season: the recorded picks, or a typed season total where nothing was picked; tree crops alternate on and off years.">
       {!rows.length ? (
         <EmptyNote>No delivered kilograms on file yet.</EmptyNote>
       ) : (

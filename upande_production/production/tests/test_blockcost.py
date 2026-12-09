@@ -6,6 +6,7 @@ from upande_production.api import blockcost as api
 from upande_production.production.logic import blockcost as B
 from upande_production.production.logic import wm_pay
 from upande_production.production.logic.harvest import new_warehouse
+from upande_production.production.tests.cost_centres import assign_cost_centre
 from upande_production.production.tests.labour_mode import use_builtin_labour
 
 
@@ -44,9 +45,12 @@ class TestBlockCost(IntegrationTestCase):
 	def _wh(cls, name):
 		return new_warehouse(name, cls.company, farm=cls.farm.name)
 
-	def _unit(self, name, **kw):
-		return _make("Production Unit", unit_name=name, crop=self.crop.name, farm=self.farm.name,
+	def _unit(self, name, cost_centre=True, **kw):
+		u = _make("Production Unit", unit_name=name, crop=self.crop.name, farm=self.farm.name,
 			unit_type="Orchard Block", company=self.company, area_ha=kw.pop("area_ha", 2), **kw)
+		if cost_centre:  # accounts assign it; production never makes one
+			u.cost_center = assign_cost_centre(u.name, self.company)
+		return u
 
 	def _issue(self, unit, qty, amount, entry_type="Material Issue", d=None, receipt=False):
 		type(self).n += 1
@@ -85,6 +89,15 @@ class TestBlockCost(IntegrationTestCase):
 		self.assertEqual(rows[u2.name]["problems"], ["No warehouse"])
 		res = frappe.call("upande_production.api.production.block_links", crop=self.crop.name)
 		self.assertTrue({u1.name, u2.name, u3.name} <= {r["unit"] for r in res["rows"]})
+
+	def test_a_unit_without_a_cost_centre_says_so(self):
+		bare = self._unit("BC Bare", cost_centre=False)  # production makes none: accounts have not assigned one yet
+		self.assertFalse(frappe.db.get_value("Production Unit", bare.name, "cost_center"))
+		row = next(r for r in B.links(self.crop.name) if r["unit"] == bare.name)
+		self.assertIn("No cost centre", row["problems"])
+		self.assertIsNone(B.breakdown(bare.name, None, None)["cost_center"])
+		linked = self._unit("BC Linked")
+		self.assertEqual(B.breakdown(linked.name, None, None)["cost_center"], linked.cost_center)
 
 	def test_erp_budget_sums_cost_center(self):
 		u = self._unit("BC Budget")

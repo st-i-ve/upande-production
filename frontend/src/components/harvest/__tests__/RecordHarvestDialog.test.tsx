@@ -85,13 +85,13 @@ describe("RecordHarvestDialog", () => {
   it("narrows the blocks to the farm picked", async () => {
     open();
     await screen.findByRole("combobox", { name: "Farm" });
-    fireEvent.click(screen.getByRole("combobox", { name: "Block" }));
+    fireEvent.click(screen.getByRole("combobox", { name: "Unit" }));
     expect(await screen.findByRole("option", { name: "F1 · Block 1" })).toBeInTheDocument();
     expect(screen.getByRole("option", { name: "F2 · Block 3" })).toBeInTheDocument();
     fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
     fireEvent.click(screen.getByRole("combobox", { name: "Farm" }));
     fireEvent.click(await screen.findByRole("option", { name: "Farm Two" }));
-    fireEvent.click(screen.getByRole("combobox", { name: "Block" }));
+    fireEvent.click(screen.getByRole("combobox", { name: "Unit" }));
     const list = await screen.findByRole("listbox");
     expect(within(list).queryByRole("option", { name: /Block 1/ })).toBeNull();
     expect(within(list).getByRole("option", { name: "Block 2" })).toBeInTheDocument();

@@ -90,7 +90,7 @@ export function IrrigationDialog({
   const timerN = timer === "" ? null : Number(timer);
 
   const problems: string[] = [];
-  if (!pivot) problems.push("Choose the pivot.");
+  if (!pivot) problems.push("Choose the unit.");
   if (hours == null || hours <= 0) problems.push("The run must end after it starts.");
   else if (hours > 72) problems.push("A run longer than 72 hours looks like a typo.");
   if (!depth.trim() || !Number.isFinite(depthN) || depthN <= 0) problems.push("Enter the depth applied in mm, more than zero.");
@@ -133,21 +133,21 @@ export function IrrigationDialog({
       <DialogContent className="max-w-2xl">
         <DialogHeader>
           <DialogTitle>Record an irrigation run</DialogTitle>
-          <DialogDescription>One pass of a pivot. The depth applies to every slice it covered.</DialogDescription>
+          <DialogDescription>One irrigation pass over a unit. The depth applies to every part of it the pass covered.</DialogDescription>
         </DialogHeader>
         <DraftBar restored={draft.restored} onDiscard={draft.discard} />
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="ir-pivot">Pivot</Label>
+            <Label htmlFor="ir-pivot">Unit</Label>
             <Picker
               id="ir-pivot"
-              label="Pivot"
+              label="Unit"
               value={pivot}
               onChange={(v) => {
                 setPivot(v);
                 setSlices(form.pivots.find((x) => x.name === v)?.slices ?? []);
               }}
-              placeholder="Choose a pivot"
+              placeholder="Choose a unit"
               options={form.pivots.map((p) => p.name)}
             />
           </div>

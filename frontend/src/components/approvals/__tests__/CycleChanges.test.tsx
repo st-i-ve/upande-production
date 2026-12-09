@@ -122,7 +122,7 @@ describe("CycleChanges", () => {
     });
     show(true);
     const card = await screen.findByTestId("cycle-change-CCR-5");
-    expect(card).toHaveTextContent("Clear block PH1-B1");
+    expect(card).toHaveTextContent("Clear unit PH1-B1");
     expect(card).toHaveTextContent("2026-11-20");
     expect(card).toHaveTextContent("Other");
     expect(card).toHaveTextContent("Flooded");
