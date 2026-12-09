@@ -41,4 +41,12 @@ def before_install():
 
 
 def after_install():
+	ensure_propagation_unit_type()
 	_run(SETUP_PATCHES)
+
+
+def ensure_propagation_unit_type():
+	"""Summer Flower Settings defaults its unit type to "Propagation Unit"; propagation's fixture brings the
+	record too, but it syncs after planning installs, and any settings save before then fails on the link."""
+	if frappe.db.exists("DocType", "Warehouse Type") and not frappe.db.exists("Warehouse Type", "Propagation Unit"):
+		frappe.get_doc({"doctype": "Warehouse Type", "name": "Propagation Unit"}).insert(ignore_permissions=True)
