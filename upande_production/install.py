@@ -42,6 +42,7 @@ def before_install():
 
 def after_install():
 	ensure_propagation_unit_type()
+	ensure_bucket_field()
 	_run(SETUP_PATCHES)
 
 
@@ -50,3 +51,17 @@ def ensure_propagation_unit_type():
 	record too, but it syncs after planning installs, and any settings save before then fails on the link."""
 	if frappe.db.exists("DocType", "Warehouse Type") and not frappe.db.exists("Warehouse Type", "Propagation Unit"):
 		frappe.get_doc({"doctype": "Warehouse Type", "name": "Propagation Unit"}).insert(ignore_permissions=True)
+
+
+def ensure_bucket_field():
+	"""Stock Entry.custom_bucket_id (the roses harvest app writes it). A Link to Bucket QR Code where that
+	packhouse doctype exists; plain text elsewhere, since a Link to a missing doctype fails install."""
+	if frappe.db.exists("Custom Field", {"dt": "Stock Entry", "fieldname": "custom_bucket_id"}):
+		return
+	linked = bool(frappe.db.exists("DocType", "Bucket QR Code"))
+	from frappe.custom.doctype.custom_field.custom_field import create_custom_field
+	create_custom_field("Stock Entry", {
+		"fieldname": "custom_bucket_id", "label": "Bucket Id", "insert_after": "custom_greenhouse",
+		"fieldtype": "Link" if linked else "Data", "options": "Bucket QR Code" if linked else None,
+		"search_index": 1, "module": "Crop Production",
+	})
