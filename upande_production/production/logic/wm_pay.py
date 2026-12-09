@@ -1,6 +1,6 @@
 """What Work Management actually paid casual workers, read back onto production's units and operations (read-only).
 
-Production keeps no rate and computes no pay. Work Management (WM) prices each person-day on its actuals and pays
+Production computes no pay (an operation's rate per unit is only a yardstick: logic/earned.py). Work Management (WM) prices each person-day on its actuals and pays
 it through a payment run: the run's Additional Salary goes onto a Salary Slip, and when payroll submits that slip
 WM stamps each person-day row it carried as paid (Work Actuals Employee.paid = 1, .payment_ref = the run, .amount =
 what that person-day earned). That stamped amount is the only labour money production shows, labelled as paid by
@@ -70,9 +70,9 @@ def allocate(work_rows, paid_cells) -> dict:
 
 
 def place(paid, planner_tasks, unit_of_wh, op_of_task) -> list:
-	"""Unlinked paid person-days -> [{unit, operation, work_date, amount}].
+	"""Unlinked paid person-days -> [{unit, operation, work_date, amount, employee}].
 
-	paid: dicts with planner, block, task, work_date, amount. planner_tasks: {planner: (unit, operation)} from
+	paid: dicts with planner, block, task, work_date, amount and (when grouped per person) employee. planner_tasks: {planner: (unit, operation)} from
 	production plan tasks. unit_of_wh: {warehouse: unit} (only warehouses one unit owns). op_of_task: {WM Task:
 	operation}. A person-day that maps to no production unit is left out: it is not production's work."""
 	out = []
@@ -83,7 +83,7 @@ def place(paid, planner_tasks, unit_of_wh, op_of_task) -> list:
 		if not unit:
 			continue
 		out.append({"unit": unit, "operation": op or op_of_task.get(p.get("task")),
-			"work_date": getdate(p["work_date"]), "amount": flt(p["amount"])})
+			"work_date": getdate(p["work_date"]), "amount": flt(p["amount"]), "employee": p.get("employee")})
 	return out
 
 
@@ -114,8 +114,8 @@ def _linked(units, frm, to) -> list:
 	everyone = frappe.db.sql(f"""select name, wm_actuals, employee, work_date, qty from `tab{CLW}`
 		where docstatus < 2 and wm_actuals in %(a)s""", {"a": tuple(actuals)}, as_dict=True)
 	paid = allocate(everyone, cells)
-	return [{"unit": r.unit, "operation": r.operation, "work_date": getdate(r.work_date), "amount": paid[r.name]}
-		for r in rows if paid.get(r.name)]
+	return [{"unit": r.unit, "operation": r.operation, "work_date": getdate(r.work_date), "amount": paid[r.name],
+		"employee": r.employee} for r in rows if paid.get(r.name)]
 
 
 def _unlinked(units, frm, to) -> list:
@@ -133,11 +133,11 @@ def _unlinked(units, frm, to) -> list:
 	if not unit_of_wh and not planner_tasks:
 		return []
 	paid = frappe.db.sql(f"""select a.planner_request planner, a.block_section block, a.task, e.work_date,
-		sum(e.amount) amount from `tab{ROWS}` e join `tab{ACTUALS}` a on a.name = e.parent
+		e.employee, sum(e.amount) amount from `tab{ROWS}` e join `tab{ACTUALS}` a on a.name = e.parent
 		where e.parenttype = %(p)s and ifnull(e.paid, 0) = 1 and e.work_date between %(f)s and %(t)s
 		and (a.block_section in %(wh)s or a.planner_request in %(pl)s)
 		and not exists (select 1 from `tab{CLW}` w where w.wm_actuals = a.name and w.docstatus < 2)
-		group by a.planner_request, a.block_section, a.task, e.work_date""",
+		group by a.planner_request, a.block_section, a.task, e.work_date, e.employee""",
 		{"p": ACTUALS, "f": frm, "t": to, "wh": tuple(unit_of_wh) or ("",), "pl": tuple(planner_tasks) or ("",)},
 		as_dict=True)
 	if not paid:
@@ -149,7 +149,7 @@ def _unlinked(units, frm, to) -> list:
 
 
 def paid_items(units, frm, to) -> list:
-	"""[{unit, operation, work_date, amount}]: what WM paid for work on these units in the range (by work date)."""
+	"""[{unit, operation, work_date, amount, employee}]: what WM paid for work on these units in the range (by work date)."""
 	if not available() or not units:
 		return []
 	frm, to = getdate(frm), getdate(to)
@@ -170,6 +170,11 @@ def by_week(units, frm, to) -> dict:
 	from upande_production.production.logic.analytics import _monday
 
 	return sum_by(paid_items(units, frm, to), lambda i: _monday(i["work_date"]))
+
+
+def by_employee(units, frm, to) -> dict:
+	"""employee -> amount WM paid that person for work on these units done in the range (by work date)."""
+	return sum_by(paid_items(units, frm, to), lambda i: i["employee"])
 
 
 def total(units, frm, to) -> float:

@@ -25,7 +25,8 @@ def _mode() -> dict:
 
 
 def _settings() -> dict:
-	return {**labour.labour_settings(), "options": {k: list(v) for k, v in labour.OPTIONS.items()}, **_mode()}
+	return {**labour.labour_settings(), "options": {k: list(v) for k, v in labour.OPTIONS.items()}, **_mode(),
+		"term": labour.term()}
 
 
 @frappe.whitelist(methods=["POST"])
@@ -98,12 +99,14 @@ def save_labour_settings(values):
 	_need_manager()
 	values = as_dict(values) or {}
 	values.pop("labour_mode", None)  # changed only by connect / disconnect
+	values.pop("term", None)  # read only: the resolved labour term
 	unknown = set(values) - set(labour.DEFAULTS)
 	if unknown:
 		frappe.throw(_("Unknown setting: {0}").format(", ".join(sorted(unknown))), frappe.ValidationError)
 	for key, val in values.items():
 		if key in labour.OPTIONS and val not in labour.OPTIONS[key]:
 			frappe.throw(_("{0} is not a valid {1}.").format(val, key), frappe.ValidationError)
+	values = labour.clean_term_values(values)
 	doc = frappe.get_doc("Upande Production Settings")
 	doc.update(values)
 	doc.save()

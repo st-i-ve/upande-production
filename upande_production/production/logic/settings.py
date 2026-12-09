@@ -23,7 +23,7 @@ PAY_ROLES = {"Production Manager", "Production Supervisor", "System Manager", "A
 
 def can_see_pay() -> bool:
 	"""True for Administrator and the pay roles; Production Viewer and others never see money figures (costs).
-	Production keeps no labour rates or pay at all: Work Management does."""
+	Production pays no labour: Work Management does (operation rates are a yardstick only)."""
 	return frappe.session.user == "Administrator" or bool(PAY_ROLES & set(frappe.get_roles()))
 
 

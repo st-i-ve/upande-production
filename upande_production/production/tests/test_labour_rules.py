@@ -214,11 +214,12 @@ class TestLabourRules(IntegrationTestCase):
 		self.assertEqual(frappe.db.count("Casual Labour Work", {"employee": self.emps[0].name, "work_date": today()}), before)
 
 	def test_work_carries_no_pay(self):
-		"""Production records the work; rates and pay are Work Management's."""
+		"""Production records the work; pay is Work Management's. An operation's rate per unit is a yardstick for
+		the earned-against-paid view only: no work row carries a rate or pay."""
 		meta = frappe.get_meta("Casual Labour Work")
 		for f in ("rate", "pay_value", "paid", "paid_on", "payroll_reference", "rate_source", "pay_run"):
 			self.assertIsNone(meta.get_field(f), f)
-		self.assertIsNone(frappe.get_meta("Field Operation").get_field("default_rate"))
+		self.assertEqual(frappe.get_meta("Field Operation").get_field("default_rate").permlevel, 1)
 		self.assertIsNone(frappe.get_meta("Work Plan Task").get_field("rate"))
 		w = self._work(qty=3)
 		self.assertEqual((w.qty, w.uom, w.approval_status), (3, "Kg", "Pending"))

@@ -26,6 +26,7 @@
   "silage_pit_warehouse",
   "labour_section",
   "labour_term",
+  "labour_term_singular",
   "labour_mode",
   "wm_connected_on",
   "wm_connected_by",
@@ -168,11 +169,18 @@
   },
   {
    "fieldname": "labour_term",
-   "fieldtype": "Select",
+   "fieldtype": "Data",
    "label": "Labour Term",
-   "options": "Casual Labourers\nValue Adders",
    "default": "Casual Labourers",
-   "description": "The word this farm uses for its casual workers. Every screen, heading and the default designation follow it (for example Casual Labourers or Value Adders)."
+   "description": "What this farm calls its casual workers, in the plural (for example Casual Labourers or Value Adders). Every screen, heading and the default designation follow it.",
+   "length": 60
+  },
+  {
+   "fieldname": "labour_term_singular",
+   "fieldtype": "Data",
+   "label": "Labour Term (one person)",
+   "length": 60,
+   "description": "The word for one of them (for example Value Adder). Blank: worked out from the plural."
   },
   {
    "fieldname": "labour_mode",
@@ -299,7 +307,7 @@
  ],
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-12-03 12:00:00.000000",
+ "modified": "2026-12-09 02:42:31.000000",
  "modified_by": "Administrator",
  "module": "Production",
  "name": "Upande Production Settings",

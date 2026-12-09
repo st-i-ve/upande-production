@@ -14,6 +14,7 @@
   "role",
   "color",
   "work_uom",
+  "default_rate",
   "daily_target",
   "target_uom",
   "is_harvest",
@@ -53,6 +54,13 @@
    "fieldtype": "Link",
    "label": "Work UOM",
    "options": "UOM"
+  },
+  {
+   "fieldname": "default_rate",
+   "fieldtype": "Currency",
+   "label": "Rate per Unit",
+   "permlevel": 1,
+   "description": "What one unit of the work UOM is worth (qty x rate). A yardstick only: production never pays with it. Pay is made in HR / Work Management; the labour page sets it beside what was paid."
   },
   {
    "fieldname": "daily_target",
@@ -105,7 +113,7 @@
  ],
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-12-08 18:00:00.000000",
+ "modified": "2026-12-09 02:42:31.000000",
  "modified_by": "Administrator",
  "module": "Production",
  "name": "Field Operation",

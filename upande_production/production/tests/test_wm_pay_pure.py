@@ -61,7 +61,13 @@ class TestPlace(unittest.TestCase):
 
 	def test_planner_of_a_plan_task_wins(self):
 		out = wm_pay.place([self.paid()], {"PL1": ("U1", "OP1")}, {"WH1": "U9"}, {"T1": "OP9"})
-		self.assertEqual(out, [{"unit": "U1", "operation": "OP1", "work_date": date(2026, 11, 30), "amount": 320}])
+		self.assertEqual(out, [{"unit": "U1", "operation": "OP1", "work_date": date(2026, 11, 30), "amount": 320,
+			"employee": None}])
+
+	def test_the_person_paid_is_carried(self):
+		out = wm_pay.place([self.paid(employee="E7")], {"PL1": ("U1", "OP1")}, {}, {})
+		self.assertEqual(out[0]["employee"], "E7")
+		self.assertEqual(wm_pay.sum_by(out + out, lambda i: i["employee"]), {"E7": 640})
 
 	def test_block_and_activity_when_no_plan_task(self):
 		out = wm_pay.place([self.paid(planner="PLX")], {"PL1": ("U1", "OP1")}, {"WH1": "U9"}, {"T1": "OP9"})

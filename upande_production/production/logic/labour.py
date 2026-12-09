@@ -38,6 +38,8 @@ DEFAULTS = {
 	"attendance_required": 0,
 	"attendance_source": "Production",
 	"max_backdate_days": 0,
+	"labour_term": "Casual Labourers",
+	"labour_term_singular": "",
 }
 
 # labour_mode is changed by connect()/disconnect(), not by saving the settings
@@ -96,7 +98,59 @@ def describe(mode, installed, inbound) -> dict:
 	return out
 
 
+DEFAULT_TERM = "Casual Labourers"
+# known plurals whose singular is not just the plural less its "s"
+KNOWN_SINGULARS = {"Casual Labourers": "Casual Labourer", "Value Adders": "Value Adder"}
+MAX_TERM = 60
+
+
+def singular_of(plural) -> str:
+	"""A best guess at the singular of the farm's word: "Value Adders" -> "Value Adder", "Daily Casuals" ->
+	"Daily Casual", "Casual Labour" (no plural ending) stays as it is. Pure."""
+	plural = (plural or "").strip()
+	if plural in KNOWN_SINGULARS:
+		return KNOWN_SINGULARS[plural]
+	low = plural.lower()
+	if low.endswith("ies") and len(plural) > 3:
+		return plural[:-3] + ("Y" if plural[-3:].isupper() else "y")
+	if low.endswith(("ches", "shes", "sses", "xes")):
+		return plural[:-2]
+	if low.endswith("s") and not low.endswith("ss") and len(plural) > 1:
+		return plural[:-1]
+	return plural
+
+
+def term_of(plural, singular=None) -> dict:
+	"""{plural, singular}: the farm's word for its casual workers (free text in the settings), the singular
+	as keyed or else guessed from the plural; blank means the default. Pure."""
+	plural = " ".join((plural or "").split())[:MAX_TERM] or DEFAULT_TERM
+	singular = " ".join((singular or "").split())[:MAX_TERM] or singular_of(plural)
+	return {"plural": plural, "singular": singular}
+
+
+def clean_term_values(values: dict) -> dict:
+	"""The labour term keys of a settings save, trimmed; a blank plural is refused (blank singular = guess)."""
+	out = dict(values)
+	if "labour_term" in out:
+		plural = " ".join(str(out["labour_term"] or "").split())
+		if not plural:
+			frappe.throw(_("Say what this farm calls its casual workers."), frappe.ValidationError)
+		if len(plural) > MAX_TERM:
+			frappe.throw(_("Keep the word under {0} characters.").format(MAX_TERM), frappe.ValidationError)
+		out["labour_term"] = plural
+	if "labour_term_singular" in out:
+		out["labour_term_singular"] = " ".join(str(out["labour_term_singular"] or "").split())[:MAX_TERM]
+	return out
+
+
 # -- site ---------------------------------------------------------------------------------------------------
+
+
+def term() -> dict:
+	"""{plural, singular} as the settings hold them now."""
+	get = frappe.db.get_single_value
+	return term_of(get("Upande Production Settings", "labour_term"),
+		get("Upande Production Settings", "labour_term_singular"))
 
 
 def labour_settings() -> dict:

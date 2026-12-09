@@ -1,9 +1,11 @@
 """Desk API for the casual labour roster and its KPIs. Every endpoint returns data or {"error": msg}."""
 
 import frappe
+from frappe import _
 
 from upande_production.api.envelope import as_dict, run
-from upande_production.production.logic import labourers, people
+from upande_production.production.logic import earned, labourers, people
+from upande_production.production.logic.settings import can_see_pay
 
 
 def _need(doctype, ptype="read"):
@@ -73,3 +75,14 @@ def people_labourers(crop=None, from_date=None, to_date=None):
 	"""The Casual Labourers page: the roster with each person's figures, flags, block/activity shares and weekly strip."""
 	_need("Casual Labourer")
 	return people.labourer_people(crop or None, from_date or None, to_date or None)
+
+
+@frappe.whitelist(methods=["POST"])
+@run
+def pay_vs_work(crop, from_date=None, to_date=None, farm=None, unit=None):
+	"""Per person over the range: work done, earned by the work (qty x the operation's rate per unit), what Work
+	Management paid and the difference. A view only: production never pays. Pay roles only."""
+	_need("Casual Labour Work")
+	if not can_see_pay():
+		frappe.throw(_("You may not see pay figures."), frappe.PermissionError)
+	return earned.pay_vs_work(crop, from_date or None, to_date or None, farm or None, unit or None)

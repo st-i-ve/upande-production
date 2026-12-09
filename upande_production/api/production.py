@@ -238,15 +238,11 @@ def plugin_nav(crops):
 	return out
 
 
-# the farm's word for its casual workers (Upande Production Settings > Labour Term), singular and plural
-LABOUR_TERMS = {"Casual Labourers": "Casual Labourer", "Value Adders": "Value Adder"}
-
-
+# the farm's word for its casual workers (Upande Production Settings > Labour Term, free text), plural and singular
 def labour_term():
-	plural = frappe.db.get_single_value("Upande Production Settings", "labour_term") or "Casual Labourers"
-	if plural not in LABOUR_TERMS:
-		plural = "Casual Labourers"
-	return {"plural": plural, "singular": LABOUR_TERMS[plural]}
+	from upande_production.production.logic.labour import term
+
+	return term()
 
 
 # -- overview, units, cycles -------------------------------------------------
