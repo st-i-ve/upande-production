@@ -281,6 +281,8 @@ Every patch:
 - A block's warehouse is `<Block name> - <abbr>` under the farm's group warehouse; its Warehouse Type is the unit type (Block) when that type exists.
 - Kaitet: a Greenhouse-type warehouse holding beds and no unit becomes a Greenhouse unit in the one crop group whose unit word is Greenhouse; with none (Mutara) or several, nothing is made and the count is printed.
 - Patches, in order: `flower_crop_groups`, `greenhouse_units`, `copy_crop_protocols`, `copy_flower_cycles` (each also runnable with `bench execute upande_production.patches.<name>.execute`).
+- Read-only check of the rule on mp-takeover.local (2026-12-09): 614 of 641 cycles resolve to a Summer Flowers crop, 19 to Roses (17 Standard, 2 Spray), 8 (item group "Summer Flowers") to none. **To confirm with the user:** of the 81 unflagged blocks that carry cycles, 64 run Summer Flowers cycles (Eryngium, Solidago ...), 12 run the Rosa cycles and 5 have only ended cycles. A unit follows its running cycle's group (`unit_groups`), so the 64 show under Summer Flowers, not Roses; the 12 + 5, and the 27 unflagged blocks with no cycle, go to Roses.
+- Next slices: generic API/pages with beds (`list_units` / `get_unit` bed counts, `save_cycle` with `beds` / `bed_range`); phase 2 link patch (`Block.greenhouse`, `Bed.greenhouse`, `Crop Cycle.production_crop_cycle`, `Planting Calendar.cycle`, harvests from flush actuals); the old → new one-way copy on `Crop Cycle.on_update`; then switching readers to Production Protocol and Production Crop Cycle.
 
 **Order and size:** shipped fields + `cycle_beds` logic (M) → phase 1 patches (L) → generic API/pages with beds (M) → phase 2 (S) → switch + one-way copy + mobile + operations_api (L) → nav cleanup (M) → phase 4 (M).
 
