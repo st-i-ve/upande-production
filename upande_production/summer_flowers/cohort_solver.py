@@ -1,70 +1,32 @@
 # Copyright (c) 2026, James Kiruga and contributors
-# For license information, please see license.txt
 
-"""Sizing a season's plantings as one problem instead of one week at a time.
-
-The planner used to answer each short week on its own: divide the shortfall by
-what a plant gives in its FIRST productive week, plant that many, fold the
-result in and move on. For a crop that is cut once those are the same number.
-For a crop that is cut for a year they are not, and that is where the plans went
-wrong.
-
-Eryngium gives 0.085 stems a plant in its first productive week, 0.459 at the
-peak and 0.136 on average across the 52 weeks it is cut. A cohort sized on 0.085
-is sized on the weakest point of its own curve, and from its third week it
-delivers up to five times what it was planted for -- not once, every week, for a
-year. SFPP-2026-00067 closed four weeks exactly and overshot the other
-forty-eight by an average of 82%: 1.82 million plants for a season that a little
-over a million covers.
-
-Nothing was wrong with the arithmetic in that loop. What was wrong is the
-question. A cohort is not a week's answer, it is a year's, and it has to be
-sized against every week it will feed.
-
-Two rules make the better question solvable:
-
-  * A cohort may start producing BEFORE the plan's window. Its early, weak weeks
-    then fall into the preceding season and its strong weeks land on the demand
-    being planned. Without this rule the band below is simply unreachable: the
-    first week of a cold start can only be served by a cohort at its weakest,
-    and that one cohort then floods the rest of the year.
-  * A week may sit anywhere inside a tolerance band of its demand rather than
-    being driven to meet it exactly, while the season as a whole still covers
-    the season.
-
-Of every planting programme that satisfies those, this takes the one that plants
-the fewest plants, because plants are what is bought.
-"""
+"""Sizing a season's plantings as one problem instead of one week at a time."""
 
 import math
 
 from upande_production.summer_flowers.simplex import minimise
 
 # Above this the tableau costs more than the answer is worth, so a long horizon
-# is solved a slice at a time, each slice seeing what the ones before it planted.
 MAX_SOLVE_WEEKS = 70
+
+# The fewest plants is a lumpy answer: a linear programme plants in as few
+# weeks as it can, so a season's tail came out as two plantings of 100,000 and
+# the deliveries behind them as two of 120,000 TC. A week's planting is capped
+# at a few times the season's average, as long as that costs no more than this
+# share of extra plants.
+SMOOTH_COST = 0.03
+SMOOTH_FACTORS = (2.0, 3.0, 4.0)
 
 
 def plan_cohorts(rates, demand, standing=None, band=0.10, season_floor=True,
-                 earliest_start=None, rounding_plants=1):
+                 earliest_start=None, rounding_plants=1, allowed_starts=None):
 	"""How many plants to start in which week, for one variety at one farm.
 
-	`rates` is stems per plant for each week of a cohort's productive life, in
-	order: rates[0] is its first productive week. `demand` and `standing` are
-	weekly, across the plan's window. The answer is {start: plants}, where
-	`start` is the window index of a cohort's first productive week and may be
-	negative -- a cohort already cutting when the window opens.
-
-	`band` is the tolerance either way: 0.10 lets a week land between 90% and
-	110% of its demand. A week with no demand is not capped, because there is no
-	percentage of nothing and stems grown then belong to another season's plan.
-
-	`rounding_plants` is how much bigger than this answer a cohort may end up
-	once it is rounded to something plantable -- a whole plant here, but the
-	caller sizes it to whole beds or to the protocol's minimum area, and that
-	rounding lands in the same weeks. Room is left for it, so the band holds for
-	the plan that is finally written rather than for the one solved here.
-	"""
+	`allowed_starts` is the only weeks a cohort may start in, as offsets into
+	the demand window. Material does not arrive on demand: a house comes on
+	its own rhythm, and a week no house can deliver to is a week nothing can
+	be planted in, however neatly it would have closed a gap. Given None, any
+	week is open, which is the answer for a crop raised from our own pool."""
 	rates = [float(r or 0) for r in rates]
 	weeks = len(demand)
 	if not rates or not weeks or max(rates) <= 0:
@@ -74,21 +36,19 @@ def plan_cohorts(rates, demand, standing=None, band=0.10, season_floor=True,
 
 	step = max(1.0, float(rounding_plants or 1))
 	report = {"band_held": True, "slices": 0}
+	allowed = None if allowed_starts is None else sorted({int(x) for x in allowed_starts})
+	# Nowhere to plant at all. The caller is told, rather than handed an empty
+	# programme that reads exactly like a season with no demand in it.
+	if allowed is not None and not allowed:
+		report["no_delivery_weeks"] = True
+		return {}, report
 	if weeks <= MAX_SOLVE_WEEKS:
 		report["slices"] = 1
 		return _solve(rates, demand, standing, band, season_floor, earliest_start,
-		              step, report), report
+		              step, report, allowed), report
+
 
 	# A long horizon in slices. Each slice is solved against what is already
-	# standing plus everything the earlier slices planted, so a cohort is never
-	# counted twice and a boundary is not a cold start.
-	#
-	# Each slice can SEE a cohort's whole life, not just the part inside it: it
-	# is solved over its own weeks plus a full productive span beyond them, and
-	# only the cohorts starting inside the slice are kept. Without that look
-	# ahead a slice plants for its own last weeks and floods the first weeks of
-	# the next one, which no later slice can undo -- a three-year plan came out
-	# 73% over in the weeks either side of each boundary.
 	out = {}
 	have = list(standing)
 	span = len(rates)
@@ -96,13 +56,14 @@ def plan_cohorts(rates, demand, standing=None, band=0.10, season_floor=True,
 		hi = min(weeks, lo + MAX_SOLVE_WEEKS)
 		far = min(weeks, hi + span)
 		# Only the first slice may reach back before its own first week. A later
-		# one that did would plant into weeks an earlier slice has already filled
-		# to their ceiling -- and it cannot see those weeks to know it, which is
-		# how a three-year plan ran 25% over in the middle of its second year.
 		back = (-(span - 1) if earliest_start is None else earliest_start) if lo == 0 else 0
 		report["slices"] += 1
+		# The slice counts its weeks from its own start, so the allowed weeks
+		# have to be shifted with it or a late slice plants on the wrong beat.
+		here = (None if allowed is None
+		        else [x - lo for x in allowed if x - lo >= back])
 		part = _solve(rates, demand[lo:far], have[lo:far], band, season_floor,
-		              back, step, report)
+		              back, step, report, here, reach_from=lo, reach_upto=hi - lo)
 		for s, plants in part.items():
 			if s >= hi - lo:
 				continue  # a later slice's to decide, with its own demand in view
@@ -115,10 +76,13 @@ def plan_cohorts(rates, demand, standing=None, band=0.10, season_floor=True,
 
 
 def _solve(rates, demand, standing, band, season_floor, earliest_start, step=1.0,
-           report=None):
+           report=None, allowed_starts=None, reach_from=0, reach_upto=None):
 	span, weeks = len(rates), len(demand)
 	first = -(span - 1) if earliest_start is None else int(earliest_start)
 	starts = list(range(first, weeks))
+	if allowed_starts is not None:
+		open_weeks = set(allowed_starts)
+		starts = [s for s in starts if s in open_weeks]
 	n = len(starts)
 	if not n:
 		return {}
@@ -131,22 +95,40 @@ def _solve(rates, demand, standing, band, season_floor, earliest_start, step=1.0
 			if 0 <= w < weeks and r > 0:
 				a[w][j] = r
 
+	# Weeks nothing allowed to be planted can ever reach. Asking them to meet
+	# their floor makes the whole season unsolvable, and the answer the plan
+	# needs is not "plant nothing": it is "plant everything the open weeks can
+	# carry, and here is the week that stays short". A supplier on twenty
+	# weeks' lead does this to the opening of every plan drawn today.
+	# Only weeks that would actually ASK something of a cohort: a week already
+	# covered by what is standing needs nothing planted for it, so it is not
+	# short however far away the next delivery is.
+	out_of_reach = [w for w in range(weeks)
+	                if float(demand[w]) * (1.0 - band) - standing[w] > 0
+	                and not any(a[w])]
+	if out_of_reach and report is not None:
+		# Reported in the CALLER's week numbers, and only for the weeks this
+		# slice is actually deciding: the tail a slice reads past its own end
+		# belongs to the next one, which may well be able to reach it.
+		mine = [w for w in out_of_reach
+		        if reach_upto is None or w < reach_upto]
+		if mine:
+			report.setdefault("weeks_out_of_reach", [])
+			seen = set(report["weeks_out_of_reach"])
+			report["weeks_out_of_reach"] += [w + reach_from for w in mine
+			                                 if w + reach_from not in seen]
+			report["weeks_out_of_reach"].sort()
+
 	# Plants are whole, and a cohort is rounded up again to something plantable
-	# -- the protocol's minimum area, or a whole bed. That rounding lands in the
-	# same weeks as the cohort, so room is left under each ceiling for it.
-	#
-	# How much room is a guess, and a bad guess is expensive both ways. The
-	# worst case -- every cohort rounded up by a full step -- is what a bed-sized
-	# step makes of it: Dahlia plants 300 to a bed against a band of 2,600 stems,
-	# and reserving 3,600 made the band unsatisfiable, so the solver abandoned
-	# every ceiling and came back 90% over. So it is tried generously and then
-	# less so, and the first allowance that can be met is the one used.
-	# A smaller allowance is a weaker constraint, so if none at all is still
-	# unsatisfiable nothing in between can help and there is no point looking.
+	used = {}
+
 	def attempt(guess):
 		rows, rhs = _rows(a, demand, standing, band, season_floor, weeks, n,
-		                  sum(rates) * max(0.0, guess))
-		return minimise([1.0] * n, rows, rhs) if rows else None
+		                  sum(rates) * max(0.0, guess), skip=out_of_reach)
+		got = minimise([1.0] * n, rows, rhs) if rows else None
+		if got is not None:
+			used["rows"], used["rhs"] = rows, rhs
+		return got
 
 	x = attempt(step)
 	if x is None:
@@ -163,30 +145,57 @@ def _solve(rates, demand, standing, band, season_floor, earliest_start, step=1.0
 
 	if x is None:
 		# No allowance makes the band reachable -- usually a week whose demand no
-		# cohort can get to in time, or a planting quantum coarser than the band
-		# itself. Cover the demand instead and let the plan report the overshoot.
 		if report is not None:
 			report["band_held"] = False
 		rows, rhs = _rows(a, demand, standing, band, season_floor, weeks, n, 0.0,
-		                  ceilings=False)
+		                  ceilings=False, skip=out_of_reach)
 		x = minimise([1.0] * n, rows, rhs) if rows else None
 	if x is None:
 		return {}
+	if used.get("rows"):
+		x = _smoothed(x, starts, used["rows"], used["rhs"], report)
 
 	# Plants are whole, and a part-plant rounds up: under-planting to save a
-	# fraction of a plant is not a saving anybody wanted.
 	return {s: int(math.ceil(p)) for s, p in zip(starts, x) if math.ceil(p) >= 1}
 
 
+def _smoothed(x, starts, rows, rhs, report=None):
+	"""The same programme with no week planting more than a few times the
+	season's average, where the demand allows it and it costs little; otherwise
+	the programme as it was. A week the demand really needs big -- the season's
+	opening, say -- makes every cap impossible, and then nothing changes."""
+	n = len(x)
+	total = sum(x)
+	on = [s for s, p in zip(starts, x) if p >= 1]
+	if total <= 0 or len(on) < 2:
+		return x
+	average = total / float(max(on) - min(on) + 1)
+	for factor in SMOOTH_FACTORS:
+		cap = average * factor
+		if cap >= max(x):
+			return x
+		y = minimise([1.0] * n, rows + [[1.0 if i == j else 0.0 for i in range(n)]
+		                                for j in range(n)], rhs + [cap] * n)
+		if y is not None and sum(y) <= total * (1.0 + SMOOTH_COST):
+			if report is not None:
+				report["weekly_cap_plants"] = int(math.ceil(cap))
+			return y
+	return x
+
+
 def _rows(a, demand, standing, band, season_floor, weeks, n, allowance,
-          ceilings=True):
+          ceilings=True, skip=None):
 	"""The band, week by week, as rows of `rows . x <= rhs`."""
 	rows, rhs = [], []
+	unreachable = set(skip or ())
 	for w in range(weeks):
 		d = float(demand[w])
+		# A week no permitted cohort reaches cannot be held to the band. It is
+		# left to come out as the deficit it is.
+		if w in unreachable:
+			continue
 		if d <= 0:
 			# Nothing is asked for in this week, so nothing is required of it and
-			# nothing is forbidden: what grows then is the next season's to sell.
 			continue
 		floor = d * (1.0 - band) - standing[w]
 		if floor > 0:
@@ -199,10 +208,12 @@ def _rows(a, demand, standing, band, season_floor, weeks, n, allowance,
 			rows.append(list(a[w]))
 			rhs.append(ceiling)
 		# A week already over its ceiling from standing crop cannot be fixed by
-		# planting, so it is left out rather than making the whole plan insoluble.
 
 	if season_floor:
-		want = sum(float(d) for d in demand) - sum(standing)
+		want = (sum(float(d) for w, d in enumerate(demand)
+		            if w not in unreachable)
+		        - sum(s for w, s in enumerate(standing)
+		              if w not in unreachable))
 		if want > 0:
 			total = [sum(a[w][j] for w in range(weeks)) for j in range(n)]
 			rows.append([-v for v in total])

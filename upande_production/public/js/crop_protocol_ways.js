@@ -107,6 +107,37 @@ frappe.ui.form.on("Crop Protocol", {
 			<td style="width:30px">${ro ? "" : `<a class="sf-del-lift text-muted" data-name="${l.name}" title="${__("Remove lift")}">✕</a>`}</td>
 		</tr>`).join("");
 
+		// What this road loses, as against what the protocol loses as a whole.
+		// Blank is not nought: it means "no figure of its own", and the
+		// protocol's own percentage stands. Roots do not root in propagation
+		// and a crown does not establish like a plantlet, so a protocol with
+		// two roads and one set of percentages is almost always describing
+		// only one of them.
+		// This road and no other. There is no protocol-wide figure behind it
+		// any more: a box left empty means this road loses nothing there, and
+		// the survival below says so plainly rather than quietly borrowing a
+		// number typed for a different road.
+		const ord = flt(w.order_loss_pct);
+		const root = flt(w.rooting_success_pct) || 100;
+		const est = flt(w.field_establishment_pct) || 100;
+		const survives = (1 - ord / 100) * (root / 100) * (est / 100) * 100;
+		const blank = [
+			!flt(w.order_loss_pct) ? __("the order") : null,
+			!flt(w.rooting_success_pct) ? __("rooting") : null,
+			!flt(w.field_establishment_pct) ? __("establishment") : null,
+		].filter((x) => x);
+		const losses_block = `<div class="mt-3"><b>${__("What this route loses")}</b>
+			<span class="text-muted small">${__("the only place losses are typed; the extra to order follows from them")}</span>
+			<div class="row mt-1 row-cols-4">
+				<div class="col"><label class="small text-muted">${__("Lost on the order %")}</label>${num(w.doctype, w.name, "order_loss_pct", flt(w.order_loss_pct), false)}</div>
+				<div class="col"><label class="small text-muted">${__("Root in propagation %")}</label>${num(w.doctype, w.name, "rooting_success_pct", flt(w.rooting_success_pct), false)}</div>
+				<div class="col"><label class="small text-muted">${__("Establish once planted %")}</label>${num(w.doctype, w.name, "field_establishment_pct", flt(w.field_establishment_pct), false)}</div>
+				<div class="col"><label class="small text-muted">${__("Of what is bought, stands up")}</label>
+					<div class="form-control input-xs ${survives < 60 ? "text-danger" : ""}" style="background:transparent"><b>${format_number(survives, null, 2)}%</b></div></div>
+			</div>
+			${blank.length ? `<div class="text-muted small mt-1">${__("Nothing is lost on this road at: {0}. Leave a box empty only if that is true of it.", [blank.join(", ")])}</div>` : ""}
+		</div>`;
+
 		const lifts_block = info.lifts
 			? `<div class="mt-3"><b>${__("Lifts")}</b> <span class="text-muted small">${__("only if a consignment is handed over in parts; shares add up to 100%")}</span>
 				${lifts.length ? `<table class="table table-sm table-bordered mt-1 mb-1"><thead><tr>
@@ -133,6 +164,7 @@ frappe.ui.form.on("Crop Protocol", {
 			<table class="table table-sm table-bordered mt-1 mb-0"><thead><tr>
 				<th>${__("Activity")}</th><th>${__("Weeks")}</th><th class="text-right">${__("Week")}</th><th>${__("Notes")}</th>
 			</tr></thead><tbody>${stage_rows}</tbody></table>
+			${losses_block}
 			${lifts_block}
 		</div>`;
 	};
@@ -143,7 +175,9 @@ frappe.ui.form.on("Crop Protocol", {
 			const f = $i.data("f");
 			const v = $i.attr("type") === "number" ? flt($i.val()) : $i.val();
 			await frappe.model.set_value($i.data("dt"), $i.data("name"), f, v);
-			if (f === "weeks" || f === "trough_weeks" || f === "rooting_weeks" || f === "share_pct") {
+			if (f === "weeks" || f === "trough_weeks" || f === "rooting_weeks"
+					|| f === "share_pct" || f === "order_loss_pct"
+					|| f === "rooting_success_pct" || f === "field_establishment_pct") {
 				ways.render(frm);
 			}
 		});

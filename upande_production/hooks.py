@@ -59,7 +59,10 @@ doctype_js = {
 	],
 	"Crop Cycle": "public/js/crop_cycle_planting.js",
 }
-doctype_list_js = {"Block": "public/js/block_list.js"}
+doctype_list_js = {
+	"Block": "public/js/block_list.js",
+	"Crop Protocol": "public/js/crop_protocol_list.js",
+}
 # doctype_tree_js = {"doctype" : "public/js/doctype_tree.js"}
 # doctype_calendar_js = {"doctype" : "public/js/doctype_calendar.js"}
 
@@ -166,7 +169,8 @@ doc_events = {
 	# Summer flowers (ported from upande_summer_flowers). The Crop Cycle class override below runs the lifecycle.
 	"Crop Protocol": {
 		"before_validate": "upande_production.summer_flowers.crop_protocol.before_validate",
-		"validate": "upande_production.summer_flowers.crop_protocol.validate",
+		"validate": ["upande_production.summer_flowers.crop_protocol.validate",
+		             "upande_production.summer_flowers.leads.apply"],
 		"on_update": "upande_production.summer_flowers.crop_protocol.on_update",
 	},
 	"Block": {
@@ -493,3 +497,11 @@ SUMMER_FLOWERS_OVERRIDES = {
 	"upande_summer_flowers.summer_flowers.route_ways.route_stages": "upande_production.summer_flowers.route_ways.route_stages",
 }
 override_whitelisted_methods.update(SUMMER_FLOWERS_OVERRIDES)
+
+
+# Paths upande_summer_flowers gained after the November port; old callers keep working.
+override_whitelisted_methods.update({
+	"upande_summer_flowers.summer_flowers.crop_protocol.paste_protocol": "upande_production.summer_flowers.crop_protocol.paste_protocol",
+	"upande_summer_flowers.summer_flowers.delivery_confirmation.revise_to_confirmed": "upande_production.summer_flowers.delivery_confirmation.revise_to_confirmed",
+	"upande_summer_flowers.summer_flowers.protocol_repair.repair": "upande_production.summer_flowers.protocol_repair.repair",
+})

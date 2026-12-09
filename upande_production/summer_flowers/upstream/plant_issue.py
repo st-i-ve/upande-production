@@ -2,4 +2,4 @@
 
 from upande_production.summer_flowers.upstream import make_getattr
 
-__getattr__ = make_getattr(['upande_propagation.plant_issue'], "plant_issue")
+__getattr__ = make_getattr(['upande_propagation.summer_flowers.plant_issue', 'upande_propagation.plant_issue'], "plant_issue")

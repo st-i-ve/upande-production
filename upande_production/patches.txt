@@ -9,6 +9,8 @@ upande_production.patches.keep_value_adder_naming
 
 upande_production.patches.take_over_from_upande_summer_flowers
 
+upande_production.patches.v1_3.take_over_summer_flowers_december
+
 [post_model_sync]
 # Patches added in this section will be executed after doctypes are migrated
 upande_production.patches.backfill_work_approval
