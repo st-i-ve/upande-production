@@ -200,6 +200,7 @@ after_migrate = [
 	"upande_production.summer_flowers.protocol_merge.after_migrate",
 	"upande_production.summer_flowers.tours.sync_form_tours",
 	"upande_production.install.ensure_bucket_field",
+	"upande_production.patches.ensure_production_desktop_icon.execute",
 ]
 # The summer flower lifecycle rides on Crop Cycle (gated on custom_is_summer_flower_cycle) and Bed.
 override_doctype_class = {
