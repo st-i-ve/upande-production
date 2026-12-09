@@ -12,7 +12,7 @@ from upande_production.production.logic import task_schedule
 from upande_production.production.logic.settings import (
 	PAY_ROLES, can_reschedule, can_see_pay, is_assistant_manager, is_manager, limited_sections,
 )
-from upande_production.production.logic import progress, task_approval, unit_groups, unit_words
+from upande_production.production.logic import progress, season_totals, task_approval, unit_groups, unit_words
 from upande_production.production.logic.units import unit_filter
 from upande_production.production.logic.weeks import iso_week_bounds
 
@@ -287,7 +287,23 @@ def get_unit(name):
 		limit=20,
 	)
 	# what installed plug-in apps recorded on this unit (production_unit_activity hook); [] with none installed
-	return {"unit": unit, "cycles": cycles, "recent_work": work_rows, "plugin_activity": plugins.unit_activity(name)}
+	return {"unit": unit, "cycles": cycles, "recent_work": work_rows, "plugin_activity": plugins.unit_activity(name),
+		"season_totals": season_totals.summary(season_totals.rows_for_units([name]))}
+
+
+@frappe.whitelist(methods=["POST"])
+@run
+def season_discrepancies(crop, farm=None, tolerance_pct=None):
+	"""Per unit and season: a typed season total beside the recorded picks (logic/season_totals). Retired units are
+	listed too: their seasons are still history."""
+	_need("Production Unit")
+	_need("Production Harvest")
+	filters = {"crop": crop, "is_group": 0}
+	if farm:
+		filters["farm"] = farm
+	units = frappe.get_all("Production Unit", filters=filters, pluck="name", limit_page_length=0)
+	tol = flt(tolerance_pct) if tolerance_pct not in (None, "") else season_totals.TOLERANCE_PCT
+	return season_totals.summary(season_totals.rows_for_units(units, tol), tol)
 
 
 _CYCLE_FIELDS = [

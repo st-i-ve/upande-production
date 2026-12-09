@@ -14,6 +14,7 @@ import {
   UndatedChip,
 } from "@/components/forecast/outlook-cards";
 import { SectionCard } from "@/components/forecast/forecast-ui";
+import { SeasonDiscrepancyCard } from "@/components/forecast/SeasonTotals";
 import { PillEditor } from "@/components/forecast/forecast-ui";
 import { OrchardMap } from "@/components/forecast/outlook-map";
 import { SeasonTimeline } from "@/components/forecast/outlook-timeline";
@@ -147,6 +148,7 @@ export function Outlook() {
               <AlertsList alerts={data.alerts} />
               <DeliveredBySeason rows={data.delivered_by_season} />
             </div>
+            <SeasonDiscrepancyCard crop={crop.name} farm={farm || undefined} />
           </>
         )}
       </AccentScope>

@@ -14,7 +14,7 @@ import unittest
 
 import frappe
 from frappe.tests import IntegrationTestCase
-from frappe.utils import nowdate
+from frappe.utils import add_days, cint, flt, getdate, nowdate
 
 from upande_production.api import avocado as api
 from upande_production.production.demo import real_blocks
@@ -39,6 +39,20 @@ def _batch_kg():
 def _early_total():
 	return sum(parts[(DEMO["season"], "Early")][0]
 			   for parts in DEMO["history"].values() if (DEMO["season"], "Early") in parts)
+
+
+def _bad_kg():
+	"""The seed's row of several days keyed as one: a recorded pick, so it is delivered (logic/season_totals)."""
+	bad = DEMO.get("bad_harvest") or {}
+	if bad.get("block") not in DEMO["blocks"] or bad.get("block") not in DEMO["history"]:
+		return 0
+	if add_days(getdate(nowdate()), -cint(bad.get("days_ago"))).year != DEMO["season"]:
+		return 0
+	return flt(bad.get("kg"))
+
+
+def _delivered():
+	return _early_total() + _bad_kg()
 
 
 @contextlib.contextmanager
@@ -100,16 +114,18 @@ class TestAvocadoApi(IntegrationTestCase):
 		self.assertEqual(manual["vs_budget"]["diff_kg"], manual["total_kg"] - r["budget"]["budget_kg"])
 		# the automatic forecast is the late crop only: budget is compared with delivered + on the trees
 		vb = auto["vs_budget"]
-		self.assertEqual(vb["delivered_kg"], _early_total())
-		self.assertEqual(vb["outturn_kg"], _early_total() + auto["total_kg"])
+		self.assertEqual(vb["delivered_kg"], _delivered())
+		self.assertEqual(vb["outturn_kg"], _delivered() + auto["total_kg"])
 		self.assertEqual(vb["diff_kg"], vb["outturn_kg"] - r["budget"]["budget_kg"])
-		# months come from the harvest logs minus the mis-keyed row, so they sum to the delivered figure
-		# plus any Harvest Batch estimates (the harvest app writes a log row per batch)
-		self.assertEqual(sum(m["delivered_kg"] for m in r["budget"]["months"]), _early_total() + _batch_kg())
+		# months come from every recorded pick (the row keyed as several days too, in its month when the budget has
+		# that month), so they sum to the delivered figure plus any Harvest Batch estimates (a log row per batch)
+		bad_month = add_days(getdate(nowdate()), -cint(DEMO["bad_harvest"].get("days_ago"))).strftime("%B")
+		in_months = _bad_kg() if bad_month in {m["month"] for m in r["budget"]["months"]} else 0
+		self.assertEqual(sum(m["delivered_kg"] for m in r["budget"]["months"]), _early_total() + in_months + _batch_kg())
 		# estimate vs delivered scored per block off the early crop
 		e = r["estimate_vs_delivered"]
 		self.assertEqual(e["basis"], "block")
-		self.assertEqual(e["delivered_kg"], _early_total())
+		self.assertEqual(e["delivered_kg"], _delivered())
 		self.assertEqual(e["estimated_kg"], sum(DEMO["early_estimates"].values()))
 		self.assertIn(e["best"]["block"], _active())
 		self.assertIn(e["weakest"]["block"], _active())
@@ -150,7 +166,7 @@ class TestAvocadoApi(IntegrationTestCase):
 						 ["season_crop", "crop_value", "ready_to_pick", "crew_next_week",
 						  "estimate_accuracy", "stale_readings"])
 		k = {x["key"]: x for x in r["kpis"]}
-		self.assertEqual(k["season_crop"]["delivered_kg"], _early_total())
+		self.assertEqual(k["season_crop"]["delivered_kg"], _delivered())
 		ready = api.dry_matter()["summary"]["ready"]
 		self.assertGreater(ready, 0)
 		self.assertEqual(k["ready_to_pick"]["value"], ready)  # the blocks at or over the floor

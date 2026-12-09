@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Outlook } from "@/pages/Outlook";
 import * as api from "@/lib/tree-forecast-api";
+import * as coreApi from "@/lib/api";
 import { outlookFixture } from "./tree-forecast-fixtures";
 import { renderPage } from "./testkit";
 
@@ -15,6 +16,7 @@ vi.mock("@/lib/tree-forecast-api", async (orig) => ({
   getSeasonOutlook: vi.fn(),
   savePricePerKg: vi.fn(),
 }));
+vi.mock("@/lib/api", async (orig) => ({ ...(await orig<typeof coreApi>()), seasonDiscrepancies: vi.fn() }));
 const getOutlook = vi.mocked(api.getSeasonOutlook);
 const savePrice = vi.mocked(api.savePricePerKg);
 
@@ -22,6 +24,14 @@ describe("Outlook", () => {
   beforeEach(() => {
     getOutlook.mockReset().mockResolvedValue(structuredClone(outlookFixture));
     savePrice.mockReset().mockResolvedValue({ ok: true, price_per_kg: 100 });
+    vi.mocked(coreApi.seasonDiscrepancies).mockReset().mockResolvedValue({ tolerance_pct: 2, flagged: 0, typed_only: 0, rows: [] });
+  });
+
+  it("shows typed season totals against the recorded picks", async () => {
+    renderPage(<Outlook />);
+    const card = await screen.findByTestId("season-discrepancies");
+    expect(within(card).getByText("Typed totals against picks")).toBeTruthy();
+    expect(await within(card).findByText(/the numbers are the recorded picks/)).toBeTruthy();
   });
 
   it("renders every section from the payload", async () => {

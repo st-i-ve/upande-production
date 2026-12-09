@@ -1493,7 +1493,7 @@ def season_part(flowering_season):
 
 def mis_keyed(r, plausible_rate) -> bool:
 	"""A typed pick whose kilograms per picker are not one day's picking (several days keyed as one row): the
-	labour maths refuses it, and it is not a delivery either. A period total, a Harvest Batch's harvest (scanned
+	labour maths refuses it (it is still a recorded pick, so it is delivered). A period total, a Harvest Batch's harvest (scanned
 	crates) and a pick with no picker count are never judged. Pure."""
 	if not plausible_rate or r.get("harvest_to") or r.get("harvest_batch") or not flt(r.get("pickers")):
 		return False
@@ -1506,31 +1506,45 @@ def history_from_harvests(rows, plausible_rate=None):
 
 	`rows` [{block, harvest_date, harvest_to, qty, plants_harvested, flowering_season, pickers, harvest_batch}]: every
 	pick and every period total (a row with harvest_to). One row out per (block, year, crop) with the window the
-	harvests span and the trees of its period total (None when it has only picks). With `plausible_rate` (lo, hi kg
-	per picker-day) a mis-keyed pick is left out (see mis_keyed)."""
+	harvests span and the trees of its period total (None when it has only picks).
+
+	Recorded picks are the truth (logic/season_totals.picking_rule): a season with picks delivered what its picks
+	add up to, every pick counted, and a period total typed for it is kept beside them (`typed_kg`), never added.
+	A season with no picks takes its period total (`basis` "typed"). With `plausible_rate` (lo, hi kg per
+	picker-day) the picks keyed as several days in one row are reported in `mis_keyed_kg` (see mis_keyed): they
+	are still delivered, only the labour maths leaves them out."""
+	from upande_production.production.logic.season_totals import picking_rule
+
 	out = {}
 	for r in rows:
 		if not (r.get("block") and r.get("harvest_date") and flt(r.get("qty")) > 0):
-			continue
-		if mis_keyed(r, plausible_rate):
 			continue
 		start = getdate(r["harvest_date"])
 		end = getdate(r.get("harvest_to") or r["harvest_date"])
 		part = season_part(r.get("flowering_season"))
 		h = out.setdefault((r["block"], start.year, part), {
-			"block_code": r["block"], "year": start.year, "season_part": part, "kg_harvested": 0.0, "trees": None,
-			"harvest_start": start, "harvest_end": end, "window_basis": "the harvest dates recorded"})
-		h["kg_harvested"] += flt(r["qty"])
-		h["harvest_start"] = min(h["harvest_start"], start)
-		h["harvest_end"] = max(h["harvest_end"], end)
+			"block_code": r["block"], "year": start.year, "season_part": part, "trees": None,
+			"picks_kg": 0.0, "typed_kg": 0.0, "mis_keyed_kg": 0.0, "pick_window": None, "typed_window": None})
+		kind = "typed" if r.get("harvest_to") else "picks"
+		h[f"{kind}_kg"] += flt(r["qty"])
+		w = h[f"{'typed' if kind == 'typed' else 'pick'}_window"]
+		h[f"{'typed' if kind == 'typed' else 'pick'}_window"] = (min(w[0], start), max(w[1], end)) if w else (start, end)
+		if kind == "picks" and mis_keyed(r, plausible_rate):
+			h["mis_keyed_kg"] += flt(r["qty"])
 		if r.get("harvest_to") and cint(r.get("plants_harvested")):
 			h["trees"] = max(cint(h["trees"]), cint(r["plants_harvested"]))
 	rows_out = []
 	for h in out.values():
+		picks_kg, typed_kg = h.pop("picks_kg"), h.pop("typed_kg")
+		pick_window, typed_window = h.pop("pick_window"), h.pop("typed_window")
+		h["kg_harvested"], h["basis"] = picking_rule(picks_kg, typed_kg)
+		h["typed_kg"] = typed_kg or None
+		window = pick_window if h["basis"] == "picks" else typed_window
 		if h["season_part"] == "Year":  # a year not split into crops has no picking window of its own
 			h["harvest_start"] = h["harvest_end"] = h["window_basis"] = None
 		else:
-			h["harvest_start"], h["harvest_end"] = str(h["harvest_start"]), str(h["harvest_end"])
+			h["harvest_start"], h["harvest_end"] = str(window[0]), str(window[1])
+			h["window_basis"] = "the harvest dates recorded"
 		rows_out.append(h)
 	return sorted(rows_out, key=lambda h: (h["block_code"], h["year"], h["season_part"]))
 

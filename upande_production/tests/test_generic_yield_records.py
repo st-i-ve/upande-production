@@ -50,7 +50,23 @@ class TestHistory(unittest.TestCase):
 		self.assertEqual((early["harvest_start"], early["harvest_end"]), ("2026-03-02", "2026-03-20"))
 		self.assertIsNone(early["trees"])  # picks only
 
-	def test_a_mis_keyed_pick_is_not_delivered(self):
+	def test_picks_win_over_a_typed_total_of_the_same_season(self):
+		rows = [
+			{"block": "B", "harvest_date": "2026-05-13", "qty": 59300 - 9000, "flowering_season": "Early"},
+			{"block": "B", "harvest_date": "2026-05-31", "qty": 9000, "pickers": 6, "flowering_season": "Early"},
+			{"block": "B", "harvest_date": "2026-05-13", "harvest_to": "2026-06-19", "qty": 59300,
+			 "plants_harvested": 832, "flowering_season": "Early"},
+			{"block": "B", "harvest_date": "2025-09-08", "harvest_to": "2025-10-27", "qty": 41300, "flowering_season": "Late"},
+		]
+		late, early = history_from_harvests(rows, (150, 1200))
+		self.assertEqual((early["kg_harvested"], early["basis"], early["typed_kg"]), (59300, "picks", 59300))
+		self.assertEqual(early["mis_keyed_kg"], 9000)  # still delivered, only reported
+		self.assertEqual((early["harvest_start"], early["harvest_end"]), ("2026-05-13", "2026-05-31"))  # the picks' window
+		self.assertEqual(early["trees"], 832)
+		self.assertEqual((late["kg_harvested"], late["basis"]), (41300, "typed"))  # no picks: the typed total
+		self.assertEqual((late["harvest_start"], late["harvest_end"]), ("2025-09-08", "2025-10-27"))
+
+	def test_a_mis_keyed_pick_is_still_delivered(self):
 		rate = (150, 1200)
 		pick = {"block": "A", "harvest_date": "2026-07-11", "qty": 9000, "pickers": 6}  # 1,500 kg a picker: several days
 		self.assertTrue(mis_keyed(pick, rate))
@@ -60,8 +76,10 @@ class TestHistory(unittest.TestCase):
 		self.assertFalse(mis_keyed(dict(pick, harvest_to="2026-07-20"), rate))  # a period total
 		self.assertFalse(mis_keyed(pick, None))
 		ok = {"block": "A", "harvest_date": "2026-07-01", "qty": 600, "pickers": 1}
-		self.assertEqual([h["kg_harvested"] for h in history_from_harvests([pick, ok], rate)], [600])
-		self.assertEqual([h["kg_harvested"] for h in history_from_harvests([pick, ok])], [9600])
+		# a recorded pick is the truth: it is delivered; the labour maths alone leaves it out
+		self.assertEqual([(h["kg_harvested"], h["mis_keyed_kg"]) for h in history_from_harvests([pick, ok], rate)],
+			[(9600, 9000)])
+		self.assertEqual([(h["kg_harvested"], h["mis_keyed_kg"]) for h in history_from_harvests([pick, ok])], [(9600, 0)])
 
 	def test_harvest_row(self):
 		r = harvest_row({"name": "PH-1", "harvest_date": "2026-03-02", "qty": 120, "plants_harvested": 40,

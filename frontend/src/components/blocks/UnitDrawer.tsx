@@ -4,6 +4,7 @@ import { KpiCard, KpiGrid } from "@/components/KpiCard";
 import { RowsSkeleton } from "@/components/Loading";
 import { useToast } from "@/components/Toast";
 import { RunningCycles } from "@/components/blocks/RunningCycles";
+import { SeasonTotalsTable } from "@/components/forecast/SeasonTotals";
 import { BlockFigure, type Callout } from "@/components/BlockFigure";
 import { StatusPill } from "@/components/blocks/StatusPill";
 import { Button } from "@/components/ui/button";
@@ -257,6 +258,17 @@ export function UnitDrawer({
                 </div>
               )}
             </section>
+            )}
+
+            {(data.season_totals?.rows.length ?? 0) > 0 && (
+              <section className="flex flex-col gap-2" data-testid="unit-season-totals">
+                <h3 className="text-[13px] font-semibold text-[var(--sd-ink)]">Season totals</h3>
+                <p className="text-[12px] text-[var(--sd-quiet)]">
+                  The recorded picks are what the numbers use; a typed total is kept beside them and used only for a
+                  season with no picks.
+                </p>
+                <SeasonTotalsTable rows={data.season_totals!.rows} />
+              </section>
             )}
 
             {(data.plugin_activity?.length ?? 0) > 0 && (
