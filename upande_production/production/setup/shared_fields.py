@@ -75,6 +75,18 @@ LINKED_FIELDS = [
 	  "mandatory_depends_on": "eval:doc.custom_cycle_scope=='Block'",
 	  "description": "The block this cycle stands on. Its beds carry the area, the capacity and the coverage, the way a "
 	                 "greenhouse's bed range does for a rose."}),
+	# the greenhouse convergence (docs/superpowers/specs/2026-12-08-greenhouse-convergence-plan.md): the old flower
+	# records point at their copies. Filled by the phase 2 link patch; planning and propagation follow them.
+	# Planting Calendar lives in crop_material_planning where that app is installed, else here: a shared field
+	# either way.
+	("Crop Cycle", "Production Crop Cycle",
+	 {"fieldname": "production_crop_cycle", "fieldtype": "Link", "insert_after": "replaces", "label": "Production Crop Cycle",
+	  "options": "Production Crop Cycle", "module": MODULE, "read_only": 1, "no_copy": 1, "search_index": 1,
+	  "description": "The Production Crop Cycle this cycle was copied to."}),
+	("Planting Calendar", "Production Crop Cycle",
+	 {"fieldname": "cycle", "fieldtype": "Link", "insert_after": "crop_cycle", "label": "Production Crop Cycle",
+	  "options": "Production Crop Cycle", "module": MODULE, "no_copy": 1, "search_index": 1,
+	  "description": "The (planned) Production Crop Cycle this planting supplies."}),
 	("Crop Cycle", "Summer Flower Market Demand",
 	 {"fieldname": "custom_market_demand", "fieldtype": "Link", "insert_after": "custom_crop_protocol_version",
 	  "label": "Market Demand", "options": "Summer Flower Market Demand", "module": MODULE,

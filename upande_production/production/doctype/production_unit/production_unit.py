@@ -18,9 +18,9 @@ class ProductionUnit(NestedSet):
 		self._ensure_cc()
 
 	def on_update(self):
+		# A unit saved without a cost centre keeps none: accounts assign it (greenhouse decisions 2026-12-09). Only an
+		# interactive insert still makes one (after_insert); units copied by the greenhouse patches skip that too.
 		super().on_update()
-		if not self.cost_center:
-			self._ensure_cc()
 		if self.status == "Retired" and (self.flags.get("retired_now") or self.has_value_changed("status")):
 			close_open_work(self.name)
 

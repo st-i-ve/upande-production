@@ -55,6 +55,11 @@ INSTALL_PATCHES = (
 	"upande_production.patches.retire_avocado_doctypes",  # a no-op on a fresh site (no avocado module)
 	"upande_production.patches.silage_cycle_field_crop",  # a no-op on a fresh site (no silage cycles yet)
 	"upande_production.patches.section_label_unit_types",  # a no-op on a fresh site (standard words only)
+	# greenhouse convergence, phase 1 (copy): no-ops on a fresh site (no Blocks, Crop Cycles or Crop Protocols)
+	"upande_production.patches.flower_crop_groups",
+	"upande_production.patches.greenhouse_units",
+	"upande_production.patches.copy_crop_protocols",
+	"upande_production.patches.copy_flower_cycles",
 )
 # ... of which these need this app's doctypes (Field Operation, Production Section): after_sync runs them.
 AFTER_SYNC_PATCHES = INSTALL_PATCHES[4:]
