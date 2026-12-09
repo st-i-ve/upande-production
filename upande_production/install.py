@@ -37,6 +37,7 @@ def _run(paths):
 
 
 def before_install():
+	ensure_bucket_field(create=False)
 	_run(PRE_MODEL_SYNC_PATCHES)
 
 
@@ -53,12 +54,20 @@ def ensure_propagation_unit_type():
 		frappe.get_doc({"doctype": "Warehouse Type", "name": "Propagation Unit"}).insert(ignore_permissions=True)
 
 
-def ensure_bucket_field():
+def ensure_bucket_field(create=True):
 	"""Stock Entry.custom_bucket_id (the roses harvest app writes it). A Link to Bucket QR Code where that
 	packhouse doctype exists; plain text elsewhere, since a Link to a missing doctype fails install."""
-	if frappe.db.exists("Custom Field", {"dt": "Stock Entry", "fieldname": "custom_bucket_id"}):
-		return
 	linked = bool(frappe.db.exists("DocType", "Bucket QR Code"))
+	name = frappe.db.get_value("Custom Field", {"dt": "Stock Entry", "fieldname": "custom_bucket_id"})
+	if name:
+		# live Margin Par carries it as a Link to a doctype it doesn't have, which fails every Stock Entry
+		# customization sync; same varchar column either way, so this only changes validation
+		if not linked and frappe.db.get_value("Custom Field", name, "fieldtype") == "Link":
+			frappe.db.set_value("Custom Field", name, {"fieldtype": "Data", "options": None}, update_modified=False)
+			frappe.clear_cache(doctype="Stock Entry")
+		return
+	if not create:
+		return
 	from frappe.custom.doctype.custom_field.custom_field import create_custom_field
 	create_custom_field("Stock Entry", {
 		"fieldname": "custom_bucket_id", "label": "Bucket Id", "insert_after": "custom_greenhouse",
