@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { RowsSkeleton } from "@/components/Loading";
+import { CostCentre } from "@/components/StatusKit";
 import { KpiCard, KpiGrid } from "@/components/KpiCard";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { blockBreakdown, type BlockBreakdown as Breakdown } from "@/lib/blockcost-api";
@@ -69,9 +70,14 @@ export function BlockBreakdown({
         <DialogHeader>
           <DialogTitle className="text-[22px] tracking-tight">{unit}</DialogTitle>
           <DialogDescription>
-            What went into this block, {from} to {to}.
+            What went into this unit, {from} to {to}.
             {data?.area_ha ? ` ${ha(data.area_ha)} ha.` : ""}
           </DialogDescription>
+          {data && (
+            <p className="flex items-center gap-2 text-[12px] text-[var(--sd-quiet)]" data-testid="breakdown-cost-centre">
+              Cost centre <CostCentre value={data.cost_center} className="text-[var(--sd-muted)]" />
+            </p>
+          )}
         </DialogHeader>
 
         {failure ? (
@@ -82,7 +88,7 @@ export function BlockBreakdown({
           <>
             <KpiGrid cols={2}>
               {canSeePay && <KpiCard label="Total" value={kes(data.totals.total)} hint={paidKnown ? "labour paid by Work Management + inputs + other" : "inputs + other"} goodDirection="down" />}
-              {canSeePay && <KpiCard label="Per ha" value={data.totals.per_ha != null ? kes(data.totals.per_ha) : "—"} hint="over the block's area" goodDirection="down" />}
+              {canSeePay && <KpiCard label="Per ha" value={data.totals.per_ha != null ? kes(data.totals.per_ha) : "—"} hint="over the unit's area" goodDirection="down" />}
               <KpiCard
                 label="ERP budget"
                 value={budget?.erp_budget ? kes(budget.erp_budget) : "—"}
@@ -131,7 +137,7 @@ export function BlockBreakdown({
               )}
             </Section>
 
-            <Section title="Inputs by item" hint="Stock issued to this block's cost centre (fertiliser, chemicals, other).">
+            <Section title="Inputs by item" hint="Stock issued to this unit's cost centre (fertiliser, chemicals, other).">
               {data.inputs.length === 0 ? (
                 <Empty>No inputs issued in this period.</Empty>
               ) : (

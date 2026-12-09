@@ -6,6 +6,7 @@ import { ClearFiltersPill } from "@/components/ClearFiltersPill";
 import { FilterSelect } from "@/components/FilterSelect";
 import { KpiCard, KpiGrid } from "@/components/KpiCard";
 import { TableRowsSkeleton, firstLoad } from "@/components/Loading";
+import { CostCentre } from "@/components/StatusKit";
 import { PageShell } from "@/components/PageShell";
 import { RefreshButton } from "@/components/RefreshButton";
 import { ScrollTable, STICKY_HEAD } from "@/components/ScrollTable";
@@ -416,7 +417,7 @@ export function Units() {
                           </td>
                         )}
                         {showReplaced && <td className={TDR}>{u.plants_replaced ? qty(u.plants_replaced) : "—"}</td>}
-                        <td className={cn(TD, "tabular-nums text-[var(--sd-muted)]")}>{u.cost_center || "—"}</td>
+                        <td className={cn(TD, "text-[var(--sd-muted)]")}><CostCentre value={u.cost_center} /></td>
                       </tr>
                     );
                   })

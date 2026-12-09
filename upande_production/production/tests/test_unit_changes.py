@@ -7,6 +7,7 @@ from frappe.utils import add_days, getdate, today
 from upande_production.api import cycle_setup as api
 from upande_production.production.logic import plans, unit_changes as uc
 from upande_production.production.logic.weeks import iso_of
+from upande_production.production.tests.cost_centres import assign_cost_centre
 
 UNIT = "Production Unit"
 CYCLE = "Production Crop Cycle"
@@ -172,14 +173,14 @@ class TestUnitChanges(IntegrationTestCase):
 		self.assertEqual((r.action, r.status, r.unit, r.reviewed_by), ("Split unit", "Approved", self.unit, self.mgr))
 		self.assertEqual(sorted(x.unit for x in r.units if x.role == "Result"), sorted([a, b]))
 
-	def test_split_makes_cost_centres(self):
-		old_cc = self.unit_val(self.unit, "cost_center")
+	def test_split_makes_no_cost_centres(self):
+		old_cc = assign_cost_centre(self.unit)  # accounts assigned the old unit's
+		before = frappe.db.count("Cost Center")
 		res = self.split()
-		ccs = [self.unit_val(u, "cost_center") for u in res["units"]]
-		self.assertTrue(all(ccs))
-		self.assertEqual(len(set(ccs + [old_cc])), 3)
-		for cc in ccs:
-			self.assertTrue(frappe.db.exists("Cost Center", cc))
+		self.assertNotIn("error", res, res)
+		# the new units wait for accounts: production never makes a cost centre
+		self.assertEqual([self.unit_val(u, "cost_center") for u in res["units"]], [None, None])
+		self.assertEqual(frappe.db.count("Cost Center"), before)
 		# the old unit keeps its cost centre, so its costs stay where they were booked
 		self.assertEqual(self.unit_val(self.unit, "cost_center"), old_cc)
 		self.assertTrue(frappe.db.exists("Cost Center", old_cc))
@@ -280,8 +281,7 @@ class TestUnitChanges(IntegrationTestCase):
 		self.assertEqual(self.unit_val(beds[0], "parent_production_unit"), a)
 		self.assertEqual(self.unit_val(beds[1], "parent_production_unit"), b)
 		self.assertEqual(self.unit_val(a, "is_group"), 1)
-		self.assertEqual(frappe.db.get_value("Cost Center", self.unit_val(beds[0], "cost_center"), "parent_cost_center"),
-			self.unit_val(a, "cost_center"))
+		self.assertFalse(self.unit_val(a, "cost_center"))  # no cost centre made for the new parent
 
 	def test_split_of_a_parent_needs_every_child_placed(self):
 		group = self._unit(area=4, is_group=1)
@@ -314,7 +314,7 @@ class TestUnitChanges(IntegrationTestCase):
 		[m] = res["units"]
 		u = frappe.get_doc(UNIT, m)
 		self.assertEqual((u.area_ha, u.plant_count, u.status), (9, 900, "Active"))
-		self.assertTrue(u.cost_center and frappe.db.exists("Cost Center", u.cost_center))
+		self.assertFalse(u.cost_center)  # accounts assign it later
 		self.assertIn(self.unit, u.derived_from)
 		self.assertIn(other, u.derived_from)
 		for src in (self.unit, other):

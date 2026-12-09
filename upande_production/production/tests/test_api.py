@@ -5,6 +5,7 @@ from frappe.utils import add_days, getdate, today
 from upande_production.api import production as api
 from upande_production.production.logic import approvals, plans, work
 from upande_production.production.logic.weeks import iso_of
+from upande_production.production.tests.cost_centres import assign_cost_centre
 from upande_production.production.tests.labour_mode import use_builtin_labour
 
 
@@ -82,7 +83,7 @@ class TestApi(IntegrationTestCase):
 		b2 = self._unit("API B2", parent_production_unit=pivot.name, area_ha=2)
 		names = work.record_unplanned_work(b1.name, self.op.name, [{"employee": self.emp.name, "qty": 2.5}], today())
 		approvals.approve(names)
-		cc2 = frappe.db.get_value("Production Unit", b2.name, "cost_center")
+		cc2 = assign_cost_centre(b2.name, self.company)  # accounts assign it; production never makes one
 		abbr = frappe.db.get_value("Company", self.company, "abbr")
 		expense = frappe.db.get_value(
 			"Account", {"company": self.company, "root_type": "Expense", "is_group": 0, "account_type": ("in", ["", None, "Expense Account"])}

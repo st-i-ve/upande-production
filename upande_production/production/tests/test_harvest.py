@@ -8,6 +8,7 @@ from upande_production.mobile import harvest as api
 from upande_production.production import avocado_defaults
 from upande_production.production.demo import seed
 from upande_production.production.logic import harvest as H
+from upande_production.production.tests.cost_centres import assign_cost_centre
 from upande_production.production.tests.labour_mode import use_builtin_labour
 from upande_production.production.tests.post_harvest_fake import use_post_harvest
 
@@ -53,6 +54,7 @@ class TestHarvest(IntegrationTestCase):
 			stock_uom="Kg", is_stock_item=1, valuation_rate=0, production_avg_kg_per_crate=25)
 		cls.unit = _make("Production Unit", unit_name="HV Block 1", crop=cls.crop.name, farm=cls.farm.name,
 			unit_type="Orchard Block", company=cls.company)
+		cls.unit.cost_center = assign_cost_centre(cls.unit.name, cls.company)  # accounts assign it, not production
 		cls.unit2 = _make("Production Unit", unit_name="HV Block 2", crop=cls.crop.name, farm=cls.farm.name,
 			unit_type="Orchard Block", company=cls.company)
 		cls.flat = _make("Production Unit", unit_name="HV Field", crop=cls.flat_crop.name, farm=cls.farm.name,

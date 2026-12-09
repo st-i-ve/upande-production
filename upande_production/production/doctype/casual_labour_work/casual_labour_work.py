@@ -9,7 +9,7 @@ from frappe.utils import now_datetime
 from upande_production.production.logic import labour, labour_guards, unit_groups
 from upande_production.production.logic.settings import get_company
 from upande_production.production.logic.work import refresh_task_done
-from upande_production.production.logic.units import ensure_unit_cost_center
+from upande_production.production.logic.units import unit_cost_center
 
 
 class CasualLabourWork(Document):
@@ -17,8 +17,8 @@ class CasualLabourWork(Document):
 		# connected to Work Management: labour is recorded there, so production's work rows are read-only
 		labour.refuse_if_connected(_("Casual labour work"))
 		self.crop = unit_groups.record_group(self.cycle, self.unit)  # the cycle's crop group, else the block's
-		if not self.cost_center:
-			self.cost_center = ensure_unit_cost_center(self.unit)
+		if not self.cost_center:  # the unit's, when accounts have assigned one; never made here
+			self.cost_center = unit_cost_center(self.unit)
 		self.company = self.company or get_company()
 		self.unplanned = 0 if self.plan_task else 1
 		if self.is_new() and not self.submitted_by:

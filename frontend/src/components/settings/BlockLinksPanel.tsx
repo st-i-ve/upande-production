@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { CheckCircle2, TriangleAlert } from "lucide-react";
 import { RowsSkeleton } from "@/components/Loading";
+import { CostCentre } from "@/components/StatusKit";
 import { blockLinks, type BlockLink } from "@/lib/blockcost-api";
 import { isError } from "@/lib/frappe";
 import { matchesQuery } from "@/lib/utils";
@@ -43,7 +44,7 @@ export function BlockLinksPanel({ crop, unitLabel, query }: { crop: string; unit
   return (
     <>
       <p data-testid="links-summary" className="mb-3 text-[13px] text-[var(--sd-muted)]">
-        {bad === 0 ? `All ${rows.length} blocks are linked correctly.` : `${bad} of ${rows.length} blocks need attention.`}
+        {bad === 0 ? `All ${rows.length} units are linked correctly.` : `${bad} of ${rows.length} units need attention.`}
       </p>
       <div className="overflow-x-auto rounded-[var(--sd-radius-lg)] border border-[var(--sd-line)]">
         <table className="w-full min-w-[40rem] text-[13px]">
@@ -59,7 +60,7 @@ export function BlockLinksPanel({ crop, unitLabel, query }: { crop: string; unit
             {visible.map((r) => (
               <tr key={r.unit} data-testid={`link-${r.unit}`} data-ok={r.ok ? "true" : "false"} className="border-b border-[var(--sd-line-soft)] align-top last:border-0">
                 <td className="px-3 py-2.5 font-medium text-[var(--sd-ink)]">{r.unit}</td>
-                <td className="px-3 py-2.5 text-[var(--sd-muted)]">{r.cost_center || "—"}</td>
+                <td className="px-3 py-2.5 text-[var(--sd-muted)]"><CostCentre value={r.cost_center} /></td>
                 <td className="px-3 py-2.5 text-[var(--sd-muted)]">{r.warehouse || "—"}</td>
                 <td className="px-3 py-2.5">
                   {r.ok ? (

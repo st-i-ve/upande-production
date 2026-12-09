@@ -27,18 +27,18 @@ describe("Settings block links", () => {
     vi.mocked(blockLinks).mockReset().mockResolvedValue({
       rows: [
         { unit: "Block A", cost_center: "Block A - MUT", warehouse: "Block A", ok: true, problems: [] },
-        { unit: "Block B", cost_center: "Block B - MUT", warehouse: "Blk B - MUT", ok: false, problems: ["Warehouse 'Blk B - MUT' and cost centre 'Block B - MUT' differ — chemicals issued to this block are charged elsewhere"] },
+        { unit: "Block B", cost_center: "Block B - MUT", warehouse: "Blk B - MUT", ok: false, problems: ["Warehouse 'Blk B - MUT' and cost centre 'Block B - MUT' differ — chemicals issued to this unit are charged elsewhere"] },
       ],
     } as never);
   });
 
   it("block links shows mismatch", async () => {
     renderPage(<Settings />);
-    fireEvent.mouseDown(await screen.findByRole("tab", { name: "Block links" }), { button: 0 });
-    fireEvent.click(screen.getByRole("tab", { name: "Block links" }));
+    fireEvent.mouseDown(await screen.findByRole("tab", { name: "Unit links" }), { button: 0 });
+    fireEvent.click(screen.getByRole("tab", { name: "Unit links" }));
     expect(await screen.findByTestId("link-Block B")).toHaveTextContent(/differ/);
     expect(screen.getByTestId("link-Block B")).toHaveAttribute("data-ok", "false");
     expect(screen.getByTestId("link-Block A")).toHaveAttribute("data-ok", "true");
-    expect(screen.getByTestId("links-summary")).toHaveTextContent("1 of 2 blocks need attention");
+    expect(screen.getByTestId("links-summary")).toHaveTextContent("1 of 2 units need attention");
   });
 });
