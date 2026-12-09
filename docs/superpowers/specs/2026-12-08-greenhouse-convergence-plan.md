@@ -74,7 +74,7 @@
 
 **Crop Cycle (old)**: one new custom field, `production_crop_cycle` (Link), shipped in `crop_production/custom/crop_cycle.json`. Planning and propagation can follow it from the old record to the new one.
 
-**Planting Calendar**: one new field, `cycle` (Link to Production Crop Cycle), beside the existing `crop_cycle`.
+**Planting Calendar**: one new field, `cycle` (Link to Production Crop Cycle), beside the existing `crop_cycle`. The doctype lives in crop_material_planning when that app is installed, else in production (decision 7), so `cycle` is a shared field (`shared_fields.LINKED_FIELDS`), made wherever the doctype exists.
 
 **Work Plan Task**: one new field, `beds` (Data, bed range). This takes over from Bed Work Orders.
 
@@ -263,16 +263,24 @@ Every patch:
 11. When a unit splits, beds move to another warehouse. SCP history is by bed name, so it is safe, but its zones change house.
 12. Conflicts with the parallel page-renaming worktrees.
 
-**Decisions you still need to make**
-1. Cost centres per greenhouse/block: none, auto per unit, or named like the warehouse (blockcost matches cost centre to warehouse by name).
-2. The 19 Rosa cycles and the 81 blocks not flagged as summer flower: stay in Summer Flowers or move to Standard / Spray Roses (the unit follows the cycle's group).
-3. Crop Protocol vs Production Protocol: merge them, or keep both with the cycle reading the old protocol through `legacy_crop_cycle`.
-4. Rollout order: suggested Mutara (code and tests only) → Kaitet (units only) → MP staging → MP live after go-live.
-5. MP unit type label: "Block" or "Greenhouse".
-6. Farm-level parent units: yes or no (the 980 vs 985 difference).
-7. Long-term home of Planting Calendar.
-8. Royalty fields.
-9. Whether planning and propagation switch readers themselves or rely on the one-way copy indefinitely.
+**Decisions (made 2026-12-09; they override the plan above where they differ)**
+1. **Cost centres: never created.** A cost centre is an accounting dimension that accounts assign later. Units made by the greenhouse patches get an empty `cost_center`; the units are inserted with `flags.in_cc_sync`, and `Production Unit.on_update` no longer back-fills a missing cost centre on a later save (only an interactive insert still makes one, as before).
+2. **Crop groups follow the variety's crop, as data.** A cycle's crop is the Item Group of its variety item (the Production Field Crops on MP are named after those item groups). A child of an Item Group named like a crop group (Production Section) goes to that group: every child of Item Group "Summer Flowers" is a Summer Flowers crop (listed in its `section_crops`); a Field Crop is made only for an item group that has cycles. Cycles whose item group is the bare "Summer Flowers" have no crop: they are reported and not copied (no guessing).
+   - **Roses: one "Roses" crop group, crop "Roses", sub-crops "Standard" and "Spray"** (the existing Production Sub Crop mechanism). Rosa large flowered = Standard, Rosa small flowered = Spray: the 19 Rosa cycles go to Roses. The old "Standard Roses" and "Spray Roses" sections fold into Roses: their varieties get crop Roses and the matching sub-crop, cycles and units follow. The old sections are not deleted or renamed; they just stop being a target. The mapping is a marked data table in `production/logic/flower_groups.py` (`CROP_MAP`, `SECTION_FOLDS`).
+   - The 81 blocks without `custom_is_summer_flower_block` and no running cycle go to Roses; flagged blocks without a running cycle go to Summer Flowers; a block with a running cycle takes the cycle's group.
+3. **One protocol system: Crop Protocol is merged into Production Protocol.** This phase copies only: each Crop Protocol Version (and each Crop Protocol that has no version) becomes a Production Protocol that keeps `legacy_crop_protocol` / `legacy_crop_protocol_version`. Readers switch later.
+4. **Rollout: Mutara (code and tests) → Kaitet → MP staging → MP live after its go-live.** Every patch is a no-op where its source doctype or data is missing, safe to re-run, and prints counts.
+5. **Margin Par: two crop groups, Roses (crop Roses) and Summer Flowers (Eryngium, Solidago, ...).** Unit type for MP blocks is "Block"; for Kaitet greenhouses "Greenhouse". Beds stay `Bed` records with `greenhouse` → the unit's Warehouse.
+6. **Farm-level parent units: yes.** One group unit per farm (unit type "Farm") above the blocks / greenhouses the patch makes.
+7. **Planting Calendar lives in crop_material_planning when that app is installed, else in production** (`"crop_material_planning" in frappe.get_installed_apps()`). It is not moved now; its `cycle` field is a shared field made wherever the doctype exists, and readers resolve the doctype's home that way when they are next touched.
+8. **Planning and propagation keep writing the old Crop Cycle.** A one-way copy (old → new) keeps Production Crop Cycle in step for now. Hook point: `Crop Cycle.on_update` (controllers.crop_cycle_on_update) calls `flower_cycle_copy.copy_one(name)` for a cycle that already has a copy; built in a later slice.
+9. **Royalty and biological-asset fields stay on the old Crop Cycle.** They are not copied.
+
+**Phase 1 as built (2026-12-09)** — what differs from §3:
+- Phase 1 writes nothing on the old records (Block, Bed, Crop Cycle, Crop Protocol stay untouched). The copies key on new-side fields (`legacy_crop_cycle`, `legacy_crop_protocol_version`, the unit's warehouse). `Block.greenhouse`, `Bed.greenhouse`, `Crop Cycle.production_crop_cycle` and `Planting Calendar.cycle` are filled by the phase 2 link patch.
+- A block's warehouse is `<Block name> - <abbr>` under the farm's group warehouse; its Warehouse Type is the unit type (Block) when that type exists.
+- Kaitet: a Greenhouse-type warehouse holding beds and no unit becomes a Greenhouse unit in the one crop group whose unit word is Greenhouse; with none (Mutara) or several, nothing is made and the count is printed.
+- Patches, in order: `flower_crop_groups`, `greenhouse_units`, `copy_crop_protocols`, `copy_flower_cycles` (each also runnable with `bench execute upande_production.patches.<name>.execute`).
 
 **Order and size:** shipped fields + `cycle_beds` logic (M) → phase 1 patches (L) → generic API/pages with beds (M) → phase 2 (S) → switch + one-way copy + mobile + operations_api (L) → nav cleanup (M) → phase 4 (M).
 
