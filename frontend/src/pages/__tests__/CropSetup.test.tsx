@@ -94,7 +94,7 @@ describe("CropSetup", () => {
   it("explains each tick and opens only the settings of what is ticked", async () => {
     renderWizard();
     await throughCropAndGroup();
-    expect(within(screen.getByTestId("cs-property-has_irrigation")).getByText(/Pivot Irrigation page/)).toBeInTheDocument();
+    expect(within(screen.getByTestId("cs-property-has_irrigation")).getByText(/Irrigation page/)).toBeInTheDocument();
     expect(screen.queryByLabelText("Irrigation mm per week")).toBeNull();
     toggle("Irrigation");
     expect(screen.getByLabelText("Irrigation mm per week")).toBeInTheDocument();
@@ -153,10 +153,10 @@ describe("CropSetup", () => {
     fireEvent.change(screen.getAllByLabelText("Yield per hectare (Kg)")[1], { target: { value: "6000" } });
     next();
     expect(heading()).toBe("Where it grows");
-    fireEvent.click(screen.getByRole("radio", { name: "Pick blocks now" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Pick units now" }));
     fireEvent.click(screen.getByRole("checkbox", { name: "Test Plot 1" }));
     expect(screen.getByRole("checkbox", { name: "Test Plot 2" })).toBeDisabled(); // it grows another group now
-    toggle("Start the first cycle on each block");
+    toggle("Start the first cycle on each unit");
     fireEvent.click(screen.getByRole("radio", { name: "Test Mint" }));
     next();
     expect(heading()).toBe("Review");
@@ -214,8 +214,8 @@ describe("CropSetup", () => {
     next();
     fireEvent.click(screen.getByRole("radio", { name: "Make a new crop group" }));
     type("Crop group name", "Test Herb Group");
-    expect(screen.getByTestId("cs-step-problem")).toHaveTextContent("one block");
-    type("One block is called", "Bed");
+    expect(screen.getByTestId("cs-step-problem")).toHaveTextContent("one unit");
+    type("One unit is called", "Bed");
     next();
     expect(heading()).toBe("What it does");
   });

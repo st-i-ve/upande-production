@@ -26,14 +26,14 @@ export function WhereStep({ draft, data, set }: StepProps) {
         value={draft.where}
         options={[
           { value: "later", label: "Later" },
-          { value: "now", label: "Pick blocks now" },
+          { value: "now", label: "Pick units now" },
         ]}
         onChange={(v) => set({ where: v })}
       />
       {draft.where === "later" ? (
         <Hint>Fine: add the crop to blocks later, from the Blocks or Crop Cycles page of {groupName}.</Hint>
       ) : data.units.length === 0 ? (
-        <Hint>There are no blocks yet. Add them on the Blocks page, then start cycles there.</Hint>
+        <Hint>There are no units yet. Add them on the Units page, then start cycles there.</Hint>
       ) : (
         <>
           <div className="flex max-h-72 flex-col gap-3 overflow-y-auto rounded-[var(--sd-radius)] border border-[var(--sd-line)] p-3" data-testid="cs-units">
@@ -65,7 +65,7 @@ export function WhereStep({ draft, data, set }: StepProps) {
           {cycles ? (
             <div className="flex min-w-0 flex-col gap-3">
               <label htmlFor="cs-first-cycle" className="flex items-center gap-3 text-[13px] text-[var(--sd-ink)]">
-                <Switch id="cs-first-cycle" aria-label="Start the first cycle on each block" checked={draft.first_cycle} onCheckedChange={(c) => set({ first_cycle: c })} />
+                <Switch id="cs-first-cycle" aria-label="Start the first cycle on each unit" checked={draft.first_cycle} onCheckedChange={(c) => set({ first_cycle: c })} />
                 Start the first cycle on each block
               </label>
               {draft.first_cycle ? (
@@ -99,8 +99,8 @@ export function WhereStep({ draft, data, set }: StepProps) {
           ) : (
             <Hint>
               {draft.ticks.uses_crop_cycles && !groupUsesCycles(draft, data)
-                ? `${groupName} does not use crop cycles, so the blocks just move into it.`
-                : `This crop does not use crop cycles: the blocks move into ${groupName}.`}
+                ? `${groupName} does not use crop cycles, so the units just move into it.`
+                : `This crop does not use crop cycles: the units move into ${groupName}.`}
             </Hint>
           )}
         </>

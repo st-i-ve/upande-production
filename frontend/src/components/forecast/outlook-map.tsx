@@ -91,10 +91,10 @@ export function OrchardMap({
   return (
     <SectionCard
       testId="outlook-map"
-      title="Orchard"
+      title="Map"
       description={
         blocks.length
-          ? `${surveyed} surveyed ${surveyed === 1 ? "block" : "blocks"}${without_boundary ? `, ${without_boundary} never surveyed` : ""}. Shade follows the Blocks treemap below.`
+          ? `${surveyed} surveyed ${surveyed === 1 ? "unit" : "units"}${without_boundary ? `, ${without_boundary} never surveyed` : ""}. Shade follows the Units treemap below.`
           : undefined
       }
     >
@@ -103,7 +103,7 @@ export function OrchardMap({
           <span>
             <b className="text-[var(--sd-text)]">No boundaries</b>
             <br />
-            {without_boundary} {without_boundary === 1 ? "block has" : "blocks have"} never been surveyed · the treemap below sizes them
+            {without_boundary} {without_boundary === 1 ? "unit has" : "units have"} never been surveyed · the treemap below sizes them
           </span>
         </EmptyNote>
       ) : (
@@ -114,7 +114,7 @@ export function OrchardMap({
               {surveyed} {surveyed === 1 ? "block" : "blocks"} · {tonnes(blocks.reduce((s, x) => s + x.expected_kg, 0))}
             </MapKpiPill>
             <MapPanelDock>
-              <MapControlPanel title="Blocks" count={blocks.length}>
+              <MapControlPanel title="Units" count={blocks.length}>
                 <ul className="flex flex-col gap-1 text-[13px]">
                   {blocks.map((x) => (
                     <li key={x.block}>
@@ -150,7 +150,7 @@ export function OrchardMap({
             <BandLegend bands={data.treemap.bands} />
             {area_disagrees > 0 && (
               <span className="text-[12px] text-[var(--sd-sev-critical)]">
-                {area_disagrees} {area_disagrees === 1 ? "block's" : "blocks'"} surveyed area disagrees with paper
+                {area_disagrees} {area_disagrees === 1 ? "unit's" : "units'"} surveyed area disagrees with paper
               </span>
             )}
           </div>

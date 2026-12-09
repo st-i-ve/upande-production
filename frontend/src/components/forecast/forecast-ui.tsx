@@ -1,5 +1,5 @@
 /**
- * Small pieces shared by the Season Outlook and Block Forecast pages: tonne formatting,
+ * Small pieces shared by the Season Outlook and Unit Forecast pages: tonne formatting,
  * the section card, figure tiles, share bars, empty states and the toolbar pill editor.
  * Highlights use the crop accent through `--crop-accent` (set on each page's root).
  */

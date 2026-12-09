@@ -31,7 +31,7 @@ import { cn } from "@/lib/utils";
 
 type Scope = "block" | "tree" | "fruit";
 const SCOPES: { id: Scope; label: string }[] = [
-  { id: "block", label: "Block average" },
+  { id: "block", label: "Unit average" },
   { id: "tree", label: "Tree average" },
   { id: "fruit", label: "One fruit" },
 ];
@@ -143,7 +143,7 @@ export function DryMatterMonitoring() {
       actions={
         <>
           <FilterSelect label="Farm" value={farm} onChange={(v) => { setFarm(v); setBlock(""); }} options={farms} allLabel="All farms" />
-          <FilterSelect label="Block" value={block} onChange={setBlock} options={blockOptions} allLabel="All blocks" />
+          <FilterSelect label="Unit" value={block} onChange={setBlock} options={blockOptions} allLabel="All units" />
           <TogglePill pressed={showClosed} onPressedChange={setShowClosed}>Harvested and lost</TogglePill>
           <ClearFiltersPill active={!!farm || !!block} onClear={() => { setFarm(""); setBlock(""); }} />
           <RefreshButton onClick={load} loading={loading} label="the readings" />
@@ -262,7 +262,7 @@ export function DryMatterMonitoring() {
             <table className="w-full text-[13px]" data-testid="dm-tags">
               <thead className={STICKY_HEAD}>
                 <tr className={THEAD_ROW}>
-                  <th className={TH}>Block</th>
+                  <th className={TH}>Unit</th>
                   <th className={TH}>Tree</th>
                   <th className={TH}>Fruit</th>
                   <th className={TH}>Tagged</th>

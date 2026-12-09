@@ -40,7 +40,7 @@ describe("stepProblem", () => {
     const g = { crop_name: "Test Herbs", layout: "fields" as const, parent_unit_label: "", unit_label: "Bed", sub_unit_label: "" };
     expect(stepProblem("group", draft({ group_mode: "new", new_group: g }), data)).toBeNull();
     expect(stepProblem("group", draft({ group_mode: "new", new_group: { ...g, crop_name: "test group a" } }), data)).toMatch(/join it instead/);
-    expect(stepProblem("group", draft({ group_mode: "new", new_group: { ...g, unit_label: " " } }), data)).toMatch(/one block/);
+    expect(stepProblem("group", draft({ group_mode: "new", new_group: { ...g, unit_label: " " } }), data)).toMatch(/one unit/);
   });
 
   it("the forecast needs a method, sane losses and the weeks between picks", () => {
@@ -66,7 +66,7 @@ describe("stepProblem", () => {
 
   it("where it grows: blocks and a start date when picked now", () => {
     expect(stepProblem("where", draft(), data)).toBeNull();
-    expect(stepProblem("where", draft({ where: "now" }), data)).toMatch(/Pick the blocks/);
+    expect(stepProblem("where", draft({ where: "now" }), data)).toMatch(/Pick the units/);
     expect(stepProblem("where", draft({ where: "now", units: ["Test Plot 1"], first_cycle: true, cycle_start: "" }), data)).toMatch(/start date/);
   });
 });

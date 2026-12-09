@@ -34,7 +34,7 @@ describe("BlockForecast", () => {
     for (const k of ["Forecast", "Grade 1", "Value", "Bearing", "Counted blocks", "Next 6 weeks", "Losing"]) {
       expect(screen.getAllByText(k).length).toBeGreaterThan(0);
     }
-    for (const s of ["Estimate vs delivered", "By planting year", "Yield curve", "Blocks", "Pick schedule", "Losses", "Maturity", "Data gaps"]) {
+    for (const s of ["Estimate vs delivered", "By planting year", "Yield curve", "Units", "Pick schedule", "Losses", "Maturity", "Data gaps"]) {
       expect(screen.getAllByText(s).length).toBeGreaterThan(0);
     }
     expect(screen.getByText(/system-calculated/)).toBeTruthy();
@@ -47,7 +47,7 @@ describe("BlockForecast", () => {
     expect(within(budget).getByText("Still on the trees")).toBeTruthy();
     expect(within(budget).getByText("Season outturn")).toBeTruthy();
     expect(within(budget).getByText("-39.0 t")).toBeTruthy(); // 137.7 + 135.3 against 312
-    expect(within(screen.getByTestId("forecast-estimate")).getByText("Best block")).toBeTruthy();
+    expect(within(screen.getByTestId("forecast-estimate")).getByText("Best unit")).toBeTruthy();
     expect(within(screen.getByTestId("forecast-maturity")).getByText("Pickable")).toBeTruthy();
     expect(within(screen.getByTestId("forecast-maturity")).getByText("Not yet")).toBeTruthy();
     expect(screen.getByText(/Nothing missing/)).toBeTruthy();
@@ -60,7 +60,7 @@ describe("BlockForecast", () => {
     expect(await kpi()).toContain("135.3 t");
     fireEvent.click(screen.getByRole("button", { name: "Manual" }));
     await waitFor(() => expect(setMode).toHaveBeenCalledWith("manual"));
-    expect(await screen.findByText(/block forecasts of 2 orchard blocks/)).toBeTruthy();
+    expect(await screen.findByText(/forecasts of 2 units/)).toBeTruthy();
     expect(await kpi()).toContain("140.5 t");
     expect(screen.getByRole("button", { name: "Manual" }).getAttribute("aria-pressed")).toBe("true");
     fireEvent.click(screen.getByRole("button", { name: "Automatic" }));

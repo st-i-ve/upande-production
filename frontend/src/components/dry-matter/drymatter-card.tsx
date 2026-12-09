@@ -87,7 +87,7 @@ export function BlockCard({ b, minimum, accent }: { b: DryMatterBlock; minimum: 
 
       <div className="flex flex-wrap items-center gap-1.5 text-[12px] text-[var(--sd-muted)]">
         {b.measured_on === "cohort" && (
-          <Chip className="bg-[var(--sd-bg-soft)] text-[var(--sd-quiet)]" title="Inherited from a planting-year test, not taken on this block.">
+          <Chip className="bg-[var(--sd-bg-soft)] text-[var(--sd-quiet)]" title="Inherited from a planting-year test, not taken on this unit.">
             planting-area reading
           </Chip>
         )}

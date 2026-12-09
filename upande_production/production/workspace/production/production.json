@@ -31,7 +31,7 @@
   {
    "color": "Green",
    "doc_view": "List",
-   "label": "Blocks",
+   "label": "Units",
    "link_to": "Production Unit",
    "type": "DocType"
   },

@@ -79,7 +79,7 @@ export function PickingPlan() {
     <PageShell
       title={viewLabel("picking-plan", crop)}
       eyebrow={crop.name}
-      description="Each block's kilograms divided by that block's own picking rate. Bars over the crew line are the weeks worth a meeting."
+      description="Each unit's kilograms divided by that unit's own picking rate. Bars over the crew line are the weeks worth a meeting."
       actions={
         <>
           <FilterSelect label="Farm" value={farm} onChange={setFarm} options={data?.farms ?? []} allLabel="All farms" />
@@ -135,7 +135,7 @@ export function PickingPlan() {
           loading={first}
           label="Cannot staff yet"
           value={k ? fmtKgTonnes(k.cannot_staff.kg) : "—"}
-          hint={k ? `${fmtNum(k.cannot_staff.blocks)} blocks with no pick date` : ""}
+          hint={k ? `${fmtNum(k.cannot_staff.blocks)} units with no pick date` : ""}
           tone={k?.cannot_staff.blocks ? "warning" : "default"}
         />
       </AccentScope>
@@ -163,7 +163,7 @@ export function PickingPlan() {
           <CardHeaderRow>
             <CardHeading>
               <CardTitle>Week detail</CardTitle>
-              <CardDescription>Rates and basis per block, and how many people the week is short or has spare.</CardDescription>
+              <CardDescription>Rates and basis per unit, and how many people the week is short or has spare.</CardDescription>
             </CardHeading>
             <CardTools>
               <FilterSelect label="Week" value={detail.week} onChange={setWeek} options={weekOptions} />
@@ -178,7 +178,7 @@ export function PickingPlan() {
           <CardHeaderRow>
             <CardHeading>
               <CardTitle>Picking rate</CardTitle>
-              <CardDescription>Kilograms taken off divided by the pickers who took them. A property of the block, not of the picker. Nobody is ranked on it.</CardDescription>
+              <CardDescription>Kilograms taken off divided by the pickers who took them. A property of the unit, not of the picker. Nobody is ranked on it.</CardDescription>
             </CardHeading>
           </CardHeaderRow>
           {first || !data ? <div className="px-5 pb-6"><Bar className="h-10 w-full" /></div> : <RatesTable rates={data.rates} />}
@@ -187,7 +187,7 @@ export function PickingPlan() {
           <CardHeaderRow>
             <CardHeading>
               <CardTitle>Cannot staff yet</CardTitle>
-              <CardDescription>Fruit with no pick date, because the block has no dry matter sample. Sample these and they join the plan.</CardDescription>
+              <CardDescription>Fruit with no pick date, because the unit has no dry matter sample. Sample these and they join the plan.</CardDescription>
             </CardHeading>
           </CardHeaderRow>
           {first || !data ? <div className="px-5 pb-6"><Bar className="h-10 w-full" /></div> : <UnscheduledTable rows={data.unscheduled} />}

@@ -53,7 +53,7 @@ export function MarginChart({ rows }: { rows: BlockCostRow[] }) {
           height={height}
           viewBox={`0 0 ${width} ${height}`}
           role="img"
-          aria-label={`Margin in Kenyan shillings for ${data.length} blocks`}
+          aria-label={`Margin in Kenyan shillings for ${data.length} units`}
           className="block"
         >
           {ticks.map((t) => (

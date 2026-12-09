@@ -69,7 +69,7 @@ def crate_unit(unit: str) -> frappe._dict:
 	row = frappe.db.get_value(
 		"Production Unit", unit, ["name", "crop", "farm", "company", "cost_center", "is_group", "avocado_block_code"], as_dict=True)
 	if not row:
-		frappe.throw(_("Block {0} not found").format(unit), frappe.ValidationError)
+		frappe.throw(_("Unit {0} not found").format(unit), frappe.ValidationError)
 	if row.is_group:
 		frappe.throw(_("{0} is a group; pick a block").format(unit), frappe.ValidationError)
 	if not harvests_in_containers(row.crop):
@@ -86,7 +86,7 @@ def entry_unit(unit: str) -> frappe._dict:
 	row = frappe.db.get_value(
 		"Production Unit", unit, ["name", "crop", "farm", "company", "cost_center", "is_group", "avocado_block_code"], as_dict=True)
 	if not row:
-		frappe.throw(_("Block {0} not found").format(unit), frappe.ValidationError)
+		frappe.throw(_("Unit {0} not found").format(unit), frappe.ValidationError)
 	if row.is_group:
 		frappe.throw(_("{0} is a group; pick a block").format(unit), frappe.ValidationError)
 	return row

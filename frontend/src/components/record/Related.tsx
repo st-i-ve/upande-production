@@ -98,7 +98,7 @@ export function Related({ doctype, related, variety }: { doctype: string; relate
             <TableHeader>
               <TableRow>
                 <TableHead className="text-[11px]">Calendar</TableHead>
-                <TableHead className="text-[11px]">Block</TableHead>
+                <TableHead className="text-[11px]">Unit</TableHead>
                 <TableHead className="text-[11px]">Status</TableHead>
                 <TableHead className="text-[11px]">Planting</TableHead>
               </TableRow>

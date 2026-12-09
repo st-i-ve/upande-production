@@ -26,7 +26,7 @@ export function PivotRollup({ rows, accent }: { rows: BlockCostRow[]; accent: st
             <div className="min-w-0">
               <div className="truncate font-medium text-[var(--sd-ink)]">{r.unit}</div>
               <div className="text-[11px] text-[var(--sd-quiet)]">
-                {blocks ? `${blocks} blocks · ` : ""}
+                {blocks ? `${blocks} units · ` : ""}
                 {qty(r.area_ha, 1)} ha
               </div>
             </div>

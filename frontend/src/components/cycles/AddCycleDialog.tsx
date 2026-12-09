@@ -50,8 +50,8 @@ export function capacityWarnings(unit: UnitRow | undefined, area: number, trees:
   const a = run.reduce((t, c) => t + (c.area_ha || 0), 0) + area;
   const n = run.reduce((t, c) => t + (c.plant_count || 0), 0) + trees;
   const out: string[] = [];
-  if (unit.area_ha && a > unit.area_ha * 1.0001) out.push(`Running cycles on ${unit.name} would cover ${ha(a)} ha, more than the block's ${ha(unit.area_ha)} ha.`);
-  if (unit.plant_count && n > unit.plant_count) out.push(`Running cycles on ${unit.name} would hold ${qty(n)} trees, more than the block's ${qty(unit.plant_count)}.`);
+  if (unit.area_ha && a > unit.area_ha * 1.0001) out.push(`Running cycles on ${unit.name} would cover ${ha(a)} ha, more than the unit's ${ha(unit.area_ha)} ha.`);
+  if (unit.plant_count && n > unit.plant_count) out.push(`Running cycles on ${unit.name} would hold ${qty(n)} trees, more than the unit's ${qty(unit.plant_count)}.`);
   return out;
 }
 
@@ -356,7 +356,7 @@ export function AddCycleDialog({
                   </Field>
                 </>
               )}
-              <Field label="Area (ha)" htmlFor="ac-area" hint={unitRow?.area_ha ? `Block area ${ha(unitRow.area_ha)} ha` : undefined}>
+              <Field label="Area (ha)" htmlFor="ac-area" hint={unitRow?.area_ha ? `Unit area ${ha(unitRow.area_ha)} ha` : undefined}>
                 <Input id="ac-area" inputMode="decimal" className="tabular-nums" value={area} onChange={(e) => setArea(e.target.value)} />
               </Field>
               {existing && !treeModel && !stageIsHarvest && (
@@ -473,10 +473,10 @@ function BulkImport({ crop, onDone, onCancel }: { crop: Crop; onDone: () => void
     <div className="flex flex-col gap-4">
       <p className="text-[13px] text-[var(--sd-muted)]">
         {treeModel
-          ? "Upload a CSV or Excel sheet of cycles that are already in production: block, variety, planting date, trees, area, current stage and last season’s kg per year."
+          ? "Upload a CSV or Excel sheet of cycles that are already in production: unit, variety, planting date, trees, area, current stage and last season’s kg per year."
           : withCrops
-            ? "Upload a CSV or Excel sheet of cycles that are already running in another application: block, crop (for example Cabbage), variety, protocol, the date each was planted or started, area, current stage and last harvest."
-            : "Upload a CSV or Excel sheet of cycles that are already running in another application: block, variety or item, protocol, the date each was planted or started, area, current stage and last harvest."}{" "}
+            ? "Upload a CSV or Excel sheet of cycles that are already running in another application: unit, crop (for example Cabbage), variety, protocol, the date each was planted or started, area, current stage and last harvest."
+            : "Upload a CSV or Excel sheet of cycles that are already running in another application: unit, variety or item, protocol, the date each was planted or started, area, current stage and last harvest."}{" "}
         Rows are checked first; nothing is created until you confirm. {PICKS_UP_FROM_TODAY}
       </p>
       <div className="flex flex-wrap items-center gap-2">
@@ -502,7 +502,7 @@ function BulkImport({ crop, onDone, onCancel }: { crop: Crop; onDone: () => void
               <thead className="sticky top-0 bg-[var(--sd-card)]">
                 <tr className="text-left text-[11px] uppercase tracking-wide text-[var(--sd-quiet)]">
                   <th className="px-3 py-2">Row</th>
-                  <th className="px-3 py-2">Block</th>
+                  <th className="px-3 py-2">Unit</th>
                   {withCrops && <th className="px-3 py-2">Crop</th>}
                   <th className="px-3 py-2">{treeModel ? "Variety" : "Variety / item"}</th>
                   {!treeModel && <th className="px-3 py-2">Protocol</th>}

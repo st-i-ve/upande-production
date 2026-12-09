@@ -65,7 +65,7 @@ export function DryMatter() {
       actions={
         <>
           <FilterSelect label="Farm" value={farm} onChange={(v) => { setFarm(v); setBlock(""); }} options={data?.farms ?? []} allLabel="All farms" />
-          <FilterSelect label="Block" value={block} onChange={setBlock} options={blockOptions} allLabel="All blocks" />
+          <FilterSelect label="Unit" value={block} onChange={setBlock} options={blockOptions} allLabel="All units" />
           <ClearFiltersPill active={!!farm || !!block} onClear={() => { setFarm(""); setBlock(""); }} />
           <RefreshButton onClick={load} loading={loading} label="the tests" />
           <ToolbarButton onClick={() => setRecording(true)} disabled={!data}>
@@ -77,10 +77,10 @@ export function DryMatter() {
     >
       <AccentScope accent={accent} className="grid grid-cols-2 gap-4 xl:grid-cols-5">
         <KpiCard loading={first} label="Due for sampling" value={s?.due ?? "—"} hint={data?.retest_days ? `in or past the sampling stage, no test in ${data.retest_days} days` : "in or past the sampling stage"} tone={s?.due ? "warning" : "default"} />
-        <KpiCard loading={first} label="Ready" value={s ? `${fmtNum(s.ready)} of ${fmtNum(s.blocks)}` : "—"} hint={data ? `blocks at or above ${data.minimum_pct}%` : ""} tone={s?.ready ? "good" : "default"} />
+        <KpiCard loading={first} label="Ready" value={s ? `${fmtNum(s.ready)} of ${fmtNum(s.blocks)}` : "—"} hint={data ? `units at or above ${data.minimum_pct}%` : ""} tone={s?.ready ? "good" : "default"} />
         <KpiCard loading={first} label="Rising" value={s?.rising ?? "—"} hint="under the floor and gaining" />
         <KpiCard loading={first} label="Stale" value={s?.stale ?? "—"} hint="last reading too old to trust" tone={s?.stale ? "warning" : "default"} />
-        <KpiCard loading={first} label="Never sampled" value={s?.never_sampled ?? "—"} hint="no reading for the block or its planting year" tone={s?.never_sampled ? "warning" : "default"} />
+        <KpiCard loading={first} label="Never sampled" value={s?.never_sampled ?? "—"} hint="no reading for the unit or its planting year" tone={s?.never_sampled ? "warning" : "default"} />
       </AccentScope>
 
       <div className="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-3" data-testid="dm-cards">
@@ -133,7 +133,7 @@ export function DryMatter() {
                     <td className={TD}>
                       {v.where}
                       {v.measured_on === "area" && (
-                        <Chip className="ml-2 bg-[var(--sd-bg-soft)] text-[var(--sd-quiet)]">area, not a block</Chip>
+                        <Chip className="ml-2 bg-[var(--sd-bg-soft)] text-[var(--sd-quiet)]">area, not a unit</Chip>
                       )}
                     </td>
                     <td className={cn(TD, "text-[var(--sd-muted)]")} data-testid="dm-visit-stage">{v.stage || "—"}</td>

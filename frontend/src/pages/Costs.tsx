@@ -259,7 +259,7 @@ export function Costs() {
         <CardHeaderRow>
           <CardHeading>
             <CardTitle>Cost and margin by {word.toLowerCase()}</CardTitle>
-            <CardDescription>Open a group to see the blocks it adds up; open a block for what went into it.</CardDescription>
+            <CardDescription>Open a group to see the units it adds up; open a unit for what went into it.</CardDescription>
           </CardHeading>
         </CardHeaderRow>
         <CardContent className="pt-0">
@@ -279,7 +279,7 @@ export function Costs() {
         <Card>
           <CardHeaderRow>
             <CardHeading>
-              <CardTitle>Margin by block</CardTitle>
+              <CardTitle>Margin by unit</CardTitle>
               <CardDescription>{totals.paidKnown ? "Revenue less labour paid by Work Management and inputs" : "Revenue less inputs"}, for each individual block.</CardDescription>
             </CardHeading>
           </CardHeaderRow>

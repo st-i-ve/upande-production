@@ -31,7 +31,7 @@ export function ForecastReviewModal({
   block: block0 = "",
   farms = [],
   blocks = [],
-  unitLabel = "Block",
+  unitLabel = "Unit",
   onClose,
   onChanged,
 }: {

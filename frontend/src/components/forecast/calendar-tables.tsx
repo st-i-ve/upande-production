@@ -9,7 +9,7 @@ const NO_DATE_REASON: Record<string, { label: string; tone: string; title: strin
   never_sampled: {
     label: "Never sampled",
     tone: "bg-[var(--sd-bg-soft)] text-[var(--sd-quiet)]",
-    title: "No dry matter reading for this block or its planting year.",
+    title: "No dry matter reading for this unit or its planting year.",
   },
   stale_sample: {
     label: "Stale sample",
@@ -43,7 +43,7 @@ export function NoPickDateTable({ rows }: { rows: HarvestCalendar["no_pick_date"
       <table className="w-full text-[13px]">
         <thead className={STICKY_HEAD}>
           <tr className={THEAD_ROW}>
-            <th className={TH}>Block</th>
+            <th className={TH}>Unit</th>
             <th className={TH}>Farm</th>
             <th className={THR}>Forecast</th>
             <th className={TH}>Missing</th>
@@ -72,13 +72,13 @@ export function NoPickDateTable({ rows }: { rows: HarvestCalendar["no_pick_date"
 }
 
 export function NoForecastTable({ rows }: { rows: HarvestCalendar["no_forecast"] }) {
-  if (!rows.length) return <Empty>Every block carries a forecast.</Empty>;
+  if (!rows.length) return <Empty>Every unit carries a forecast.</Empty>;
   return (
     <ScrollTable>
       <table className="w-full text-[13px]">
         <thead className={STICKY_HEAD}>
           <tr className={THEAD_ROW}>
-            <th className={TH}>Block</th>
+            <th className={TH}>Unit</th>
             <th className={TH}>Farm</th>
             <th className={THR}>Planted</th>
             <th className={THR}>Bearing trees</th>

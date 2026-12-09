@@ -71,7 +71,7 @@ describe("Plan supervisors view", () => {
       sp({ assignments: [asg("PH1-B1", "EMP-1", "Stephene")], last_week: [asg("PH1-B2", "EMP-2", "Supervisor Test")] }),
     );
     await openSupervisors();
-    const table = await screen.findByRole("region", { name: "Supervisors by block" });
+    const table = await screen.findByRole("region", { name: "Supervisors by unit" });
     expect(within(table).getByText("PH1-B1")).toBeTruthy();
     expect(within(table).getByText("PH1-B2")).toBeTruthy();
     expect(within(table).getByRole("button", { name: "Overseer for PH1-B1" }).textContent).toContain("Stephene");
@@ -82,7 +82,7 @@ describe("Plan supervisors view", () => {
   it("is read-only for a non-manager", async () => {
     mocked.getSupervisorPlan.mockResolvedValue(sp({ can_edit: false, assignments: [asg("PH1-B1", "EMP-1", "Stephene")] }));
     await openSupervisors(boot({ can_manage: false }));
-    await screen.findByRole("region", { name: "Supervisors by block" });
+    await screen.findByRole("region", { name: "Supervisors by unit" });
     expect(screen.queryByRole("button", { name: /overseer for|activity/i })).toBeNull();
     expect(screen.queryByRole("button", { name: "Save" })).toBeNull();
     expect(screen.queryByRole("button", { name: /add activity/i })).toBeNull();
@@ -146,7 +146,7 @@ describe("Plan supervisors view", () => {
     mocked.getSupervisorPlan.mockResolvedValue(sp());
     mocked.saveSupervisorPlan.mockResolvedValue({ ...sp(), saved: 3, tasks_updated: 0 });
     await openSupervisors();
-    await screen.findByRole("region", { name: "Supervisors by block" });
+    await screen.findByRole("region", { name: "Supervisors by unit" });
     fireEvent.click(screen.getByRole("button", { name: "Overseer for PH1-B1" }));
     fireEvent.click(await screen.findByRole("option", { name: "Stephene" }));
     fireEvent.click(screen.getByRole("button", { name: "Add activity for PH1-B1" }));
@@ -173,7 +173,7 @@ describe("Plan supervisors view", () => {
     );
     mocked.saveSupervisorPlan.mockResolvedValue({ ...sp(), saved: 1 });
     await openSupervisors();
-    await screen.findByRole("region", { name: "Supervisors by block" });
+    await screen.findByRole("region", { name: "Supervisors by unit" });
     expect(screen.getByRole("button", { name: "Category of activity 1 for PH1-B1" }).textContent).toContain("Weeding");
     expect(screen.getByRole("button", { name: "Supervisor 1 of activity 1 for PH1-B1" }).textContent).toContain("Supervisor Test");
     expect(screen.getByRole("button", { name: "Supervisor 2 of activity 1 for PH1-B1" }).textContent).toContain("Stephene");
@@ -198,7 +198,7 @@ describe("Plan supervisors view", () => {
       sp({ assignments: [asg("PH1-B1", "EMP-9", "Old Hand", "Weeding"), asg("PH1-B1", "EMP-1", "Stephene", "Weeding")] }),
     );
     await openSupervisors();
-    await screen.findByRole("region", { name: "Supervisors by block" });
+    await screen.findByRole("region", { name: "Supervisors by unit" });
     expect(screen.getByRole("button", { name: "Supervisor 1 of activity 1 for PH1-B1" }).textContent).toContain("Old Hand");
     fireEvent.click(screen.getByRole("button", { name: "Add supervisor to activity 1 for PH1-B1" }));
     fireEvent.click(screen.getByRole("button", { name: "Supervisor 3 of activity 1 for PH1-B1" }));

@@ -83,8 +83,8 @@ export function BlocksTreemap({
   return (
     <SectionCard
       testId="outlook-treemap"
-      title="Blocks"
-      description="Area is forecast tonnage. Shade is the block's own kilograms per tree against what the estate curve expects at that age — a counted block sitting far above its age band is the one to re-walk."
+      title="Units"
+      description="Area is forecast tonnage. Shade is the unit's own kilograms per tree against what the estate curve expects at that age — a counted unit sitting far above its age band is the one to re-walk."
       tools={
         selected ? (
           <button
@@ -100,8 +100,8 @@ export function BlocksTreemap({
       {!tm.blocks.length ? (
         <EmptyNote big>
           {tm.without_crop
-            ? `No block carries a crop — ${tm.without_crop} blocks, none bearing.`
-            : "No blocks on file — the orchard record is empty."}
+            ? `No unit carries a crop — ${tm.without_crop} units, none bearing.`
+            : "No units on file."}
         </EmptyNote>
       ) : (
         <div className="flex flex-col gap-3">

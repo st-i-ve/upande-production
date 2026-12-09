@@ -75,7 +75,7 @@ export function GradingDialog({
   const used = gradedN + (Number.isFinite(rejN) ? rejN : 0);
 
   const problems: string[] = [];
-  if (!unit) problems.push("Choose the block.");
+  if (!unit) problems.push("Choose the unit.");
   if (!received.trim() || !Number.isFinite(recvN) || recvN <= 0) problems.push("Enter the kg received, more than zero.");
   if (!Number.isFinite(rejN) || rejN < 0) problems.push("Rejects cannot be negative.");
   if (rejN > 0 && !reason) problems.push("Give a reason for the rejects.");
@@ -119,13 +119,13 @@ export function GradingDialog({
       <DialogContent className="max-w-2xl">
         <DialogHeader>
           <DialogTitle>Record grading</DialogTitle>
-          <DialogDescription>What came in from a block and how it split by grade. Grades and rejects must not add up to more than was received.</DialogDescription>
+          <DialogDescription>What came in from a unit and how it split by grade. Grades and rejects must not add up to more than was received.</DialogDescription>
         </DialogHeader>
         <DraftBar restored={draft.restored} onDiscard={draft.discard} />
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="gr-unit">Block</Label>
-            <Picker id="gr-unit" label="Block" value={unit} onChange={setUnit} placeholder="Choose a block" options={form.units.map((u) => ({ value: u.name, label: `${u.name}${u.item ? ` · ${u.item}` : ""}` }))} />
+            <Label htmlFor="gr-unit">Unit</Label>
+            <Picker id="gr-unit" label="Unit" value={unit} onChange={setUnit} placeholder="Choose a unit" options={form.units.map((u) => ({ value: u.name, label: `${u.name}${u.item ? ` · ${u.item}` : ""}` }))} />
           </div>
           <div className="flex flex-col gap-1.5">
             <Label>Grading date</Label>

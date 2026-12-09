@@ -73,7 +73,7 @@ describe("DryMatter", () => {
   it("validates before saving, with a live preview from the moisture", async () => {
     const dialog = await openDialog();
     fireEvent.click(within(dialog).getByRole("button", { name: "Save sample" }));
-    expect(await within(dialog).findByText(/Name the block, or the planting area/)).toBeInTheDocument();
+    expect(await within(dialog).findByText(/Name the unit, or the planting area/)).toBeInTheDocument();
     expect(within(dialog).getByText(/Enter at least one moisture reading/)).toBeInTheDocument();
     expect(save).not.toHaveBeenCalled();
 

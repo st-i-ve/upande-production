@@ -110,7 +110,7 @@ describe("DryMatterMonitoring", () => {
     const dlg = await screen.findByRole("dialog");
     fireEvent.change(within(dlg).getByLabelText("Tree"), { target: { value: "R1-T1" } });
     fireEvent.click(within(dlg).getByRole("button", { name: "Tag fruit" }));
-    await waitFor(() => expect(within(dlg).getByRole("alert")).toHaveTextContent("Choose the block."));
+    await waitFor(() => expect(within(dlg).getByRole("alert")).toHaveTextContent("Choose the unit."));
     expect(within(dlg).getByRole("alert")).toHaveTextContent("Give the fruit its tag number.");
     expect(saveFruitTag).not.toHaveBeenCalled();
   });

@@ -34,7 +34,7 @@ describe("ClearBlockDialog", () => {
   it("needs a note for Other", async () => {
     open(true);
     await screen.findByText(/CYC-1/);
-    const go = screen.getByRole("button", { name: "Clear block" });
+    const go = screen.getByRole("button", { name: "Clear unit" });
     expect(go).toBeDisabled();
     fireEvent.click(screen.getByRole("button", { name: "Uprooted" }));
     expect(go).toBeEnabled();
@@ -50,7 +50,7 @@ describe("ClearBlockDialog", () => {
     open(true, onDone);
     await screen.findByText(/CYC-1/);
     fireEvent.click(screen.getByRole("button", { name: "Crop failed" }));
-    fireEvent.click(screen.getByRole("button", { name: "Clear block" }));
+    fireEvent.click(screen.getByRole("button", { name: "Clear unit" }));
     await waitFor(() => expect(setup.clearBlock).toHaveBeenCalledWith("PH1-B1", expect.stringMatching(/^\d{4}-\d\d-\d\d$/), "Crop failed", undefined));
     await waitFor(() => expect(onDone).toHaveBeenCalled());
   });
@@ -68,7 +68,7 @@ describe("ClearBlockDialog", () => {
     open(true);
     await screen.findByText(/CYC-1/);
     fireEvent.click(screen.getByRole("button", { name: "Uprooted" }));
-    fireEvent.click(screen.getByRole("button", { name: "Clear block" }));
+    fireEvent.click(screen.getByRole("button", { name: "Clear unit" }));
     expect(await screen.findByText("Block has records")).toBeInTheDocument();
   });
 });

@@ -247,7 +247,7 @@ export function CasualLabourers() {
                     description={`Median of the ${shown.filter((p) => p.active && p.metrics.days_worked).length} active labourers who worked in the period.`}
                   />
                   <FlagsCard flags={selected.flags} description="Sent-back work not yet corrected, and long absences." />
-                  <ShareBars title="Where they worked" description="Share of their entries by block." rows={selected.where_blocks} icon={MapPinned} empty="No work in this period." />
+                  <ShareBars title="Where they worked" description="Share of their entries by unit." rows={selected.where_blocks} icon={MapPinned} empty="No work in this period." />
                   <ShareBars title="What they did" description="Share of their entries by activity." rows={selected.where_activities} icon={Layers} empty="No work in this period." />
                   <WeekStrip
                     weeks={data.weeks}

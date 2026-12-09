@@ -78,7 +78,7 @@ export function Outlook() {
   const h = data?.header;
   const sub = h
     ? h.blocks
-      ? `${data!.crop} crop forecast · ${qty(h.blocks)} blocks · ${h.stale_readings} stale · ${h.weeks_dated} weeks dated${
+      ? `${data!.crop} crop forecast · ${qty(h.blocks)} ${h.blocks === 1 ? "unit" : "units"} · ${h.stale_readings} stale · ${h.weeks_dated} weeks dated${
           h.biennial_factor === 1 ? " · on year" : h.biennial_factor ? ` · off year ×${h.biennial_factor}` : ""
         }`
       : "Nothing to forecast yet"
@@ -130,8 +130,8 @@ export function Outlook() {
         {!data ? (
           <>
             <CardSkeleton title="Season timeline" height={240} />
-            <CardSkeleton title="Orchard" height={320} />
-            <CardSkeleton title="Blocks" height={300} />
+            <CardSkeleton title="Map" height={320} />
+            <CardSkeleton title="Units" height={300} />
           </>
         ) : (
           <>

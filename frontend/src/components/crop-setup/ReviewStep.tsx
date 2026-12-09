@@ -118,12 +118,12 @@ export function ReviewStep({
           <p>Later</p>
         ) : (
           <>
-            <Row k="Blocks" v={payload.units.join(", ")} />
+            <Row k="Units" v={payload.units.join(", ")} />
             <Row
               k="First cycle"
               v={payload.first_cycle
                 ? `${payload.first_cycle.status} from ${payload.first_cycle.start_date}${payload.first_cycle.variety ? `, ${payload.first_cycle.variety}` : ""}`
-                : draft.where === "now" ? "None: the blocks move into the crop group" : "—"}
+                : draft.where === "now" ? "None: the units move into the crop group" : "—"}
             />
           </>
         )}

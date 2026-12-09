@@ -61,7 +61,7 @@ export function SeasonTimeline({ data }: { data: SeasonOutlook }) {
     <SectionCard
       testId="outlook-timeline"
       title="Season timeline"
-      description={`${note}. Bars are kilograms per week: picked so far, then forecast from each block's dry matter date.`}
+      description={`${note}. Bars are kilograms per week: picked so far, then forecast from each unit's dry matter date.`}
       tools={
         trimmable || whole ? (
           <TogglePill pressed={whole} onPressedChange={setWhole}>
@@ -73,8 +73,8 @@ export function SeasonTimeline({ data }: { data: SeasonOutlook }) {
       {empty ? (
         <EmptyNote big>
           {tl.unscheduled_kg
-            ? `${tonnes(tl.unscheduled_kg)} undated — no week can be placed until the blocks have a current dry matter sample.`
-            : "No crop on file — the orchard record is empty."}
+            ? `${tonnes(tl.unscheduled_kg)} undated — no week can be placed until the units have a current dry matter sample.`
+            : "No crop on file — no unit carries a forecast yet."}
         </EmptyNote>
       ) : (
         <>

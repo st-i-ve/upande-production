@@ -340,7 +340,7 @@ export function Approvals() {
         <>
           <DateRangePicker label="Period" value={range} onChange={setRange} />
           <FilterSelect label="Farm" allLabel="All farms" value={farm} onChange={(v) => { setFarm(v); setUnit(""); }} options={farmOptions} />
-          <FilterSelect label="Block" allLabel="All blocks" value={unit} onChange={setUnit} options={unitOptions} />
+          <FilterSelect label="Unit" allLabel="All units" value={unit} onChange={setUnit} options={unitOptions} />
           <FilterSelect label="Operation" allLabel="All operations" value={operation} onChange={setOperation} options={sorted(opts.ops)} />
           <FilterSelect label="Supervisor" allLabel="All supervisors" value={supervisor} onChange={setSupervisor} options={sorted(opts.sups)} />
           {canAllTeams && (

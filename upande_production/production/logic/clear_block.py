@@ -29,7 +29,7 @@ def check_unit(unit):
 	"""The block's status and cycles; raises when it cannot be cleared."""
 	row = frappe.db.get_value("Production Unit", unit, ["name", "status", "is_group"], as_dict=True)
 	if not row:
-		frappe.throw(_("Block {0} not found").format(unit), frappe.ValidationError)
+		frappe.throw(_("Unit {0} not found").format(unit), frappe.ValidationError)
 	if row.status == "Retired":
 		frappe.throw(_("{0} is retired and cannot be cleared.").format(unit), frappe.ValidationError)
 	running, planned = _cycles(unit, RUNNING), _cycles(unit, ("Planned",))
