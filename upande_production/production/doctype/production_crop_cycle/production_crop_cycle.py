@@ -6,7 +6,7 @@ from frappe import _
 from frappe.model.document import Document
 
 from upande_production.production.logic.cycles import crop_uses_cycles
-from upande_production.production.logic import cycle_chain, cycle_requests, cycle_setup, field_crops, unit_groups
+from upande_production.production.logic import cycle_beds, cycle_chain, cycle_requests, cycle_setup, field_crops, unit_groups
 from upande_production.production.logic.stages import apply_variety_defaults
 
 
@@ -41,17 +41,20 @@ class ProductionCropCycle(Document):
 		if self.crop and not crop_uses_cycles(self.crop):
 			frappe.throw(f"{self.crop} does not use crop cycles.")
 		unit_groups.check_one_group(self)
+		cycle_beds.validate(self)  # rows from the range (or the range from the rows), the count, beds free and the unit's
+		importing = bool(self.flags.get("in_cycle_import"))  # a copy of an old flower Crop Cycle (patches)
 		if self.is_new() or self.has_value_changed("previous_cycle") or not self.cycle_no:
 			self.cycle_no = cycle_chain.cycle_number(self)
 		cycle_chain.sync_actuals(self)
 		apply_variety_defaults(self)
 		# a cycle carried onto a new unit by a split or merge keeps the protocol it ran on, even a superseded one
 		if (self.protocol and (self.is_new() or self.has_value_changed("protocol")) and not frappe.flags.in_demo_seed
-				and not frappe.flags.get("in_unit_change")):
+				and not frappe.flags.get("in_unit_change") and not importing):
 			if frappe.db.get_value("Production Protocol", self.protocol, "version_status") != "Active":
 				frappe.throw(_("Only an Active protocol can be used for a cycle."), frappe.ValidationError)
 		cycle_chain.set_flags(self)
-		cycle_setup.warn_overlap(self)
+		if not importing:
+			cycle_setup.warn_overlap(self)
 		self.title = f"{self.unit} · {self.item or self.crop}"
 
 	def after_insert(self):
@@ -60,7 +63,7 @@ class ProductionCropCycle(Document):
 
 	def on_update(self):
 		unit_groups.follow_cycle(self)  # the block shows under the group of the crop it grows
-		if not self.proposed_next_cycle:
+		if not self.proposed_next_cycle and not self.flags.get("in_cycle_import"):
 			cycle_chain.propose_next(self)
 
 	def on_trash(self):

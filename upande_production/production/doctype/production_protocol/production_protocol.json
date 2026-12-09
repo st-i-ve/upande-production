@@ -38,6 +38,8 @@
   "approved_by",
   "approved_at",
   "review_note",
+  "legacy_crop_protocol",
+  "legacy_crop_protocol_version",
   "retired_by",
   "retired_at",
   "retire_reason",
@@ -166,6 +168,27 @@
    "fieldtype": "Small Text",
    "label": "Review Note",
    "read_only": 1
+  },
+  {
+   "fieldname": "legacy_crop_protocol",
+   "fieldtype": "Link",
+   "label": "Copied From Crop Protocol",
+   "options": "Crop Protocol",
+   "read_only": 1,
+   "search_index": 1,
+   "depends_on": "eval:doc.legacy_crop_protocol",
+   "no_copy": 1
+  },
+  {
+   "fieldname": "legacy_crop_protocol_version",
+   "fieldtype": "Link",
+   "label": "Copied From Crop Protocol Version",
+   "options": "Crop Protocol Version",
+   "read_only": 1,
+   "unique": 1,
+   "search_index": 1,
+   "depends_on": "eval:doc.legacy_crop_protocol_version",
+   "no_copy": 1
   },
   {
    "fieldname": "variety",
@@ -352,7 +375,7 @@
  ],
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-12-08 18:00:00.000000",
+ "modified": "2026-12-09 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Production",
  "name": "Production Protocol",
