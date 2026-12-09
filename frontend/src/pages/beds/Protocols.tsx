@@ -181,7 +181,7 @@ export function Protocols() {
               {!ops ? (
                 <RowsSkeleton rows={6} />
               ) : (
-                <OperationsTable crop={crop.name} rows={ops} canEdit={canManage} onSaved={load} query={q} category={category} />
+                <OperationsTable crop={crop.name} rows={ops} canEdit={canManage} canSeePay={crop.boot.can_see_pay} onSaved={load} query={q} category={category} />
               )}
             </CardContent>
           </Card>

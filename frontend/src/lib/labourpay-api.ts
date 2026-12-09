@@ -3,6 +3,7 @@
  * Production keeps no pay or rates: Work Management holds them. Writes need a manager.
  */
 import { call, type Envelope } from "@/lib/frappe";
+import type { LabourTerm } from "@/lib/labour-term";
 
 const PREFIX = "upande_production.api.labourpay.";
 const rpc = <T>(name: string, args: Record<string, unknown> = {}): Promise<Envelope<T>> => call<T>(PREFIX + name, args);
@@ -92,6 +93,11 @@ export interface LabourSettings extends Partial<LabourModeStatus> {
   attendance_required: number;
   attendance_source: string;
   max_backdate_days: number;
+  /** The farm's word for its casual workers, as stored (free text) and its singular (blank: worked out). */
+  labour_term?: string;
+  labour_term_singular?: string;
+  /** The word in force: {plural, singular}. */
+  term?: LabourTerm;
   /** Allowed values for each Select field (labour_mode is not one: it changes by connect / disconnect). */
   options: Record<string, string[]>;
 }

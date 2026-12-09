@@ -162,6 +162,8 @@ describe("Onboarding", () => {
     fireEvent.click(screen.getByRole("button", { name: /7\s*Labour/ }));
     expect(screen.getByText("Test Plug-in")).toBeInTheDocument();
     expect(screen.getByText("Casual Labourers")).toBeInTheDocument();
+    // the wizard asks the farm's own word for its casual workers (free text)
+    expect(screen.getByLabelText("What do you call your casual labourers?")).toHaveValue("Casual Labourers");
     fireEvent.click(screen.getByRole("button", { name: /Finish/ }));
     await waitFor(() => expect(onDone).toHaveBeenCalled());
     expect(ob.completeOnboarding).toHaveBeenCalledTimes(1);

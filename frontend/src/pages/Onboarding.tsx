@@ -166,7 +166,7 @@ export function Onboarding({ boot, onDone }: { boot: Boot; onDone: () => void })
               )}
               {step === STEP.sampling && <SamplingSetup crops={placed} selected={crop} onSelect={setCrop} />}
               {step === STEP.varieties && <VarietiesStep data={data} />}
-              {step === STEP.plugins && <PluginsStep data={data} />}
+              {step === STEP.plugins && <PluginsStep data={data} canEdit={canEdit} onSaved={() => void load()} />}
             </section>
 
             <div className="flex flex-wrap items-center justify-between gap-2">

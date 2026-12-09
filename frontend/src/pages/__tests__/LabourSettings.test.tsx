@@ -50,6 +50,17 @@ describe("LabourPayPanel", () => {
     expect(screen.queryByRole("button", { name: "Disconnect" })).toBeNull();
   });
 
+  it("lets a manager change what the farm calls its casual workers", async () => {
+    vi.mocked(pay.getLabourSettings).mockResolvedValue({ ...settings, labour_term: "Value Adders", term: { plural: "Value Adders", singular: "Value Adder" } });
+    vi.mocked(pay.saveLabourSettings).mockResolvedValue({ ...settings, term: { plural: "Pickers", singular: "Picker" } });
+    renderPage(<LabourPayPanel canEdit />);
+    const input = await screen.findByLabelText("What do you call your casual labourers?");
+    expect(input).toHaveValue("Value Adders");
+    fireEvent.change(input, { target: { value: "Pickers" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save the word" }));
+    await waitFor(() => expect(pay.saveLabourSettings).toHaveBeenCalledWith({ labour_term: "Pickers", labour_term_singular: "" }));
+  });
+
   it("has no labour mode dropdown", async () => {
     renderPage(<LabourPayPanel canEdit />);
     await screen.findByLabelText("Backdating limit (days)");

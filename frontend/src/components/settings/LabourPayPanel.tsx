@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { RowsSkeleton } from "@/components/Loading";
 import { useToast } from "@/components/Toast";
 import { WmGapsList, WorkManagementBanner, hasGaps } from "@/components/WorkManagementBanner";
+import { LabourTermForm } from "@/components/settings/LabourTermForm";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -10,6 +11,7 @@ import { Picker } from "@/components/ui/picker";
 import { Switch } from "@/components/ui/switch";
 import { isError } from "@/lib/frappe";
 import { shortDate } from "@/lib/format";
+import type { LabourTerm } from "@/lib/labour-term";
 import {
   disconnectWorkManagement,
   getLabourSettings,
@@ -48,7 +50,7 @@ const SELECTS: { key: string; label: string; help: string }[] = [
 ];
 
 /**
- * The Labour settings: the Work Management connection (connect / disconnect, the setup gaps), the guards on
+ * The Labour settings: what the farm calls its casual workers, the Work Management connection (connect / disconnect, the setup gaps), the guards on
  * keyed work and where attendance comes from. Managers edit; others read. Values come from the server together
  * with the allowed choices for each dropdown. Pay and rates are not here: Work Management keeps them.
  */
@@ -62,12 +64,14 @@ export function LabourPayPanel({ canEdit }: { canEdit: boolean }) {
   const [saved, setSaved] = useState<Draft | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [term, setTerm] = useState<LabourTerm | null>(null);
 
   const apply = useCallback((s: LabourSettings) => {
     const d = toDraft(s);
     setDraft(d);
     setSaved(d);
     setOptions(s.options ?? {});
+    if (s.term) setTerm(s.term);
   }, []);
 
   useEffect(() => {
@@ -128,6 +132,11 @@ export function LabourPayPanel({ canEdit }: { canEdit: boolean }) {
 
   return (
     <div className="space-y-5" data-testid="labour-pay-panel">
+      {term && (
+        <section aria-label="Labour term">
+          <LabourTermForm term={term} canEdit={canEdit} onSaved={setTerm} />
+        </section>
+      )}
       {status && (
         <section data-testid="wm-connection" aria-label="Work Management connection" className="flex flex-col gap-3">
           <div role="status" className="flex flex-wrap items-center gap-3 rounded-[var(--sd-radius-toast)] bg-[var(--sd-bg-soft)] px-4 py-3 text-[13px] font-medium text-[var(--sd-ink)]">

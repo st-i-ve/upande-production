@@ -9,6 +9,7 @@ import { CheckCircle } from "@/components/ui/check-circle";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { saveOperation, type Row } from "@/lib/api";
 import { isError } from "@/lib/frappe";
+import { qty } from "@/lib/format";
 import { cn, matchesQuery } from "@/lib/utils";
 
 /** Operation categories: the same list the activity rules use. */
@@ -24,6 +25,8 @@ interface Draft {
   operation_name: string;
   category: string;
   work_uom: string;
+  /** Rate per unit of the work unit: a yardstick for the earned-against-paid view, never pay. */
+  default_rate: string;
   daily_target: string;
   target_uom: string;
   is_harvest: boolean;
@@ -45,6 +48,7 @@ function toDraft(r: Row): Draft {
     operation_name: String(r.operation_name ?? ""),
     category: String(r.category ?? ""),
     work_uom: String(r.work_uom ?? ""),
+    default_rate: r.default_rate ? String(r.default_rate) : "",
     daily_target: r.daily_target ? String(r.daily_target) : "",
     target_uom: String(r.target_uom ?? ""),
     is_harvest: !!Number(r.is_harvest ?? 0),
@@ -58,6 +62,7 @@ const same = (a: Draft, b: Draft) =>
   a.operation_name === b.operation_name &&
   a.category === b.category &&
   a.work_uom === b.work_uom &&
+  a.default_rate === b.default_rate &&
   a.daily_target === b.daily_target &&
   a.target_uom === b.target_uom &&
   a.is_harvest === b.is_harvest &&
@@ -98,9 +103,18 @@ function CropsPicker({ value, choices, onChange, name }: { value: string[]; choi
 
 const TH = "px-3 py-2.5 font-medium";
 
+/** "KES 2.50 / Kg", or a dash when there is no rate. */
+export function rateText(rate: string | number | null | undefined, uom?: string): string {
+  const n = Number(rate);
+  if (!rate || !Number.isFinite(n) || n <= 0) return "—";
+  return `KES ${qty(n, 2)}${uom ? ` / ${uom}` : ""}`;
+}
+
 /**
- * Operations: work unit, daily target and type. Editable inline when `canEdit`, one Save
- * per row; read-only text otherwise. No rates: Work Management prices the work.
+ * Operations: work unit, rate per unit, daily target and type. Editable inline when `canEdit`, one Save
+ * per row; read-only text otherwise. The rate is a yardstick (what a unit of the work is worth), used only to
+ * set the work done beside what was paid; pay itself is made in HR / Work Management. The rate column shows
+ * only to viewers who may see pay (`canSeePay`).
  */
 export function OperationsTable({
   crop,
@@ -110,7 +124,10 @@ export function OperationsTable({
   query = "",
   category = "",
   cropChoices = [],
+  canSeePay = false,
 }: {
+  /** The viewer may see money: shows (and, with canEdit, edits) the rate per unit. */
+  canSeePay?: boolean;
   /** The crops in the group; with more than one, each operation can be kept for some of them. */
   cropChoices?: CropChoice[];
   query?: string;
@@ -140,7 +157,7 @@ export function OperationsTable({
   const add = () => {
     counter.current += 1;
     setFresh((f) => [
-      { key: `new-${counter.current}`, operation_name: "", category: "Other", work_uom: "", daily_target: "", target_uom: "", is_harvest: false, activity_type: "Cultural", color: "", field_crops: [] },
+      { key: `new-${counter.current}`, operation_name: "", category: "Other", work_uom: "", default_rate: "", daily_target: "", target_uom: "", is_harvest: false, activity_type: "Cultural", color: "", field_crops: [] },
       ...f,
     ]);
   };
@@ -157,6 +174,8 @@ export function OperationsTable({
       color: d.color || undefined,
     };
     if (pickCrops) payload.field_crops = d.field_crops;
+    // A rate per unit is a yardstick only; blank clears it.
+    if (canSeePay) payload.default_rate = d.default_rate === "" ? 0 : Number(d.default_rate);
     // A daily target is a yardstick for casual labour; blank clears it.
     payload.daily_target = d.daily_target === "" ? 0 : Number(d.daily_target);
     payload.target_uom = d.target_uom.trim() || undefined;
@@ -194,6 +213,7 @@ export function OperationsTable({
               <th className={TH}>Colour</th>
               <th className={TH}>Category</th>
               <th className={TH}>Work unit</th>
+              {canSeePay && <th className={`${TH} text-right`}>Rate per unit</th>}
               <th className={`${TH} text-right`}>Daily target</th>
               <th className={TH}>Harvest</th>
               {pickCrops && <th className={TH}>Crops</th>}
@@ -209,6 +229,7 @@ export function OperationsTable({
                 </td>
                 <td className="px-3 py-2.5 text-[var(--sd-muted)]">{d.category || "—"}</td>
                 <td className="px-3 py-2.5 text-[var(--sd-muted)]">{d.work_uom || "—"}</td>
+                {canSeePay && <td className="px-3 py-2.5 text-right tabular-nums text-[var(--sd-muted)]">{rateText(d.default_rate, d.work_uom)}</td>}
                 <td className="px-3 py-2.5 text-right tabular-nums text-[var(--sd-muted)]">
                   {d.daily_target ? `${d.daily_target} ${d.target_uom || d.work_uom}`.trim() : "—"}
                 </td>
@@ -233,7 +254,7 @@ export function OperationsTable({
         <p className="px-1 py-6 text-center text-[13px] text-[var(--sd-muted)]">{emptyText}</p>
       ) : (
         <div className="overflow-x-auto rounded-[var(--sd-radius-lg)] border border-[var(--sd-line)]">
-          <table className="w-full min-w-[68rem] text-[13px]">
+          <table className={cn("w-full text-[13px]", canSeePay ? "min-w-[76rem]" : "min-w-[68rem]")}>
             <thead>
               <tr className="border-b border-[var(--sd-line)] text-left text-[11px] uppercase tracking-[0.1em] text-[var(--sd-quiet)]">
                 <th className={TH}>Operation</th>
@@ -241,6 +262,7 @@ export function OperationsTable({
                 <th className={TH}>Colour</th>
                 <th className={TH}>Category</th>
                 <th className={TH}>Work unit</th>
+                {canSeePay && <th className={`${TH} text-right`}>Rate per unit (KES)</th>}
                 <th className={`${TH} text-right`}>Daily target</th>
                 <th className={TH}>Harvest</th>
                 {pickCrops && <th className={TH}>Crops</th>}
@@ -269,6 +291,14 @@ export function OperationsTable({
                     <td className="px-3 py-2">
                       <Input aria-label="Work unit" className="h-8 w-28" value={d.work_uom} onChange={(e) => patch(d.key, { work_uom: e.target.value })} />
                     </td>
+                    {canSeePay && (
+                      <td className="px-3 py-2 text-right">
+                        <div className="flex items-center justify-end gap-1.5">
+                          <Input aria-label="Rate per unit" type="number" min="0" step="any" inputMode="decimal" placeholder="none" className="h-8 w-24 text-right tabular-nums" value={d.default_rate} onChange={(e) => patch(d.key, { default_rate: e.target.value })} />
+                          <span className="w-10 truncate text-[11.5px] text-[var(--sd-quiet)]" title="Per unit of the work unit. A yardstick only: pay is made in HR / Work Management.">/{d.work_uom || "unit"}</span>
+                        </div>
+                      </td>
+                    )}
                     <td className="px-3 py-2 text-right">
                       <div className="flex items-center justify-end gap-1.5">
                         <Input aria-label="Daily target" type="number" min="0" inputMode="decimal" placeholder="none" className="h-8 w-20 text-right tabular-nums" value={d.daily_target} onChange={(e) => patch(d.key, { daily_target: e.target.value })} />

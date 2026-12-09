@@ -350,7 +350,7 @@ export function Settings() {
               {!ops ? (
                 <RowsSkeleton rows={6} />
               ) : (
-                <OperationsTable crop={crop.name} rows={ops} canEdit={canManage} onSaved={load} query={q} category={category} cropChoices={cropChoices} />
+                <OperationsTable crop={crop.name} rows={ops} canEdit={canManage} canSeePay={crop.boot.can_see_pay} onSaved={load} query={q} category={category} cropChoices={cropChoices} />
               )}
             </CardContent>
           </Card>
@@ -525,7 +525,7 @@ export function Settings() {
             <CardHeaderRow>
               <CardHeading>
                 <CardTitle>Labour</CardTitle>
-                <CardDescription>How casual labour is checked: the Work Management link, duplicate and backdating guards, and attendance. Rates and pay live in Work Management.</CardDescription>
+                <CardDescription>What the farm calls its casual workers, and how their work is checked: the Work Management link, duplicate and backdating guards, and attendance. Pay is made in HR / Work Management; each activity's rate per unit (Activities) is a yardstick only.</CardDescription>
               </CardHeading>
             </CardHeaderRow>
             <CardContent>

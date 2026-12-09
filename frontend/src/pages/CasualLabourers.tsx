@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { BarChart3, ChevronLeft, Download, Layers, MapPinned, Settings, UserPlus } from "lucide-react";
 import { ClearFiltersPill } from "@/components/ClearFiltersPill";
 import { DateRangePicker, type DateRange } from "@/components/DateRangePicker";
@@ -11,6 +11,7 @@ import { ToolbarButton } from "@/components/ToolbarButton";
 import { WorkManagementBanner } from "@/components/WorkManagementBanner";
 import { AddLabourersDialog } from "@/components/casuallabourers/AddLabourersDialog";
 import { LabourerDialog } from "@/components/casuallabourers/LabourerDialog";
+import { PayVsWork } from "@/components/casuallabourers/PayVsWork";
 import { CompareDialog } from "@/components/people/CompareDialog";
 import { KpiRadar, type RadarAxis } from "@/components/people/KpiRadar";
 import { PersonList, type PersonListItem } from "@/components/people/PersonList";
@@ -19,10 +20,13 @@ import { FlagsCard, MedianTable, PickPrompt, RecordSkeleton, ShareBars, WeekStri
 import { rowDate } from "@/components/plan/fmt";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useCurrentCrop } from "@/lib/crops";
 import { isError } from "@/lib/frappe";
 import { fmt, lastFourWeeks } from "@/lib/people";
 import { labourerPeople, type LabourerPeople, type LabourerPerson } from "@/lib/people-api";
+import type { PayUnit, PayVsWork as PayData } from "@/lib/payvswork-api";
+import { UNIT } from "@/lib/unit-words";
 import { useLabourModeState } from "@/lib/use-labour-mode";
 import { todayISO } from "@/lib/utils";
 import { labourTerm, labourWords } from "../lib/labour-term";
@@ -56,7 +60,9 @@ function axesOf(p: LabourerPerson): RadarAxis[] {
 }
 
 /** Casual labour: a roster beside the picked person's record, benchmarked against the farm median. Add labourers,
- *  and Manage (targets, supervisor, crew, active, remove) from the record. No pay is shown here. */
+ *  and Manage (targets, supervisor, crew, active, remove) from the record. For pay roles a second tab, Pay against
+ *  work, sets what each person's work warrants at the operations' rates beside what Work Management paid (a view
+ *  only: pay is made in HR), with Farm and unit filters. */
 export function CasualLabourers() {
   const crop = useCurrentCrop();
   const [range, setRange] = useState<DateRange>(defaultRange);
@@ -71,7 +77,27 @@ export function CasualLabourers() {
   const [managing, setManaging] = useState<LabourerPerson | null>(null);
   const [adding, setAdding] = useState(false);
   const [mode, setMode] = useLabourModeState();
+  const canSeePay = !!crop.boot?.can_see_pay;
+  const [tab, setTab] = useState("people");
+  const [farm, setFarm] = useState("");
+  const [unit, setUnit] = useState("");
+  const [payUnits, setPayUnits] = useState<PayUnit[]>([]);
+  const [payFarms, setPayFarms] = useState<string[]>([]);
   const { from, to } = range;
+  const onPayLoaded = useCallback((d: PayData) => {
+    setPayUnits(d.units);
+    setPayFarms(d.farms);
+  }, []);
+  // Another crop group has other farms and units: start it unfiltered.
+  useEffect(() => {
+    setFarm("");
+    setUnit("");
+  }, [crop.name]);
+  const unitWord = crop.unit_label || UNIT;
+  const unitOptions = useMemo(
+    () => payUnits.filter((u) => !u.retired && (!farm || u.farm === farm)).map((u) => ({ value: u.name, label: u.label })),
+    [payUnits, farm],
+  );
 
   useEffect(() => {
     let live = true;
@@ -110,7 +136,8 @@ export function CasualLabourers() {
   }, [byId, shown]);
   const selected = selectedId ? byId.get(selectedId) ?? null : null;
   const waiting = firstLoad(loading, !!data);
-  const dirty = status !== "1" || !!supervisor || from !== defaultRange().from || to !== defaultRange().to;
+  const dirty =
+    status !== "1" || !!supervisor || !!farm || !!unit || from !== defaultRange().from || to !== defaultRange().to;
   const reload = () => setTick((t) => t + 1);
 
   const items: PersonListItem[] = shown.map((p) => ({
@@ -149,22 +176,42 @@ export function CasualLabourers() {
   const actions = (
     <>
       <DateRangePicker label="Period" value={range} onChange={setRange} max={todayISO()} />
-      <FilterSelect
-        label="Status"
-        value={status}
-        onChange={setStatus}
-        options={[
-          { value: "1", label: "Active" },
-          { value: "0", label: "Inactive" },
-        ]}
-        allLabel="All labourers"
-      />
-      {supervisors.length > 0 && <FilterSelect label="Supervisor" value={supervisor} onChange={setSupervisor} options={supervisors} allLabel="All supervisors" />}
+      {tab === "people" ? (
+        <>
+          <FilterSelect
+            label="Status"
+            value={status}
+            onChange={setStatus}
+            options={[
+              { value: "1", label: "Active" },
+              { value: "0", label: "Inactive" },
+            ]}
+            allLabel={`All ${labourWords().plural}`}
+          />
+          {supervisors.length > 0 && <FilterSelect label="Supervisor" value={supervisor} onChange={setSupervisor} options={supervisors} allLabel="All supervisors" />}
+        </>
+      ) : (
+        <>
+          <FilterSelect
+            label="Farm"
+            value={farm}
+            onChange={(v) => {
+              setFarm(v);
+              setUnit("");
+            }}
+            options={payFarms}
+            allLabel="All farms"
+          />
+          <FilterSelect label={unitWord} value={unit} onChange={setUnit} options={unitOptions} allLabel={`All ${unitWord.toLowerCase()}s`} />
+        </>
+      )}
       <ClearFiltersPill
         active={dirty}
         onClear={() => {
           setStatus("1");
           setSupervisor("");
+          setFarm("");
+          setUnit("");
           setRange(defaultRange());
         }}
       />
@@ -172,151 +219,178 @@ export function CasualLabourers() {
         <UserPlus className="h-4 w-4" strokeWidth={1.75} />
         Add labourers
       </ToolbarButton>
-      <ToolbarButton onClick={exportCsv} disabled={!shown.length}>
-        <Download className="h-4 w-4" strokeWidth={1.75} />
-        Export CSV
-      </ToolbarButton>
+      {tab === "people" && (
+        <ToolbarButton onClick={exportCsv} disabled={!shown.length}>
+          <Download className="h-4 w-4" strokeWidth={1.75} />
+          Export CSV
+        </ToolbarButton>
+      )}
       <RefreshButton onClick={reload} loading={loading} label={labourWords().plural} />
     </>
   );
 
   const m = selected?.metrics;
   const uom = selected?.output_uom ?? "";
+  const tabs = canSeePay ? (
+    <TabsList>
+      <TabsTrigger value="people">People</TabsTrigger>
+      <TabsTrigger value="pay">Pay against work</TabsTrigger>
+    </TabsList>
+  ) : undefined;
   return (
-    <PageShell
-      title={labourTerm().plural}
-      eyebrow={crop.name}
-      actions={actions}
-      description={`Each ${labourWords().singular}'s days, output and returns over the period, against the farm median.`}
-    >
-      <WorkManagementBanner status={mode} onChange={setMode} className="mb-4" />
-      {error ? (
-        <div className="flex flex-col items-start gap-3 text-[13px] text-[var(--sd-muted)]">
-          {error}
-          <ToolbarButton onClick={reload}>Try again</ToolbarButton>
-        </div>
-      ) : (
-        <div className="relative grid min-w-0 gap-5 xl:grid-cols-[minmax(0,300px)_minmax(0,1fr)]" aria-busy={waiting || undefined}>
-          <aside className={selected ? "hidden min-w-0 xl:sticky xl:top-6 xl:block xl:self-start" : "min-w-0 xl:sticky xl:top-6 xl:self-start"}>
-            <Card>
-              <CardContent className="p-4">
-                <PersonList items={items} selectedId={selected?.employee ?? null} onSelect={setSelectedId} label="Find a labourer" noun="labourers" loading={waiting} />
-                {!waiting && !items.length && (
-                  <p className="mt-2 text-[12.5px] text-[var(--sd-muted)]">
-                    {data?.people.length ? "No labourers match these filters." : `No ${labourWords().plural} on the roster yet. Use Add labourers to choose them from the Employee list.`}
-                  </p>
-                )}
-              </CardContent>
-            </Card>
-          </aside>
+    <Tabs value={tab} onValueChange={setTab} className="flex min-w-0 flex-1 flex-col">
+      <PageShell
+        title={labourTerm().plural}
+        eyebrow={crop.name}
+        actions={actions}
+        tabs={tabs}
+        tab={tab}
+        description={
+          tab === "pay"
+            ? `What each ${labourWords().singular}'s work warrants at the activities' rates, against what was paid.`
+            : `Each ${labourWords().singular}'s days, output and returns over the period, against the farm median.`
+        }
+      >
+        <WorkManagementBanner status={mode} onChange={setMode} className="mb-4" />
+        {tab === "pay" && canSeePay ? (
+          <PayVsWork
+            crop={crop.name}
+            from={from}
+            to={to}
+            farm={farm}
+            unit={unit}
+            tick={tick}
+            onLoaded={onPayLoaded}
+            onOpen={(r) => setManaging({ employee: r.employee, employee_name: r.employee_name } as LabourerPerson)}
+          />
+        ) : error ? (
+          <div className="flex flex-col items-start gap-3 text-[13px] text-[var(--sd-muted)]">
+            {error}
+            <ToolbarButton onClick={reload}>Try again</ToolbarButton>
+          </div>
+        ) : (
+          <div className="relative grid min-w-0 gap-5 xl:grid-cols-[minmax(0,300px)_minmax(0,1fr)]" aria-busy={waiting || undefined}>
+            <aside className={selected ? "hidden min-w-0 xl:sticky xl:top-6 xl:block xl:self-start" : "min-w-0 xl:sticky xl:top-6 xl:self-start"}>
+              <Card>
+                <CardContent className="p-4">
+                  <PersonList items={items} selectedId={selected?.employee ?? null} onSelect={setSelectedId} label="Find a labourer" noun="labourers" loading={waiting} />
+                  {!waiting && !items.length && (
+                    <p className="mt-2 text-[12.5px] text-[var(--sd-muted)]">
+                      {data?.people.length ? "No labourers match these filters." : `No ${labourWords().plural} on the roster yet. Use Add labourers to choose them from the Employee list.`}
+                    </p>
+                  )}
+                </CardContent>
+              </Card>
+            </aside>
 
-          {selected && m && data ? (
-            <div className="flex min-w-0 flex-col gap-5" data-testid="labourer-record">
-              <button
-                type="button"
-                onClick={() => setSelectedId(null)}
-                className="flex items-center gap-1.5 self-start text-[12.5px] font-medium text-[var(--sd-muted)] hover:text-[var(--sd-ink)] xl:hidden"
-              >
-                <ChevronLeft className="h-4 w-4" />
-                All labourers
-              </button>
-              <div className="grid min-w-0 gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,280px)]">
-                <div className="flex min-w-0 flex-col gap-5">
-                  <FigureRow>
-                    <Figure label="Days worked" value={fmt(m.days_worked)} hint={`of ${data.workdays} working days`} />
-                    <Figure label="Tasks" value={fmt(m.tasks)} hint="tasks worked on" />
-                    <Figure label="Output / day" value={fmt(m.output_per_day)} unit={uom || undefined} hint={m.output_vs_peers == null ? "no peers on the same work" : `${fmt(m.output_vs_peers, "%")} of peers`} />
-                    <Figure label="Sent back" value={fmt(m.sent_back_pct, "%")} hint={`${fmt(m.sent_back)} of ${fmt(m.entries)} entries`} />
-                  </FigureRow>
-                  <div className="-mt-2 flex flex-wrap items-center gap-3">
-                    <Button variant="outline" size="sm" disabled={shown.length < 2} onClick={() => setComparing(true)}>
-                      <BarChart3 className="mr-1.5 h-3.5 w-3.5" />
-                      Compare
-                    </Button>
-                    <Button variant="outline" size="sm" onClick={() => setManaging(selected)}>
-                      <Settings className="mr-1.5 h-3.5 w-3.5" />
-                      Manage
-                    </Button>
+            {selected && m && data ? (
+              <div className="flex min-w-0 flex-col gap-5" data-testid="labourer-record">
+                <button
+                  type="button"
+                  onClick={() => setSelectedId(null)}
+                  className="flex items-center gap-1.5 self-start text-[12.5px] font-medium text-[var(--sd-muted)] hover:text-[var(--sd-ink)] xl:hidden"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                  All labourers
+                </button>
+                <div className="grid min-w-0 gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,280px)]">
+                  <div className="flex min-w-0 flex-col gap-5">
+                    <FigureRow>
+                      <Figure label="Days worked" value={fmt(m.days_worked)} hint={`of ${data.workdays} working days`} />
+                      <Figure label="Tasks" value={fmt(m.tasks)} hint="tasks worked on" />
+                      <Figure label="Output / day" value={fmt(m.output_per_day)} unit={uom || undefined} hint={m.output_vs_peers == null ? "no peers on the same work" : `${fmt(m.output_vs_peers, "%")} of peers`} />
+                      <Figure label="Sent back" value={fmt(m.sent_back_pct, "%")} hint={`${fmt(m.sent_back)} of ${fmt(m.entries)} entries`} />
+                    </FigureRow>
+                    <div className="-mt-2 flex flex-wrap items-center gap-3">
+                      <Button variant="outline" size="sm" disabled={shown.length < 2} onClick={() => setComparing(true)}>
+                        <BarChart3 className="mr-1.5 h-3.5 w-3.5" />
+                        Compare
+                      </Button>
+                      <Button variant="outline" size="sm" onClick={() => setManaging(selected)}>
+                        <Settings className="mr-1.5 h-3.5 w-3.5" />
+                        Manage
+                      </Button>
+                    </div>
+
+                    <MedianTable
+                      rows={MEDIAN_ROWS}
+                      mine={m}
+                      medians={data.medians}
+                      name={selected.employee_name}
+                      description={`Median of the ${shown.filter((p) => p.active && p.metrics.days_worked).length} active labourers who worked in the period.`}
+                    />
+                    <FlagsCard flags={selected.flags} description="Sent-back work not yet corrected, and long absences." />
+                    <ShareBars title="Where they worked" description="Share of their entries by block." rows={selected.where_blocks} icon={MapPinned} empty="No work in this period." />
+                    <ShareBars title="What they did" description="Share of their entries by activity." rows={selected.where_activities} icon={Layers} empty="No work in this period." />
+                    <WeekStrip
+                      weeks={data.weeks}
+                      description="Days worked and output per week."
+                      series={[
+                        { key: "days", label: "Days worked", values: selected.weekly.map((w) => w.days), color: "var(--sd-data-green)" },
+                        { key: "output", label: uom ? `Output (${uom})` : "Output", values: selected.weekly.map((w) => w.output), color: "var(--sd-data-indigo)" },
+                      ]}
+                    />
                   </div>
 
-                  <MedianTable
-                    rows={MEDIAN_ROWS}
-                    mine={m}
-                    medians={data.medians}
-                    name={selected.employee_name}
-                    description={`Median of the ${shown.filter((p) => p.active && p.metrics.days_worked).length} active labourers who worked in the period.`}
-                  />
-                  <FlagsCard flags={selected.flags} description="Sent-back work not yet corrected, and long absences." />
-                  <ShareBars title="Where they worked" description="Share of their entries by block." rows={selected.where_blocks} icon={MapPinned} empty="No work in this period." />
-                  <ShareBars title="What they did" description="Share of their entries by activity." rows={selected.where_activities} icon={Layers} empty="No work in this period." />
-                  <WeekStrip
-                    weeks={data.weeks}
-                    description="Days worked and output per week."
-                    series={[
-                      { key: "days", label: "Days worked", values: selected.weekly.map((w) => w.days), color: "var(--sd-data-green)" },
-                      { key: "output", label: uom ? `Output (${uom})` : "Output", values: selected.weekly.map((w) => w.output), color: "var(--sd-data-indigo)" },
-                    ]}
-                  />
-                </div>
-
-                <div className="flex min-w-0 flex-col gap-5 lg:sticky lg:top-6 lg:self-start">
-                  <PersonPortrait
-                    id={selected.employee}
-                    name={selected.employee_name}
-                    image={selected.image}
-                    pill={selected.active ? undefined : "Inactive"}
-                    facts={[
-                      { label: "Supervisor", value: selected.supervisor_name || "—" },
-                      { label: "Crew", value: selected.crew || "—" },
-                      { label: "Last worked", value: selected.last_worked ? rowDate(selected.last_worked) : "—" },
-                      { label: "Entries", value: fmt(m.entries) },
-                    ]}
-                  />
-                  <Card>
-                    <CardHeader className="pb-0">
-                      <CardTitle className="text-[14px]">Score parts</CardTitle>
-                      <CardDescription>Outward is better on every axis.</CardDescription>
-                    </CardHeader>
-                    <CardContent>
-                      <KpiRadar axes={axesOf(selected)} benchmark={benchmark} label="Score parts" />
-                    </CardContent>
-                  </Card>
+                  <div className="flex min-w-0 flex-col gap-5 lg:sticky lg:top-6 lg:self-start">
+                    <PersonPortrait
+                      id={selected.employee}
+                      name={selected.employee_name}
+                      image={selected.image}
+                      pill={selected.active ? undefined : "Inactive"}
+                      facts={[
+                        { label: "Supervisor", value: selected.supervisor_name || "—" },
+                        { label: "Crew", value: selected.crew || "—" },
+                        { label: "Last worked", value: selected.last_worked ? rowDate(selected.last_worked) : "—" },
+                        { label: "Entries", value: fmt(m.entries) },
+                      ]}
+                    />
+                    <Card>
+                      <CardHeader className="pb-0">
+                        <CardTitle className="text-[14px]">Score parts</CardTitle>
+                        <CardDescription>Outward is better on every axis.</CardDescription>
+                      </CardHeader>
+                      <CardContent>
+                        <KpiRadar axes={axesOf(selected)} benchmark={benchmark} label="Score parts" />
+                      </CardContent>
+                    </Card>
+                  </div>
                 </div>
               </div>
-            </div>
-          ) : waiting ? (
-            <RecordSkeleton />
-          ) : (
-            <PickPrompt label={shown.length ? "Pick a labourer" : "No labourers to show"} />
-          )}
-        </div>
-      )}
+            ) : waiting ? (
+              <RecordSkeleton />
+            ) : (
+              <PickPrompt label={shown.length ? "Pick a labourer" : "No labourers to show"} />
+            )}
+          </div>
+        )}
 
-      {selected && data && (
-        <CompareDialog
-          open={comparing}
-          onOpenChange={setComparing}
-          subject={{ id: selected.employee, name: selected.employee_name, image: selected.image, sub: selected.supervisor_name || "" }}
-          pool={shown.map((p) => ({ id: p.employee, name: p.employee_name, image: p.image, sub: p.supervisor_name || "" }))}
-          axesFor={(id) => axesOf(byId.get(id)!)}
-          benchmark={benchmark}
-          benchmarkReadouts={benchmark.map((x) => (x == null ? "—" : fmt(x * 100)))}
-          benchmarkLabel="Farm median"
-        />
-      )}
-      {managing && (
-        <LabourerDialog
-          crop={crop.name}
-          employee={managing.employee}
-          name={managing.employee_name}
-          from={from}
-          to={to}
-          accent={crop.accent_color || "#3f7d3a"}
-          onClose={() => setManaging(null)}
-          onChanged={reload}
-        />
-      )}
-      <AddLabourersDialog open={adding} onOpenChange={setAdding} onAdded={reload} />
-    </PageShell>
+        {selected && data && (
+          <CompareDialog
+            open={comparing}
+            onOpenChange={setComparing}
+            subject={{ id: selected.employee, name: selected.employee_name, image: selected.image, sub: selected.supervisor_name || "" }}
+            pool={shown.map((p) => ({ id: p.employee, name: p.employee_name, image: p.image, sub: p.supervisor_name || "" }))}
+            axesFor={(id) => axesOf(byId.get(id)!)}
+            benchmark={benchmark}
+            benchmarkReadouts={benchmark.map((x) => (x == null ? "—" : fmt(x * 100)))}
+            benchmarkLabel="Farm median"
+          />
+        )}
+        {managing && (
+          <LabourerDialog
+            crop={crop.name}
+            employee={managing.employee}
+            name={managing.employee_name}
+            from={from}
+            to={to}
+            accent={crop.accent_color || "#3f7d3a"}
+            onClose={() => setManaging(null)}
+            onChanged={reload}
+          />
+        )}
+        <AddLabourersDialog open={adding} onOpenChange={setAdding} onAdded={reload} />
+      </PageShell>
+    </Tabs>
   );
 }
