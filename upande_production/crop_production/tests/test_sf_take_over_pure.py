@@ -289,3 +289,26 @@ class TestLossesOnTheRoads(unittest.TestCase):
 
 if __name__ == "__main__":
 	unittest.main()
+
+
+class TestPlantIssueInProduction(unittest.TestCase):
+	"""Live's plant_issue lives in production now; nothing else on the bench owns it."""
+
+	def test_production_owns_issue_for(self):
+		from upande_production.summer_flowers import plant_issue
+
+		for name in ("issue_for", "issue_plants", "dispatch_to_block", "source_warehouse",
+		             "ensure_entry_type", "ensure_transfer_type"):
+			self.assertTrue(callable(getattr(plant_issue, name, None)), name)
+
+	def test_forwarder_resolves_to_production(self):
+		from upande_production.summer_flowers import plant_issue
+		from upande_production.summer_flowers.upstream import plant_issue as fwd
+
+		self.assertIs(fwd.issue_for, plant_issue.issue_for)
+
+	def test_planting_calendar_calls_production(self):
+		here = os.path.dirname(os.path.dirname(__file__))
+		src = open(os.path.join(here, "doctype", "planting_calendar", "planting_calendar.py")).read()
+		self.assertIn("from upande_production.summer_flowers import plant_issue", src)
+		self.assertNotIn("upstream import plant_issue", src)

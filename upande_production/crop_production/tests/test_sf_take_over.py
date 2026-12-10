@@ -151,3 +151,21 @@ class TestLiveDataModelOnSite(IntegrationTestCase):
 			losses_onto_ways.execute()
 		self.assertEqual(frappe.db.get_value("Crop Protocol Way", way.name,
 			["rooting_success_pct", "order_loss_pct"]), (88.0, 4.0))
+
+
+class TestPlantIssue(IntegrationTestCase):
+	def test_an_item_nobody_made_is_skipped_not_fatal(self):
+		from upande_production.summer_flowers import plant_issue
+
+		doc = frappe.get_doc({"doctype": "Planting Calendar", "name": "PLC-TEST-ISSUE",
+			"variety": "NO-SUCH-ITEM-XYZ", "plants": 10})
+		out = plant_issue.issue_for(doc)
+		self.assertIn("skipped", out)
+		self.assertRaises(frappe.ValidationError, plant_issue.issue_for, doc, throw=True)
+
+	def test_warehouse_falls_back_to_the_greenhouse(self):
+		from upande_production.summer_flowers import plant_issue
+
+		doc = frappe.get_doc({"doctype": "Planting Calendar", "name": "PLC-TEST-ISSUE",
+			"greenhouse": "GH-TEST", "company": None})
+		self.assertEqual(plant_issue.source_warehouse(doc), "GH-TEST")

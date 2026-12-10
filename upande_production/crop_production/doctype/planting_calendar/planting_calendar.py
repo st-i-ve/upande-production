@@ -120,7 +120,7 @@ class PlantingCalendar(Document):
 		"""
 		if not self.get("actual_planting_date") or self.get("stock_entry"):
 			return
-		from upande_production.summer_flowers.upstream import plant_issue
+		from upande_production.summer_flowers import plant_issue
 
 		out = plant_issue.issue_for(self)
 		if out and out.get("skipped"):
