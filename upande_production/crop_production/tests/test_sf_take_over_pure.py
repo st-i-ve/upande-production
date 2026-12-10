@@ -336,3 +336,25 @@ class TestMotherstockSim(unittest.TestCase):
 		     "weeks_on_tray": 3, "hardening_weeks": 2, "establishment_weeks": 6}
 		for weeks in (0, 10, 30, 52):
 			self.assertEqual(ms.rounds_that_fit(weeks, dict(p)), live.rounds_that_fit(weeks, dict(p)), weeks)
+
+
+class TestCycleDetailWithoutVersion(unittest.TestCase):
+	def test_no_version_reads_blank(self):
+		from unittest import mock
+
+		import frappe
+
+		from upande_production.summer_flowers import operations_api
+
+		db = mock.MagicMock()
+		with mock.patch.object(frappe, "db", db), \
+				mock.patch.object(frappe, "get_cached_doc") as get:
+			db.exists.return_value = False
+			for name in (None, "", "Gone-v1"):
+				v = operations_api.version_or_blank(name)
+				self.assertEqual(v.weeks_to_pinch, None)
+				self.assertEqual(v.is_current, None)
+			get.assert_not_called()
+			db.exists.return_value = True
+			operations_api.version_or_blank("There-v1")
+			get.assert_called_once_with("Crop Protocol Version", "There-v1")

@@ -169,3 +169,17 @@ class TestPlantIssue(IntegrationTestCase):
 		doc = frappe.get_doc({"doctype": "Planting Calendar", "name": "PLC-TEST-ISSUE",
 			"greenhouse": "GH-TEST", "company": None})
 		self.assertEqual(plant_issue.source_warehouse(doc), "GH-TEST")
+
+
+class TestCycleDetailWithoutVersion(IntegrationTestCase):
+	def test_detail_of_a_cycle_with_no_version(self):
+		from upande_production.summer_flowers import operations_api
+
+		name = frappe.db.get_value("Crop Cycle", {"custom_is_summer_flower_cycle": 1,
+			"custom_crop_protocol_version": ("is", "not set")}, "name")
+		if not name:
+			self.skipTest("no summer flower cycle without a version on this site")
+		with mock.patch.object(operations_api, "_guard", return_value=None):
+			out = operations_api.crop_cycle_detail(name)
+		self.assertEqual(out["cycle"], name)
+		self.assertEqual(out["protocol_is_current"], 0)
