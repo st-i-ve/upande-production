@@ -38,6 +38,26 @@ def bed_sqm_per_ha():
 DEFAULT_STAGE_LOSS_PCT = 5.0
 
 
+WORKFLOW_STATES = ("Draft", "Pending Approval", "Active")
+# Approved: nothing a workflow state can take back. Approving a Crop Protocol writes the version Active without
+# touching workflow_state, and every version live carries workflow_state "Draft" from the retired version workflow.
+SETTLED = ("Active", "Superseded")
+
+
+def status_from_workflow(version_status, workflow_state):
+	"""The version_status a save leaves, given the workflow_state it carries (pure).
+
+	The workflow moves a version along Draft -> Pending Approval -> Active (and back to Draft on a rejection).
+	Once Active or Superseded the version is history: a stale Draft workflow_state copied over it demoted every
+	approved version on its next save (not current any more, so plans and cycles stopped resolving to it), and
+	copying any state over Superseded resurrects a retired version, two Active at once."""
+	if version_status in SETTLED:
+		return version_status
+	if workflow_state in WORKFLOW_STATES:
+		return workflow_state
+	return version_status
+
+
 class CropProtocolVersion(Document):
 	def guard_snapshot_only(self):
 		"""A version is written by approving a Crop Protocol, and by nothing else.
@@ -134,15 +154,7 @@ class CropProtocolVersion(Document):
 			)
 
 	def sync_status(self):
-		# Superseded is terminal and is set by the successor's activation, not by the
-		# workflow. Copying workflow_state over it resurrects a retired version --
-		# which left two versions Active at once and made resolve_version ambiguous.
-		if self.version_status == "Superseded":
-			return
-		if self.workflow_state and self.workflow_state in (
-			"Draft", "Pending Approval", "Active"
-		):
-			self.version_status = self.workflow_state
+		self.version_status = status_from_workflow(self.version_status, self.workflow_state)
 
 	# ------------------------------------------------------------------ geometry
 	def set_geometry(self):
