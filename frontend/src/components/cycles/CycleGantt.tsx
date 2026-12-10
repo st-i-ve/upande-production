@@ -6,6 +6,8 @@ import { shortDate } from "@/lib/format";
 import { operationOf, statusColour, STATUS_LABEL, type KeyEvent } from "@/lib/key-events-api";
 import { cn, ymd } from "@/lib/utils";
 import { KeyEventLegend } from "@/components/KeyEventLegend";
+import { expiryLabel, type CycleExpiry } from "@/lib/cycle-expiry-api";
+import { ExpiryBadge, NoLengthHint } from "@/components/cycles/ExpiryBadge";
 import { StatusPill } from "@/components/blocks/StatusPill";
 import { StageChip } from "@/components/varieties/StageChip";
 
@@ -117,7 +119,10 @@ export function CycleGantt({
   onSelect,
   withCrops = false,
   keyEvents,
+  expiry,
 }: {
+  /** When each cycle should end (lib/cycle-expiry-api): badges, and a hatched stretch past the end to today. */
+  expiry?: Map<string, CycleExpiry>;
   /** Protocol key events (lib/key-events-api): dashed lines per row, and the expected next cycle as a ghost bar. */
   keyEvents?: KeyEvent[];
   cycles: Cycle[];
@@ -144,6 +149,7 @@ export function CycleGantt({
   );
   const perRow = useMemo(() => new Map(rows.map((c) => [c.name, rowEvents(c, keyEvents ?? [])])), [rows, keyEvents]);
   const anyEvents = [...perRow.values()].some((r) => r.own.length || r.ahead.length);
+  const anyOverdue = rows.some((c) => expiry?.get(c.name)?.level === "overdue");
   const { lo, hi, months } = useMemo(() => {
     const starts = rows.map((c) => Math.min(t(c.start_date), ...(c.stage_bands ?? []).map((b) => t(b.start))));
     // The axis takes in each cycle's own key events and where its next cycle would start; the ghost bar is clipped.
@@ -211,6 +217,10 @@ export function CycleGantt({
           const harvestAct = t(c.actual_harvest_start);
           const flags = c.flags ?? [];
           const ev = perRow.get(c.name);
+          const exp = expiry?.get(c.name);
+          // Past its expected end: hatched from that day to today.
+          const endAt = exp?.level === "overdue" ? t(exp.expected_end) : NaN;
+          const overdueFrom = Number.isFinite(endAt) && endAt < today ? Math.max(endAt, lo) : null;
           const uproot = !!Number(c.due_for_uprooting);
           const shade: [number, number] | null = days > 0 && Number.isFinite(harvestAt) ? [harvestAt - days * DAY, harvestAt] : null;
           return (
@@ -256,6 +266,12 @@ export function CycleGantt({
                 {flags.map((f) => (
                   <div key={f} className="break-words text-[11px] text-[var(--sd-sev-high)]">{f}</div>
                 ))}
+                {exp && (exp.level !== "ok" || exp.missing) && (
+                  <div>
+                    <ExpiryBadge row={exp} />
+                    <NoLengthHint row={exp} />
+                  </div>
+                )}
                 <div className="break-words text-[11px] tabular-nums text-[var(--sd-quiet)]">
                   {withCrops && c.field_crop ? <span>{cropLabel(c.field_crop, c.variety, null, c.sub_crop)} · </span> : c.variety ? <span>{c.variety} · </span> : c.item ? <span>{c.item} · </span> : null}
                   <span>{c.name}</span>
@@ -337,6 +353,18 @@ export function CycleGantt({
                     }}
                   />
                 )}
+                {overdueFrom != null && (
+                  <div
+                    data-testid={`gantt-overdue-${c.name}`}
+                    title={expiryLabel(exp) ?? undefined}
+                    className="pointer-events-auto absolute top-[17px] z-[2] h-[18px] rounded-r-full border border-[var(--sd-expiry-overdue)]"
+                    style={{
+                      left: `${pct(overdueFrom)}%`,
+                      width: `${Math.max(0.4, pct(today) - pct(overdueFrom))}%`,
+                      background: "repeating-linear-gradient(135deg, var(--sd-expiry-overdue) 0 3px, var(--sd-expiry-overdue-bg) 3px 7px)",
+                    }}
+                  />
+                )}
                 {ev?.ghost && pct(ev.ghost[0]) < 100 && (
                   <div
                     data-testid={`gantt-next-ghost-${c.name}`}
@@ -374,6 +402,11 @@ export function CycleGantt({
         <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rotate-45 border-2 border-[var(--sd-ink)] bg-[var(--sd-card)]" /> Expected flowering</span>
         <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rotate-45 bg-[var(--sd-ink)]" /> Recorded (red when late)</span>
         <span className="inline-flex items-center gap-1.5"><span className="h-3 w-[2px] bg-[var(--sd-data-red)]" /> Today</span>
+        {anyOverdue && (
+          <span className="inline-flex items-center gap-1.5">
+            <span className="h-2.5 w-4 rounded-r-full border border-[var(--sd-expiry-overdue)]" style={{ background: "repeating-linear-gradient(135deg, var(--sd-expiry-overdue) 0 3px, var(--sd-expiry-overdue-bg) 3px 7px)" }} /> Past its expected end
+          </span>
+        )}
       </div>
     </div>
   );

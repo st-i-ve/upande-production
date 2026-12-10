@@ -34,6 +34,8 @@ import { changeSummary } from "@/lib/cycle-changes";
 import { cn, matchesQuery, ymd } from "@/lib/utils";
 import { useCropScope } from "@/lib/crop-scope";
 import { useKeyEvents } from "@/lib/key-events-api";
+import { useCycleExpiry, type CycleExpiry } from "@/lib/cycle-expiry-api";
+import { ExpiryBadge, NoLengthHint } from "@/components/cycles/ExpiryBadge";
 import { effectiveCrop, switcherShown } from "@/lib/scope-filter";
 import { UNIT, UNITS } from "@/lib/unit-words";
 
@@ -98,6 +100,8 @@ export function Cycles() {
   const [rules, setRules] = useState<ActivityRule[]>([]);
   const [picked, setPicked] = useState<Cycle | null>(null);
   const [recording, setRecording] = useState<Cycle | null>(null);
+  // The "Overdue cycles" card narrows the list to cycles past their expected end.
+  const [overdueOnly, setOverdueOnly] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -162,15 +166,20 @@ export function Cycles() {
   const unitOptions = useMemo(() => units.map((u) => u.name), [units]);
   const statusOptions = useMemo(() => CYCLE_STATUSES.map((s) => ({ value: s, label: s })), []);
 
+  // When each running cycle should end; refetched with the cycles.
+  const expiry = useCycleExpiry(crop.name, cycles);
+  const overdueCount = useMemo(() => (cycles ?? []).filter((c) => expiry.get(c.name)?.level === "overdue").length, [cycles, expiry]);
+
   const shown = useMemo(
     () =>
       (cycles ?? []).filter(
         (c) =>
+          (!overdueOnly || expiry.get(c.name)?.level === "overdue") &&
           (!variety || c.variety === variety) &&
           (!fieldCrop || c.field_crop === fieldCrop) &&
           (!q || matchesQuery(`${c.name} ${c.title} ${c.unit} ${c.item ?? ""} ${c.field_crop ?? ""} ${c.variety ?? ""} ${c.current_stage ?? ""} ${c.protocol ?? ""}`, q)),
       ),
-    [cycles, q, variety, fieldCrop],
+    [cycles, q, variety, fieldCrop, overdueOnly, expiry],
   );
 
   const kpis = useMemo(() => {
@@ -202,7 +211,7 @@ export function Cycles() {
 
   const first = firstLoad(loading, !!cycles);
   // The switcher's scope is not one of the page's filters: Clear leaves it alone.
-  const ownFilters = !!status || !!unit || !!q || !!variety || (!switcher && !!localCrop);
+  const ownFilters = !!status || !!unit || !!q || !!variety || overdueOnly || (!switcher && !!localCrop);
   const filtered = ownFilters || !!fieldCrop;
   const unitWord = UNITS.toLowerCase();
   const empty = !!cycles && shown.length === 0;
@@ -235,6 +244,7 @@ export function Cycles() {
                 setVariety(ALL);
                 setLocalCrop(ALL);
                 setQ("");
+                setOverdueOnly(false);
               }}
             />
             <RefreshButton onClick={load} loading={loading} label="the cycles" />
@@ -252,7 +262,7 @@ export function Cycles() {
         }
         description={`A unit can run several cycles at once. A protocol on the cycle drives its weekly plan.`}
       >
-        <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
+        <div className="grid grid-cols-2 gap-4 xl:grid-cols-5">
           <KpiCard loading={first} label="Running cycles" value={kpis.running} hint={`${kpis.planned} planned next`} series={kpis.countSeries} goodDirection="up" deltaLabel="vs 1 week ago" />
           <KpiCard loading={first} label="In harvest" value={kpis.harvesting} hint="cycles picking now" tone={kpis.harvesting ? "accent" : "default"} />
           <KpiCard loading={first} label="Area in cycle" value={`${ha(kpis.area)} ha`} hint={`across ${unitWord}`} series={kpis.areaSeries} goodDirection="up" deltaLabel="vs 1 week ago" />
@@ -263,6 +273,23 @@ export function Cycles() {
             hint={kpis.noProtocol ? "running cycles with no weekly plan source" : "every running cycle has one"}
             tone={kpis.noProtocol ? "warning" : "good"}
           />
+          <button
+            type="button"
+            data-testid="overdue-card"
+            aria-pressed={overdueOnly}
+            title={overdueOnly ? "Show every cycle" : "Show only the overdue cycles"}
+            onClick={() => setOverdueOnly((v) => !v)}
+            className={cn("rounded-[var(--sd-radius-lg)] text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30", overdueOnly && "ring-2 ring-[var(--sd-expiry-overdue)]")}
+          >
+            <KpiCard
+              loading={first}
+              label="Overdue cycles"
+              value={overdueCount}
+              hint={overdueOnly ? "showing only these; click to show all" : overdueCount ? "past their expected end; click to list" : "none past their expected end"}
+              tone={overdueCount ? "critical" : "good"}
+              className="h-full"
+            />
+          </button>
         </div>
 
         <TabsContent value="timeline" className="mt-0">
@@ -274,7 +301,7 @@ export function Cycles() {
               </CardHeading>
             </CardHeaderRow>
             <CardContent>
-              {first ? <RowsSkeleton rows={6} /> : empty ? <p className="text-[13px] text-[var(--sd-muted)]">{emptyText}</p> : <CycleGantt withCrops={withCrops} cycles={shown} accent={accent} unitLabel={UNIT} preHarvestDays={preHarvestDays} onSelect={setPicked} keyEvents={keyEvents} />}
+              {first ? <RowsSkeleton rows={6} /> : empty ? <p className="text-[13px] text-[var(--sd-muted)]">{emptyText}</p> : <CycleGantt withCrops={withCrops} cycles={shown} accent={accent} unitLabel={UNIT} preHarvestDays={preHarvestDays} onSelect={setPicked} keyEvents={keyEvents} expiry={expiry} />}
             </CardContent>
           </Card>
         </TabsContent>
@@ -293,7 +320,7 @@ export function Cycles() {
               ) : empty ? (
                 <p className="text-[13px] text-[var(--sd-muted)]">{emptyText}</p>
               ) : (
-                <CycleTable withCrops={withCrops} cycles={shown} unitLabel={UNIT} accent={accent} onSelect={setPicked} onRecord={crop.boot.can_plan ? setRecording : undefined} />
+                <CycleTable withCrops={withCrops} expiry={expiry} cycles={shown} unitLabel={UNIT} accent={accent} onSelect={setPicked} onRecord={crop.boot.can_plan ? setRecording : undefined} />
               )}
             </CardContent>
           </Card>
@@ -336,7 +363,7 @@ export function Cycles() {
   );
 }
 
-function CycleTable({ cycles, unitLabel, accent, onSelect, onRecord, withCrops = false }: { withCrops?: boolean; cycles: Cycle[]; unitLabel: string; accent: string; onSelect: (c: Cycle) => void; onRecord?: (c: Cycle) => void }) {
+function CycleTable({ cycles, unitLabel, accent, onSelect, onRecord, withCrops = false, expiry }: { expiry?: Map<string, CycleExpiry>; withCrops?: boolean; cycles: Cycle[]; unitLabel: string; accent: string; onSelect: (c: Cycle) => void; onRecord?: (c: Cycle) => void }) {
   return (
     <ScrollTable tall>
       <table className="w-full min-w-[1100px] text-[13px]">
@@ -380,6 +407,8 @@ function CycleTable({ cycles, unitLabel, accent, onSelect, onRecord, withCrops =
                   <div key={f} className="text-[11px] text-[var(--sd-sev-high)]">{f}</div>
                 ))}
                 {!!Number(c.due_for_uprooting) && <div className="text-[11px] font-medium text-[var(--sd-sev-high)]">Due for uprooting</div>}
+                <ExpiryBadge row={expiry?.get(c.name)} />
+                <NoLengthHint row={expiry?.get(c.name)} />
                 {c.proposed_next_cycle && <div className="text-[11px] text-[var(--sd-quiet)]">Next: {c.proposed_next_cycle}</div>}
               </td>
               <td className={TD}>{c.unit}</td>

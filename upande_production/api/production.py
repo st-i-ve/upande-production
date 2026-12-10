@@ -353,6 +353,21 @@ def cycle_key_events(crop, farm=None, frm=None, to=None):
 
 @frappe.whitelist(methods=["POST"])
 @run
+def cycle_expiry(crop, farm=None):
+	"""Running cycles with when they should end and whether they are past it (production/logic/cycle_expiry.py):
+	{"rows": [{cycle, unit, variety, protocol, status, expected_end, source: cutback|harvest_end|weeks_in_ground|
+	harvest_window|lifespan, overdue_days, level: ok|due_soon|overdue, missing, due_for_uprooting}]}."""
+	from upande_production.production.logic import cycle_expiry as expiry
+	from upande_production.production.logic.settings import crop_allowed
+
+	_need("Production Crop Cycle")
+	if not crop_allowed(crop):
+		frappe.throw(_("You are not permitted to see this crop."), frappe.PermissionError)
+	return {"rows": expiry.crop_expiry(crop, _farm(farm))}
+
+
+@frappe.whitelist(methods=["POST"])
+@run
 def cycle_outlook(cycle):
 	"""Where a cycle is, what is next and when the next cycle starts (the cycle dialog): key_events.outlook."""
 	from upande_production.production.logic import key_events

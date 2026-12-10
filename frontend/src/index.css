@@ -374,8 +374,17 @@ html { font-size: 85%; }
   --sd-key-assumed-bg: rgba(47, 111, 202, 0.15);
   --sd-key-proposed: #e07a1f;
   --sd-key-proposed-bg: rgba(224, 122, 31, 0.17);
+  /* Cycle expiry (lib/cycle-expiry-api.ts): rose past the cycle's expected end, amber within two weeks of it. */
+  --sd-expiry-overdue: #c2304f;
+  --sd-expiry-overdue-bg: rgba(194, 48, 79, 0.12);
+  --sd-expiry-soon: #b45309;
+  --sd-expiry-soon-bg: rgba(180, 83, 9, 0.12);
 }
 .dark {
+  --sd-expiry-overdue: #f07890;
+  --sd-expiry-overdue-bg: rgba(240, 120, 144, 0.2);
+  --sd-expiry-soon: #f0b060;
+  --sd-expiry-soon-bg: rgba(240, 176, 96, 0.2);
   --sd-key-actual: #5cc277;
   --sd-key-actual-bg: rgba(92, 194, 119, 0.22);
   --sd-key-assumed: #6aa3f0;
