@@ -62,6 +62,23 @@ def ledger_changed(now, before) -> bool:
 	return any(norm(now.get(f)) != norm(before.get(f)) for f in LEDGER_FIELDS)
 
 
+def missing_flush_message(flush_number, version, has_schedule):
+	"""Why a flush cannot be recorded, in the terms the farm can act on.
+
+	Hundreds of cycles came over from the old app's block register with no protocol named (live, as loaded:
+	"carries no forecast or plant count until one is approved"). They have no flush schedule because a
+	schedule is a forecast, and live leaves them that way; nothing is backfilled. What changes is that the
+	refusal says so, rather than reading as if the flush were mistyped."""
+	if not version:
+		return _("This cycle has no protocol version, so it has no flush schedule to record flush {0} "
+		         "against. Name the approved protocol version on it and save; the flushes follow.").format(
+			flush_number)
+	if not has_schedule:
+		return _("This cycle has no flush schedule (it ended, or its protocol has no flush rows), so "
+		         "flush {0} cannot be recorded on it.").format(flush_number)
+	return _("Flush {0} is not on this cycle.").format(flush_number)
+
+
 def ledger_row_matches(row, want) -> bool:
 	"""Whether the block's row for this cycle already says what would be written (pure)."""
 	close = lambda a, b: abs(flt(a) - flt(b)) < 1e-4  # noqa: E731
@@ -1076,7 +1093,9 @@ class SummerFlowerCropCycle(CropCycle):
 		row = next((r for r in (self.get("custom_flush_schedule") or [])
 		            if cint(r.flush_number) == cint(flush_number)), None)
 		if not row:
-			frappe.throw(_("Flush {0} is not on this cycle.").format(flush_number))
+			frappe.throw(missing_flush_message(
+				flush_number, self.get("custom_crop_protocol_version"),
+				bool(self.get("custom_flush_schedule"))))
 		when = getdate(harvest_date) if harvest_date else (
 			getdate(row.harvest_date) if row.harvest_date else getdate(nowdate()))
 		if when > getdate(nowdate()):

@@ -358,3 +358,22 @@ class TestCycleDetailWithoutVersion(unittest.TestCase):
 			db.exists.return_value = True
 			operations_api.version_or_blank("There-v1")
 			get.assert_called_once_with("Crop Protocol Version", "There-v1")
+
+
+class TestCyclesWithoutForecast(unittest.TestCase):
+	"""Cycles with no version carry no flush schedule, as on live; the refusal says why."""
+
+	def test_message_names_the_missing_version(self):
+		from unittest import mock
+
+		from upande_production.summer_flowers import crop_cycle
+		from upande_production.summer_flowers.crop_cycle import missing_flush_message
+
+		self.enterContext(mock.patch.object(crop_cycle, "_", lambda m: m))
+		self.assertIn("no protocol version", missing_flush_message(1, None, False))
+		self.assertIn("no flush schedule", missing_flush_message(1, "X-v1", False))
+		self.assertEqual(missing_flush_message(9, "X-v1", True), "Flush 9 is not on this cycle.")
+
+	def test_no_backfill_patch(self):
+		# live leaves them unforecast; inventing a schedule would put stems in the plan nobody approved.
+		self.assertFalse(any("backfill_flush" in p for p in install.INSTALL_PATCHES))
