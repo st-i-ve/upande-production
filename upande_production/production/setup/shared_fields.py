@@ -17,7 +17,8 @@ customisation at install). So:
 * Bed.status / Bed.plant_count, the bed ledger mirror (Bed belongs to upande_core).
 
 Runs after install (after_sync, once fixtures and customisations are in) and on every migrate. Idempotent;
-never deletes a field.
+never deletes a field. Not while production coexists with upande_agriculture / upande_summer_flowers: the take-over
+runs it.
 """
 
 import frappe
@@ -209,6 +210,12 @@ def ensure_bed_fields():
 
 
 def ensure_all():
+	from upande_production.production.logic import coexistence
+
+	if coexistence.coexisting():
+		# upande_agriculture / upande_summer_flowers ship these fields (their customisation files) and own the
+		# doctypes: production adds nothing to them until it takes over (production/logic/takeover.py)
+		return
 	ensure_stock_entry_fields()
 	ensure_linked_fields()
 	ensure_connections()

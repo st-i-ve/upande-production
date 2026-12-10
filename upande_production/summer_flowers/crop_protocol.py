@@ -1813,6 +1813,9 @@ def out_of_date_protocols():
 def recalculate(protocol):
 	"""The deliberate recalculation: recompute and save, then the normal save rules apply
 	(including the status falling back to Draft where the approved snapshot differs)."""
+	from upande_production.production.logic import coexistence
+
+	coexistence.refuse_while_coexisting(PROTOCOL_DOCTYPE)  # the old app's protocol rules run until the take-over
 	doc = frappe.get_doc(PROTOCOL_DOCTYPE, protocol)
 	doc.check_permission("write")
 	doc.flags.sf_force_recompute = True

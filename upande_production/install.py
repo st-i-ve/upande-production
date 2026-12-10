@@ -29,6 +29,14 @@ then syncs fixtures and customisations and runs after_sync. So:
   make / complete the approval workflows (setup_permissions_and_workflows). No permission row is ever removed.
 * before_app_uninstall: uninstalling upande_summer_flowers or upande_agriculture runs the take-over first.
 
+Coexistence (production/logic/coexistence.py): installed on a site where upande_agriculture / upande_summer_flowers
+still own Crop Cycle, Crop Protocol, Planting Calendar ..., before_install first puts the sync guard in place
+(coexistence_sync.install: production's JSON, fixtures and customisation files never import over the old apps'
+records) and then takes NOTHING over: the DEFERRED_PATCHES (the take-overs, the post-harvest move, the script
+removal, the data patches on the old records) are skipped here and in after_sync, as are the shared custom fields,
+the workflows on the old doctypes, the protocol merge and the form tours. production/logic/takeover.py runs all of it
+when a System Manager takes over; after_migrate finishes it if an old app was uninstalled first.
+
 Nothing here creates client records: no companies, farms, sections, varieties, warehouses or users.
 Returning None, never False: False from before_install would abort the install.
 """
@@ -58,11 +66,43 @@ INSTALL_PATCHES = (
 )
 # ... of which these need this app's doctypes (Field Operation, Production Section): after_sync runs them.
 AFTER_SYNC_PATCHES = INSTALL_PATCHES[4:]
+# Held back while production coexists with upande_agriculture / upande_summer_flowers (production/logic/coexistence.py):
+# they move the old apps' ownership, delete their desk scripts or write to their records. The take-over
+# (production/logic/takeover.py) runs them. The rest only touch production's own doctypes and run as usual.
+DEFERRED_PATCHES = (
+	"upande_production.patches.take_over_from_upande_agriculture",
+	"upande_production.patches.take_over_from_upande_summer_flowers",
+	"upande_production.patches.move_out_post_harvest_doctypes",
+	"upande_production.patches.remove_unowned_crop_scripts",
+	"upande_production.patches.merge_field_activity_into_field_operation",
+	"upande_production.patches.retire_crop_type",
+	"upande_production.patches.link_flower_protocols_to_production",
+)
+
+
+def patches_to_run(paths, coexisting: bool) -> list[str]:
+	"""`paths` without the DEFERRED_PATCHES while coexisting (pure)."""
+	return [p for p in paths if not (coexisting and p in DEFERRED_PATCHES)]
+
+
+def _coexisting() -> bool:
+	from upande_production.production.logic import coexistence
+
+	return coexistence.coexisting()
 
 
 def before_install():
+	from upande_production.production.logic import coexistence_sync, takeover
+
+	from upande_production.production.logic import coexistence
+
 	preserve_site_perms()
-	for path in INSTALL_PATCHES:
+	# beside the old apps: guard the sync that follows, take nothing over (production/logic/coexistence_sync.py)
+	if coexistence_sync.install() and coexistence.coexisting():
+		takeover.mark_coexisting()
+		print(f"upande_production: installed beside {', '.join(coexistence.legacy_apps())}: coexisting, nothing "
+			"taken over. Take over from Upande Production Settings when ready (go-live runbook, Coexistence).")
+	for path in patches_to_run(INSTALL_PATCHES, coexistence.coexisting()):
 		if path not in AFTER_SYNC_PATCHES:
 			frappe.get_attr(path + ".execute")()
 
@@ -77,23 +117,27 @@ def ensure_shared_fields():
 
 
 def after_sync():
+	from upande_production.production.logic import coexistence_hooks
 	from upande_production.production.setup import bands, workflows
-	from upande_production.summer_flowers import protocol_merge, tours
 
 	ensure_shared_fields()
 	run_after_sync_patches()
 	workflows.ensure_all()
 	bands.run(commit=False)
-	protocol_merge.after_migrate()
-	tours.sync_form_tours()
+	# both skipped while coexisting: upande_summer_flowers runs its own
+	coexistence_hooks.protocol_merge_after_migrate()
+	coexistence_hooks.sync_form_tours()
 	setup_unit_types()
 	setup_crop_properties()
 	setup_permissions_and_workflows()
 
 
 def after_migrate():
+	from upande_production.production.logic import takeover
 	from upande_production.production.setup import shared_fields
 
+	# an old app uninstalled without the take-over: finish it (a no-op on every other migrate)
+	takeover.finish_if_needed()
 	shared_fields.ensure_all()
 	setup_unit_types()
 	setup_crop_properties()
@@ -167,8 +211,9 @@ def preserve_site_perms():
 
 
 def run_after_sync_patches():
-	"""The patches.txt entries that need this app's doctypes: install-app marks them done without running them."""
-	for path in AFTER_SYNC_PATCHES:
+	"""The patches.txt entries that need this app's doctypes: install-app marks them done without running them.
+	While coexisting the DEFERRED_PATCHES among them wait for the take-over."""
+	for path in patches_to_run(AFTER_SYNC_PATCHES, _coexisting()):
 		frappe.get_attr(path + ".execute")()
 
 
@@ -190,7 +235,8 @@ def setup_permissions_and_workflows():
 def before_app_uninstall(app_name):
 	"""Before upande_summer_flowers or upande_agriculture is uninstalled, make sure nothing this app ships is
 	still in their modules (the uninstall deletes every record of those modules and drops their tables). Not
-	committed here: a dry run rolls back, a real uninstall commits it with the removal."""
+	committed here: a dry run rolls back, a real uninstall commits it with the removal. Ownership only: after an
+	uninstall that skipped the take-over, the next migrate finishes it (takeover.finish_if_needed)."""
 	if app_name == "upande_summer_flowers":
 		from upande_production.patches import take_over_from_upande_summer_flowers as sf
 

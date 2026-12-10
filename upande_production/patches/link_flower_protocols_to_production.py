@@ -14,6 +14,10 @@ SECTIONS = (production_bridge.SUMMER_FLOWERS, production_bridge.STANDARD_ROSES, 
 
 
 def execute():
+	from upande_production.production.logic import coexistence
+
+	if coexistence.held_back("link_flower_protocols_to_production"):  # beside upande_agriculture / upande_summer_flowers: the take-over runs it
+		return
 	if not frappe.db.table_exists("Production Section") or not frappe.db.table_exists("Production Variety"):
 		return
 	if not any(frappe.db.table_exists(dt) and frappe.db.count(dt) for dt in ("Crop Protocol", "Crop Cycle")):

@@ -1,3 +1,9 @@
+// While production coexists with upande_agriculture / upande_summer_flowers (frappe.boot.upande_production_coexisting,
+// production/logic/coexistence.py) the old app's own script runs on this doctype and this one stays out. The
+// function scope also keeps its names from clashing with the old app's copy of the same script.
+(function () {
+if (frappe.boot && frappe.boot.upande_production_coexisting) return;
+
 // Stems per Plant, Lifetime is an input, not just a total.
 //
 // A flush is a share of what a plant gives over its life, and the share is the
@@ -85,3 +91,5 @@ frappe.ui.form.on("Summer Flower Protocol Flush", {
 		frm.refresh_field(TABLE);
 	},
 });
+
+})();

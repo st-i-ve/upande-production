@@ -241,7 +241,7 @@ table.sf-t td.n { text-align: right; font-variant-numeric: tabular-nums;
       ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])
     );
 
-  const M = "upande_production.summer_flowers.api.";
+  const M = "{{ sf_api }}.api.";
 
   // frappe.call's promise does not reliably reject when the server raises, which
   // leaves the page sitting on "Loading..." forever. Wrap it so it always settles.

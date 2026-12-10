@@ -80,4 +80,8 @@ def take_over(commit: bool = True, verbose: bool = True) -> dict:
 
 
 def execute():
+	from upande_production.production.logic import coexistence
+
+	if coexistence.held_back("take_over_from_upande_summer_flowers"):  # beside upande_agriculture / upande_summer_flowers: the take-over runs it
+		return
 	take_over()

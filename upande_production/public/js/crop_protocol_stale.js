@@ -1,3 +1,9 @@
+// While production coexists with upande_agriculture / upande_summer_flowers (frappe.boot.upande_production_coexisting,
+// production/logic/coexistence.py) the old app's own script runs on this doctype and this one stays out. The
+// function scope also keeps its names from clashing with the old app's copy of the same script.
+(function () {
+if (frappe.boot && frappe.boot.upande_production_coexisting) return;
+
 // Out-of-date marker on the Crop Protocol form.
 //
 // A save with no edit leaves a protocol alone, so a protocol whose stored derived
@@ -37,3 +43,5 @@ frappe.ui.form.on("Crop Protocol", {
 		});
 	},
 });
+
+})();

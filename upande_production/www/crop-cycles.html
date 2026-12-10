@@ -242,8 +242,8 @@
   let VN = {};
   const vname = (c) => (c && VN[c]) || c || "";
 
-  const API = "upande_production.summer_flowers.crop_cycle_api.";
-  const OPS = "upande_production.summer_flowers.crop_cycle_ops.";
+  const API = "{{ sf_api }}.crop_cycle_api.";
+  const OPS = "{{ sf_api }}.crop_cycle_ops.";
   const rpc = (base) => (m, a) => new Promise((res, rej) => {
     let done = false; const fin = (f, v) => { if (!done) { done = true; f(v); } };
     setTimeout(() => fin(rej, new Error("Timed out: " + m)), 45000);
