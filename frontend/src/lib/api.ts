@@ -398,6 +398,10 @@ export interface PlanTask {
   postponed_on?: string | null;
   /** 1 while an assistant manager's task waits for a manager to approve and forward it. */
   awaiting_approval?: 0 | 1;
+  /** 1 on a task generated for a week already past (or before its cycle's schedule-from date): read only. */
+  past_planned?: 0 | 1;
+  /** From a protocol key activity (its protocol_ref ends ":k"), computed by the server. */
+  is_key?: boolean;
   assigned_by?: string | null;
   forwarded_by?: string | null;
   forwarded_on?: string | null;
@@ -496,7 +500,7 @@ export interface SkippedStep {
 }
 
 export const generatePlanWeek = (crop: string, farm: string, year: number, week: number) =>
-  rpc<{ name: string; created: number; skipped?: SkippedStep[] }>("generate_plan_week", { crop, farm, year, week });
+  rpc<{ name: string; created: number; skipped?: SkippedStep[]; past_week?: boolean }>("generate_plan_week", { crop, farm, year, week });
 
 // -- Weekly supervisor plan -----------------------------------------------------
 

@@ -263,7 +263,7 @@ def _others(unit, window_from, window_to, exclude_work=None, exclude_task=None) 
 			continue
 		out.append({"operation": w.operation, "date": w.work_date, "key": w.operation})
 	tasks = frappe.get_all("Work Plan Task",
-		filters={"parenttype": "Production Work Plan", "unit": unit, "status": ("in", ["Open", "In Progress"]),
+		filters={"parenttype": "Production Work Plan", "unit": unit, "status": ("in", ["Open", "In Progress"]), "past_planned": 0,
 			"due_date": ("between", [window_from, window_to])},
 		fields=["name", "operation", "due_date"])
 	for t in tasks:

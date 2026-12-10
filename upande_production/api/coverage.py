@@ -23,7 +23,7 @@ def _task_rows(crop, year, week, farm):
 	farm_sql = "and p.farm = %(farm)s" if farm else ""
 	return frappe.db.sql(
 		f"""select t.unit, t.operation, t.operation_name, t.planned_qty, t.done_qty, t.uom, t.status,
-		t.due_date{extra}
+		t.due_date, t.past_planned{extra}
 		from `tabWork Plan Task` t join `tabProduction Work Plan` p on p.name = t.parent
 		where p.crop = %(crop)s and p.plan_year = %(year)s and p.plan_week = %(week)s {farm_sql}
 		order by t.idx""",
@@ -75,7 +75,8 @@ def _shape_task(r, week_end, ref_day):
 		"uom": r.uom,
 		"status": r.status,
 		"due_date": str(due),
-		"late": bool(not skipped and outstanding > 0 and due < ref_day),
+		# a task generated for a past week is a read-only record, never late
+		"late": bool(not skipped and not r.get("past_planned") and outstanding > 0 and due < ref_day),
 	}
 
 

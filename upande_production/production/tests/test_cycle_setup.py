@@ -210,10 +210,14 @@ class TestCycleSetupOtherCrops(IntegrationTestCase):
 		started = add_days(today(), -30)  # key weeks 1 and 5 fell 30 and 2 days ago, week 6 falls in 5 days
 		name = cycle_setup.create_cycle({"unit": u.name, "item": self.item, "existing": 1, "planting_date": started,
 			"protocol": self.protocol})["name"]
-		self.assertEqual(self._plan_tasks(name, started), [])
-		self.assertEqual(self._plan_tasks(name, add_days(today(), -2)), [])
+		# a past week generated on purpose plans its steps, but only as read-only past_planned records
+		back = self._plan_tasks(name, started)
+		self.assertTrue(back)
+		self.assertTrue(all(t.past_planned for t in back))
+		self.assertEqual([t for t in self._plan_tasks(name, add_days(today(), -2)) if not t.past_planned], [])
 		ahead = self._plan_tasks(name, add_days(today(), 5))
 		self.assertEqual([getdate(t.due_date) for t in ahead], [getdate(add_days(today(), 5))])
+		self.assertFalse(any(t.past_planned for t in ahead))
 
 	def test_import_for_another_crop(self):
 		u = self._unit(area=3)

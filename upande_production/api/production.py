@@ -12,7 +12,7 @@ from upande_production.production.logic import task_schedule
 from upande_production.production.logic.settings import (
 	PAY_ROLES, can_reschedule, can_see_pay, is_assistant_manager, is_manager, limited_sections,
 )
-from upande_production.production.logic import progress, task_approval, unit_groups, unit_words
+from upande_production.production.logic import past_tasks, progress, schedule, task_approval, unit_groups, unit_words
 from upande_production.production.logic.units import unit_filter
 from upande_production.production.logic.weeks import iso_week_bounds
 
@@ -387,7 +387,7 @@ def get_plan(crop, farm, year, week):
 			"due_date", "supervisor", "status", "deviation", "protocol_ref", "note",
 			"rule_status", "rule_notes", "override_reason", "times_per_week",
 			"original_due_date", "postpone_count", "postpone_reason", "postponed_by", "postponed_on",
-			"assigned_by", "awaiting_approval", "forwarded_by", "forwarded_on",
+			"assigned_by", "awaiting_approval", "forwarded_by", "forwarded_on", "past_planned",
 			# connected to Work Management: what it answered and did, as last read back (read-only)
 			"wm_planner", "wm_delivery_status", "wm_delivery_message", "wm_state", "wm_fulfilled_qty",
 			"wm_confirmed_qty", "wm_person_days", "wm_synced_on",
@@ -421,6 +421,7 @@ def get_plan(crop, farm, year, week):
 		t["deviation"] = t.deviation or None
 		t["supervisor_name"] = sup_names.get(t.supervisor)
 		t["work"] = by_task.get(t.name, [])
+		t["is_key"] = schedule.is_key_ref(t.protocol_ref)  # from a protocol key activity
 	out["tasks"] = tasks
 	return out
 
@@ -462,6 +463,10 @@ def save_plan_tasks(crop, farm, year, week, tasks, override_reason=None):
 			row = next((r for r in plan.tasks if r.name == name), None)
 			if not row:
 				frappe.throw(_("Task {0} not found on this plan").format(name), frappe.ValidationError)
+			if past_tasks.is_past(row):
+				if past_tasks.changed(row, {**row.as_dict(), **vals}):
+					past_tasks.refuse_if_past(row)
+				continue  # sent back unchanged: nothing to do
 			if "due_date" in vals and str(vals["due_date"] or "") != str(row.get("due_date") or ""):
 				task_schedule.require_reschedule()
 				if not row.get("original_due_date"):
@@ -567,7 +572,7 @@ def generate_plan_week(crop, farm, year, week):
 	_need("Production Work Plan", "create")
 	plan = plans.get_or_create_plan(crop, _farm(farm), int(year), int(week))
 	res = plans.generate_week_detail(plan.name)
-	return {"name": plan.name, "created": res["created"], "skipped": res["skipped"]}
+	return {"name": plan.name, "created": res["created"], "skipped": res["skipped"], "past_week": res["past_week"]}
 
 
 @frappe.whitelist(methods=["POST"])

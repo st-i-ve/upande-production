@@ -10,11 +10,12 @@ import { PageShell } from "@/components/PageShell";
 import { useToast } from "@/components/Toast";
 import { ToolbarButton } from "@/components/ToolbarButton";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { IsoWeekPicker } from "@/components/WeekPicker";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { SupervisorPlanView } from "@/components/plan/SupervisorPlanView";
 import { AddTaskDialog, type OperationOption } from "@/components/plan/AddTaskDialog";
-import { AvatarStack, DeviationBadge, STATUSES, StatusPill } from "@/components/plan/badges";
+import { AvatarStack, DeviationBadge, KeyStar, PAST_PLANNED_MESSAGE, PastPlannedBadge, STATUSES, StatusPill } from "@/components/plan/badges";
 import { PendingChip, QtyBar } from "@/components/plan/QtyBar";
 import { addDays, q, rowDate } from "@/components/plan/fmt";
 import { RuleFlag } from "@/components/rules/RuleParts";
@@ -231,22 +232,34 @@ export function Plan() {
   }, [tasks]);
 
   const stats = useMemo(() => {
-    const done = tasks.filter((t) => t.status === "Done").length;
+    // Tasks generated for a past week are a read-only record: counted apart, never done, overdue or a deviation.
+    const pastPlanned = tasks.filter((t) => !!t.past_planned).length;
+    const live = tasks.filter((t) => !t.past_planned);
+    const done = live.filter((t) => t.status === "Done").length;
     // Quantities live in each task's own UOM (Hectare, Tree, Crate...): total them per UOM, never across.
     return {
-      planned: sumByUom(tasks, (t) => ({ uom: t.uom, qty: t.planned_qty })),
-      doneQty: sumByUom(tasks, (t) => ({ uom: t.uom, qty: t.done_qty })),
-      pendingQty: sumByUom(tasks, (t) => ({ uom: t.uom, qty: t.pending_qty })),
-      pendingTasks: tasks.filter((t) => (t.pending_qty ?? 0) > 0).length,
-      overdue: tasks.filter((t) => NOT_DONE.includes(t.status) && t.due_date < ymd(new Date())).length,
-      total: tasks.length,
+      pastPlanned,
+      planned: sumByUom(live, (t) => ({ uom: t.uom, qty: t.planned_qty })),
+      doneQty: sumByUom(live, (t) => ({ uom: t.uom, qty: t.done_qty })),
+      pendingQty: sumByUom(live, (t) => ({ uom: t.uom, qty: t.pending_qty })),
+      pendingTasks: live.filter((t) => (t.pending_qty ?? 0) > 0).length,
+      overdue: live.filter((t) => NOT_DONE.includes(t.status) && t.due_date < ymd(new Date())).length,
+      total: live.length,
       done,
-      pct: tasks.length ? Math.round((done / tasks.length) * 100) : 0,
-      deviations: tasks.filter((t) => t.deviation).length,
+      pct: live.length ? Math.round((done / live.length) * 100) : 0,
+      deviations: live.filter((t) => t.deviation).length,
     };
   }, [tasks]);
 
+  // A week whose last day is before today: its generated tasks are a read-only record, so ask first.
+  const [confirmPast, setConfirmPast] = useState(false);
+  function askGenerate() {
+    if (ymd(addDays(weekStart(week), 6)) < ymd(new Date())) setConfirmPast(true);
+    else void generate();
+  }
+
   async function generate() {
+    setConfirmPast(false);
     setGenerating(true);
     const r = await generatePlanWeek(crop.name, farm, week.year, week.week);
     setGenerating(false);
@@ -256,7 +269,7 @@ export function Plan() {
     }
     setSkipped(r.skipped ?? []);
     toast(
-      r.created ? `${r.created} task${r.created === 1 ? "" : "s"} added` : "No new tasks: the protocols are already planned",
+      r.created ? `${r.created} task${r.created === 1 ? "" : "s"} added${r.past_week ? ", read only: the week is past" : ""}` : "No new tasks: the protocols are already planned",
       r.created ? "ok" : "info",
     );
     void load(true);
@@ -302,7 +315,7 @@ export function Plan() {
       {view === "tasks" && boot.can_plan && (
         <>
           {cropUsesCycles(crop) && (
-            <ToolbarButton onClick={generate} disabled={generating || !farm}>
+            <ToolbarButton onClick={askGenerate} disabled={generating || !farm}>
               <Wand2 className="h-4 w-4" strokeWidth={1.75} />
               {generating ? "Generating…" : "Generate from protocols"}
             </ToolbarButton>
@@ -351,7 +364,7 @@ export function Plan() {
             : "Add a task by hand."
           : "No tasks have been planned for this week yet."}
         {boot.can_plan && cropUsesCycles(crop) && (
-          <Button onClick={generate} disabled={generating}>
+          <Button onClick={askGenerate} disabled={generating}>
             <Wand2 className="h-4 w-4" strokeWidth={1.75} />
             {generating ? "Generating…" : "Generate from protocols"}
           </Button>
@@ -386,14 +399,20 @@ export function Plan() {
               </header>
               <ul className="divide-y divide-[var(--sd-line-soft)] px-1.5 pb-1.5">
                 {list.map((t) => (
-                  <li key={t.name ?? `${t.operation}-${t.due_date}`} className="flex items-center">
+                  <li
+                    key={t.name ?? `${t.operation}-${t.due_date}`}
+                    data-testid={t.past_planned ? "task-past-planned" : undefined}
+                    className={cn("flex items-center", t.past_planned && "opacity-60 grayscale")}
+                  >
                     <button
                       type="button"
                       onClick={() => setPicked(t.name ?? null)}
+                      title={t.past_planned ? PAST_PLANNED_MESSAGE : undefined}
                       className="flex w-full min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1.5 rounded-[var(--sd-radius)] px-2.5 py-2.5 text-left transition-colors hover:bg-[var(--sd-bg-soft)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
                     >
                       <span className="min-w-[10rem] flex-1 truncate text-[13.5px] font-medium text-[var(--sd-ink)]">
                         <ActivityDot color={t.color} label={t.operation_name} />
+                        {t.is_key && <KeyStar className="mr-1" />}
                         {t.operation_name}
                         {(withCrops ? t.crop_label || t.field_crop : t.variety) && (
                           <span data-testid="task-crop" className="ml-2 text-[12px] font-normal text-[var(--sd-muted)]">{withCrops ? cropLabel(t.field_crop, t.variety, t.crop_label, t.sub_crop) : t.variety}</span>
@@ -416,7 +435,7 @@ export function Plan() {
                         {t.supervisor_name || "No supervisor"}
                       </span>
                       <StatusPill status={t.status} />
-                      <DeviationBadge deviation={t.deviation} />
+                      {t.past_planned ? <PastPlannedBadge /> : <DeviationBadge deviation={t.deviation} />}
                       <RuleFlag status={t.rule_status} notes={t.rule_notes} overrideReason={t.override_reason} />
                       {!!t.awaiting_approval && (
                         <span data-testid="task-awaiting-approval"><PendingChip>Awaiting manager</PendingChip></span>
@@ -436,7 +455,7 @@ export function Plan() {
                       )}
                       {inWm && <WmTaskLine task={t} status={t.name ? wm[t.name] : null} />}
                     </button>
-                    {plan?.plan && t.name && (boot.can_reschedule || (boot.is_manager && !!t.awaiting_approval)) && (
+                    {plan?.plan && t.name && !t.past_planned && (boot.can_reschedule || (boot.is_manager && !!t.awaiting_approval)) && (
                       <TaskActions
                         plan={plan.plan}
                         task={t}
@@ -547,7 +566,7 @@ export function Plan() {
             <KpiCard
               label="Tasks done"
               value={`${stats.pct}%`}
-              hint={`${stats.done} of ${stats.total} tasks`}
+              hint={`${stats.done} of ${stats.total} tasks${stats.pastPlanned ? ` · ${stats.pastPlanned} past planned date (read only)` : ""}`}
               tone={stats.total > 0 && stats.done === stats.total ? "good" : "default"}
               loading={firstLoad(loading, !!plan)}
             />
@@ -591,6 +610,25 @@ export function Plan() {
           labourInWm={inWm}
           canLog={boot.can_log_progress !== false && !selected.awaiting_approval}
         />
+      )}
+      {confirmPast && (
+        <Dialog open onOpenChange={(o) => !o && setConfirmPast(false)}>
+          <DialogContent className="max-w-md" aria-describedby="past-week-desc">
+            <DialogHeader>
+              <DialogTitle>Generate {weekLabel}?</DialogTitle>
+              <DialogDescription id="past-week-desc">
+                Tasks for a past week are created read-only. They record what the protocols planned and are marked
+                Past planned date: they cannot be edited, assigned or ticked off.
+              </DialogDescription>
+            </DialogHeader>
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" onClick={() => setConfirmPast(false)}>
+                Cancel
+              </Button>
+              <Button onClick={() => void generate()}>Generate read-only tasks</Button>
+            </div>
+          </DialogContent>
+        </Dialog>
       )}
       {adding && (
         <AddTaskDialog

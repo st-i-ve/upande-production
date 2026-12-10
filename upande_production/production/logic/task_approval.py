@@ -33,7 +33,7 @@ def forward(plan: str, tasks: list | None = None, confirm_other_team=0) -> dict:
 	wanted = set(tasks) if tasks else None
 	out, hit = [], []
 	for r in doc.tasks:
-		if r.awaiting_approval and (wanted is None or r.name in wanted):
+		if r.awaiting_approval and not r.get("past_planned") and (wanted is None or r.name in wanted):
 			hit.append(r)
 	teams.require_confirm([r.assigned_by for r in hit], confirm_other_team)
 	other = [r.name for r in hit if teams.other_team_manager(r.assigned_by)]

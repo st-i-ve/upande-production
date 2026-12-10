@@ -7,7 +7,7 @@ import frappe
 from frappe import _
 from frappe.utils import flt, getdate, now_datetime, today
 
-from upande_production.production.logic import settings, task_approval
+from upande_production.production.logic import past_tasks, settings, task_approval
 
 DOCTYPE = "Task Progress Log"
 FIELDS = ["name", "plan", "task", "unit", "operation", "crop", "log_date", "logged_at", "logged_by", "qty", "uom", "notes"]
@@ -25,6 +25,7 @@ def _task_row(plan, task, logging=False):
 	if not settings.crop_allowed(doc.crop):
 		frappe.throw(_("You are not permitted to see this crop."), frappe.PermissionError)
 	if logging:
+		past_tasks.refuse_if_past(row)
 		task_approval.refuse_if_awaiting(row)
 	elif row.get("awaiting_approval") and task_approval.visible_filter():
 		frappe.throw(_("This task is waiting for a manager's approval."), frappe.ValidationError)
