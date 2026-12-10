@@ -191,6 +191,33 @@ In the go-live window, after 1.1 to 1.5 (backup, counts, freeze):
 3. Install `upande_crop_material_planning`, then Deploy 2 (propagation `marginpar`), then migrate (3.4). The
    old propagation branch still ships Agriculture Settings: Deploy 2 must come before any further migrate, or its
    sync moves it back (the guard protects production's records from the two old apps only).
+   **upande_crop_material_planning must be installed before upande_summer_flowers is uninstalled.** After the
+   take-over 42 doctypes are still in module Summer Flowers (production ships none of them; Summer Flower Protocol Supplier is production's since this branch) and
+   `bench uninstall-app upande_summer_flowers` drops every table of that module (the 2026-12-10 rehearsal dropped
+   all of them: Crop Material Stage 522 rows, Material Route 15, Summer Flower Plan Week 6148 ...). Planning's
+   install (`adopt_summer_flowers_planning`) moves 26 of them to its own module. **16 are shipped by no app on this
+   bench** (not production, not planning, not upande_propagation main, which has only empty folders for some):
+
+   | DocType | rows on live 2026-12-10 |
+   |---|---|
+   | Summer Flower Propagation Intake | 1035 |
+   | Summer Flower Propagation Week | 1127 |
+   | Summer Flower Motherstock Week | 413 |
+   | Summer Flower Plan Supply | 327 |
+   | Summer Flower Plan Consignment | 301 |
+   | Summer Flower Plan Arrival | 285 |
+   | Summer Flower Propagation Source | 63 |
+   | Summer Flower Propagation Plan | 42 |
+   | Summer Flower Motherstock Generation | 19 |
+   | Summer Flower Propagation Allocation | 15 |
+   | Summer Flower Motherstock Plan | 9 |
+   | Summer Flower Plan Raiser | 7 |
+   | Summer Flower Propagation Actual | 1 |
+   | Summer Flower Motherstock Batch, Motherstock Cycle, Plan Delivery | 0 |
+
+   Frappe's uninstall deletes a module's DocTypes whether custom or not, so these 3,644 rows are lost unless an
+   installed app ships them (propagation's `marginpar` branch? check before Deploy 2) or their DocType rows are
+   moved to a module that stays. Until one of those is done, 5.2's dry run lists them: stop there.
 4. Remove the old apps (5) in the same window: from the take-over until they are gone both production's and the old
    apps' doc_events run on Crop Protocol, Block and Bed, and web workers keep the controller class they loaded
    until they restart. Keep the freeze until 5.3; the uninstall's deploy restarts the workers.
@@ -205,6 +232,14 @@ take over first.
 ### C.4 Rehearsal on a restored backup
 Restore a fresh SITE backup on STG, then C.1 (save the C.2 counts first), C.2, one `bench migrate` (C.2 again,
 equal), C.3, 4 and 5. Note every "left alone" line of the install and migrate logs.
+
+Rehearsed 2026-12-10 on a copy of live (agriculture 54bdaad, summer flowers e94af3a, propagation main): install and
+two migrates changed nothing the old apps own (content hashes equal; only the old apps' own re-sync timestamps
+move, as they did before production); the coexistence-safe test modules skip or pass and leave nothing committed;
+`takeover.run()` from the console finished in 20 s; the 50 shared doctypes are in Crop Production, no row count
+changed (Field Operation +6 from Field Activity), the 61 ways' losses, 18 `cut_from_own_stock` and 106 protocol
+suppliers are in production's definitions, visible and used by the route arithmetic; the next migrate left all of
+it as it was (Field Activity not back, the Production desktop icon kept).
 
 ---------------------------------------------------------------------------------------------------
 
