@@ -294,6 +294,25 @@ class TestLegacyPaths(CoexistenceCase):
 			self.assertIs(fn, old_fn)
 
 
+	def test_plan_action_refuses_while_the_old_app_owns_the_plan(self):
+		"""upande_agriculture live (54bdaad) has no productionPlanAction, so its old path falls through to
+		production's while coexisting; that one writes to Production Plan Form, which the old app still runs."""
+		from types import SimpleNamespace
+
+		from upande_production.mobile import crop_production
+
+		self.fake_legacy((AG,), {"Production Plan Form": "Upande Agriculture"})
+		request = SimpleNamespace(get_json=lambda: {"name": "PPF-ANY", "action": "Approve"})
+		with mock.patch.object(frappe.local, "request", request, create=True), \
+				mock.patch("frappe.model.workflow.apply_workflow") as apply_workflow, \
+				mock.patch.object(frappe.db, "set_value") as set_value, mock.patch.object(frappe.db, "rollback"):
+			frappe.local.response = frappe._dict()
+			crop_production.productionPlanAction()
+		apply_workflow.assert_not_called()
+		set_value.assert_not_called()
+		self.assertIn("still belongs to the old app", frappe.local.response["data"]["error"])
+
+
 class TestRecordModal(CoexistenceCase):
 	def test_old_apps_records_are_read_only(self):
 		from upande_production.api import record
