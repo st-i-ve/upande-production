@@ -1754,7 +1754,9 @@ def approve(protocol):
 	doc.db_set("custom_sf_approved_on", now_datetime(), update_modified=False)
 	doc.db_set("custom_sf_pending_changes", None, update_modified=False)
 	doc.db_set("custom_version_count", cint(last) + 1, update_modified=False)
-	frappe.db.commit()
+	# No commit here. approve() runs inside Crop Protocol's on_update, and a commit
+	# there made the snapshot permanent before the save had finished: a later hook
+	# that threw could not roll it back. The request (or the caller) commits.
 	return {"version": v.name, "version_no": v.version, "supersedes": prior_name,
 	        "effective_from": str(effective),
 	        "changed": changed}

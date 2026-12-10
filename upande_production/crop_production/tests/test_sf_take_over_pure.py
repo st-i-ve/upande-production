@@ -402,3 +402,15 @@ class TestAmendmentNumbering(unittest.TestCase):
 		self.assertEqual(str(amendment_effective_from("2026-12-10", "2026-12-01")), "2026-12-11")
 		self.assertEqual(str(amendment_effective_from("2026-12-10", "2026-12-13")), "2026-12-14")
 		self.assertEqual(str(amendment_effective_from("2026-12-10", "2026-12-11")), "2026-12-12")
+
+
+class TestApproveDoesNotCommit(unittest.TestCase):
+	def test_no_commit_inside_approve(self):
+		import ast
+		import inspect
+
+		from upande_production.summer_flowers import crop_protocol
+
+		tree = ast.parse(inspect.getsource(crop_protocol.approve))
+		calls = [ast.unparse(n.func) for n in ast.walk(tree) if isinstance(n, ast.Call)]
+		self.assertNotIn("frappe.db.commit", calls)
