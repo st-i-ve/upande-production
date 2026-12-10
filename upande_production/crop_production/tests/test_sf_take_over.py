@@ -197,3 +197,23 @@ class TestAmendment(IntegrationTestCase):
 			(v.crop_protocol or "", v.variety, v.farm))[0][0]
 		name = frappe.get_doc("Crop Protocol Version", v.name).create_amendment(change_reason="test")
 		self.assertEqual(frappe.db.get_value("Crop Protocol Version", name, "version"), int(top) + 1)
+
+
+class TestLateLinks(IntegrationTestCase):
+	def test_a_row_arriving_with_the_old_activity_is_repointed_on_migrate(self):
+		from upande_production.summer_flowers import late_links
+
+		if not frappe.db.table_exists("Field Activity"):
+			self.skipTest("no old Field Activity table on this site")
+		old = frappe.db.sql("select name from `tabField Activity` limit 1")
+		proto = frappe.get_all("Crop Protocol", limit=1, pluck="name")
+		if not old or not proto:
+			self.skipTest("no Field Activity or Crop Protocol rows to test with")
+		row = _raw("Crop Field Activity", parent=proto[0], parenttype="Crop Protocol",
+			parentfield="custom_sf_field_activities", activity=old[0][0])
+		with mock.patch.object(coexistence, "coexisting", return_value=False):
+			late_links.after_migrate()
+			late_links.after_migrate()
+		now = frappe.db.get_value("Crop Field Activity", row.name, "activity")
+		self.assertNotEqual(now, old[0][0])
+		self.assertTrue(frappe.db.exists("Field Operation", now))

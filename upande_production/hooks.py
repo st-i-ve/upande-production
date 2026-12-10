@@ -115,6 +115,8 @@ after_migrate = [
 	# skipped while coexisting: upande_summer_flowers runs its own copies (production/logic/coexistence_hooks.py)
 	"upande_production.production.logic.coexistence_hooks.protocol_merge_after_migrate",
 	"upande_production.production.logic.coexistence_hooks.sync_form_tours",
+	# records that arrive after the take-over get the take-over's links (idempotent; skipped while coexisting)
+	"upande_production.production.logic.coexistence_hooks.late_links_after_migrate",
 ]
 
 # Uninstallation

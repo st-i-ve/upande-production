@@ -437,3 +437,59 @@ class TestFormTours(unittest.TestCase):
 		for tour in self._tours():
 			for step in tour.get("steps") or []:
 				self.assertNotIn(step.get("fieldname"), retired, tour["name"])
+
+
+class TestLateLinks(unittest.TestCase):
+	"""Records arriving after the take-over are linked on every migrate."""
+
+	def test_hooked_after_migrate_behind_the_guard(self):
+		from upande_production import hooks
+		from upande_production.production.logic import coexistence_hooks
+
+		self.assertIn("upande_production.production.logic.coexistence_hooks.late_links_after_migrate",
+		              hooks.after_migrate)
+		self.assertTrue(callable(coexistence_hooks.late_links_after_migrate))
+
+	def test_steps_are_take_over_patches(self):
+		from upande_production.summer_flowers import late_links
+
+		for path in late_links.STEPS:
+			self.assertIn(path, install.DEFERRED_PATCHES)
+
+	def _run(self, coexisting, fail=()):
+		from unittest import mock
+
+		import frappe
+
+		from upande_production.production.logic import coexistence
+		from upande_production.summer_flowers import late_links
+
+		ran = []
+
+		def get_attr(path):
+			def run():
+				ran.append(path)
+				if any(f in path for f in fail):
+					raise RuntimeError("boom")
+			return run
+
+		db = mock.MagicMock()
+		with mock.patch.object(coexistence, "coexisting", return_value=coexisting), \
+				mock.patch.object(frappe, "db", db), \
+				mock.patch.object(frappe, "get_attr", get_attr), \
+				mock.patch.object(frappe, "log_error") as log:
+			late_links.after_migrate()
+		return ran, db, log
+
+	def test_skipped_while_coexisting(self):
+		ran, _db, _log = self._run(True)
+		self.assertEqual(ran, [])
+
+	def test_a_failing_step_is_rolled_back_alone(self):
+		from upande_production.summer_flowers import late_links
+
+		ran, db, log = self._run(False, fail=("link_flower_protocols",))
+		self.assertEqual(ran, [p + ".execute" for p in late_links.STEPS])
+		db.rollback.assert_called_once_with(save_point="late_links")
+		db.commit.assert_not_called()
+		self.assertEqual(log.call_count, 1)

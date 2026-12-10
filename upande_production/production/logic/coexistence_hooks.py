@@ -32,6 +32,8 @@ crop_type_settings_update = guard("upande_production.summer_flowers.crop_type_ma
 # after_migrate: the old summer flowers app runs its own copies of both
 protocol_merge_after_migrate = guard("upande_production.summer_flowers.protocol_merge.after_migrate")
 sync_form_tours = guard("upande_production.summer_flowers.tours.sync_form_tours")
+# the take-over's linking patches again, for records that came in after it (summer_flowers/late_links.py)
+late_links_after_migrate = guard("upande_production.summer_flowers.late_links.after_migrate")
 
 # scheduler: upande_agriculture rolls its plan tasks up itself
 rollup_plan_tasks = guard("upande_production.scheduled.rollup_plan_tasks")
