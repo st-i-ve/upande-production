@@ -72,10 +72,13 @@ class TestWiring(IntegrationTestCase):
 
 	def test_no_summer_flowers_imports_remain(self):
 		import pathlib
+		import re
 
+		# an import or a dotted path into the old app; a docstring saying where code was ported from is fine
+		uses = re.compile(r"^\s*(from|import)\s+upande_summer_flowers\b|[\"']upande_summer_flowers\.", re.M)
 		root = pathlib.Path(frappe.get_app_path("upande_production"))
 		hits = [str(f) for f in list((root / "summer_flowers").rglob("*.py")) + list((root / "www").glob("*.py"))
-			if "upande_summer_flowers" in f.read_text() and "SUMMER_FLOWERS" not in f.read_text()]
+			if uses.search(f.read_text()) and "SUMMER_FLOWERS" not in f.read_text()]
 		self.assertEqual(hits, [])
 
 
