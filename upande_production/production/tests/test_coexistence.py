@@ -252,6 +252,22 @@ class TestSyncGuard(CoexistenceCase):
 			utils.sync_customizations_for_doctype(emp, folder, "farm.json")
 			original.assert_called_once()
 
+	def test_taken_over_field_activity_is_not_made_again(self):
+		from frappe.modules import import_file
+
+		try:
+			path = frappe.get_app_path(SF, "summer_flowers", "doctype", "field_activity", "field_activity.json")
+		except Exception:
+			path = None
+		if not path or not os.path.exists(path):
+			self.skipTest("upande_summer_flowers' Field Activity is not on this bench")
+		self.fake_legacy((SF,), {})  # installed, owning nothing: taken over
+		self.assertFalse(coexistence.coexisting())
+		coexistence_sync.install()
+		with mock.patch.dict(coexistence_sync._originals, {"import_file_by_path": mock.Mock(return_value=True)}):
+			self.assertFalse(import_file.import_file_by_path(path, force=True))
+			coexistence_sync._originals["import_file_by_path"].assert_not_called()
+
 	def test_no_guard_without_the_old_apps(self):
 		self.assertFalse(coexistence_sync.install())
 		from frappe.model import sync

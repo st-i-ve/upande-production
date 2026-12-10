@@ -29,7 +29,10 @@ where neither old app is installed. The rule, from the records' `module` (or `ap
    navigation blocks, workflow states), unless production owns it;
 4. while coexisting, production's customisation file for a doctype an old app owns or customises is skipped; after
    the take-over an old app's customisation file for a doctype production customises is skipped (it would move the
-   taken-over custom fields back into the old app's module, where its uninstall deletes them).
+   taken-over custom fields back into the old app's module, where its uninstall deletes them);
+5. after the take-over an old app's file never brings back a record production retired (RETIRED: Field Activity,
+   merged into Field Operation, its DocType row deleted; upande_summer_flowers still ships it, and its sync would
+   make it again in module Summer Flowers on every migrate until the app is gone).
 
 A skipped file or record is printed, so the migrate log says what was left alone.
 """
@@ -51,6 +54,8 @@ IMPORT_NAMESPACES = (
 	"frappe.desk.doctype.desktop_icon.desktop_icon",
 	"frappe.core.doctype.package_import.package_import",
 )
+# Records the take-over retires that an old app still ships: {(doctype, name): what became of it}.
+RETIRED = {("DocType", "Field Activity"): "merged into Field Operation"}
 _originals: dict = {}
 _skip_docs: set = set()  # (doctype, name) the current mixed file must leave alone
 
@@ -58,11 +63,13 @@ _skip_docs: set = set()  # (doctype, name) the current mixed file must leave alo
 # ------------------------------------------------------------------ pure
 
 
-def decide_doc(file_app, owner, exists, coexisting, legacy, in_fixtures, app=APP) -> str | None:
+def decide_doc(file_app, owner, exists, coexisting, legacy, in_fixtures, app=APP, retired=None) -> str | None:
 	"""Why a record from `file_app`'s file must not be imported, or None to import it.
 
 	owner: the app the existing record belongs to (by its module, else its `app`), None when it says none;
-	exists: the record is in the database; legacy: the old apps installed."""
+	exists: the record is in the database; legacy: the old apps installed; retired: RETIRED's word for it, if any."""
+	if retired and file_app in legacy and not coexisting:
+		return f"retired by {app}: {retired}"
 	if not exists or not file_app:
 		return None
 	if file_app == app and owner and owner != app:
@@ -139,7 +146,8 @@ def _decide(path, docs) -> dict:
 		if not isinstance(doc, dict) or not doc.get("doctype") or not doc.get("name"):
 			continue
 		exists, owner = owner_of(doc["doctype"], doc["name"])
-		reason = decide_doc(file_app, owner, exists, coexisting, legacy, in_fixtures)
+		reason = decide_doc(file_app, owner, exists, coexisting, legacy, in_fixtures,
+			retired=RETIRED.get((doc["doctype"], doc["name"])))
 		if reason:
 			out[(doc["doctype"], doc["name"])] = reason
 	return out

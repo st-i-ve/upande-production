@@ -91,6 +91,21 @@ class TestSyncRules(unittest.TestCase):
 		self.assertIsNone(coexistence_sync.decide_doc("erpnext", P, True, True, (AG, SF), False))
 		self.assertIsNone(coexistence_sync.decide_doc(None, P, True, True, (AG, SF), False))
 
+	def test_old_app_file_never_brings_back_what_production_retired(self):
+		"""Field Activity: merged into Field Operation by the take-over, its DocType row deleted. upande_summer_flowers
+		still ships it; after the take-over its sync would make it again, in module Summer Flowers."""
+		d = coexistence_sync.decide_doc
+		why = "merged into Field Operation"
+		self.assertTrue(d(SF, None, False, False, (AG, SF), False, retired=why))  # gone: not made again
+		self.assertTrue(d(SF, SF, True, False, (AG, SF), False, retired=why))  # back already: not refreshed
+		# while coexisting it is the old app's, as everything else it ships
+		self.assertIsNone(d(SF, SF, True, True, (AG, SF), False, retired=why))
+		self.assertIsNone(d(SF, None, False, True, (AG, SF), False, retired=why))
+		# production's own files, other apps' files: not this rule
+		self.assertIsNone(d(P, None, False, False, (AG, SF), False, retired=why))
+		self.assertIsNone(d("erpnext", None, False, False, (AG, SF), False, retired=why))
+		self.assertIn(("DocType", "Field Activity"), coexistence_sync.RETIRED)
+
 	def test_fixtures_only_add_while_coexisting(self):
 		# a role / navigation block / workflow state (no module): left alone while coexisting
 		self.assertTrue(coexistence_sync.decide_doc(P, None, True, True, (AG, SF), True))

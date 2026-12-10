@@ -194,6 +194,9 @@ In the go-live window, after 1.1 to 1.5 (backup, counts, freeze):
 4. Remove the old apps (5) in the same window: from the take-over until they are gone both production's and the old
    apps' doc_events run on Crop Protocol, Block and Bed, and web workers keep the controller class they loaded
    until they restart. Keep the freeze until 5.3; the uninstall's deploy restarts the workers.
+   A migrate in between prints `import of DocType 'Field Activity' left alone (retired by upande_production: merged
+   into Field Operation)`: upande_summer_flowers still ships Field Activity and the guard stops it coming back in
+   module Summer Flowers (`coexistence_sync.RETIRED`).
 
 If an old app is uninstalled before the take-over, `before_app_uninstall` still moves the ownership first (no
 table is dropped) and the next migrate finishes the take-over (`takeover.finish_if_needed`). Do not rely on it:
