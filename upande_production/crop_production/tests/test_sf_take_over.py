@@ -112,3 +112,42 @@ class TestCycleNoOpSave(IntegrationTestCase):
 		doc = self._cycle()
 		doc.check_uproot_deviation()
 		self.assertEqual(doc.custom_uproot_deviation_days, 42)
+
+
+class TestLiveDataModelOnSite(IntegrationTestCase):
+	def test_the_site_holds_lives_fields(self):
+		v = frappe.get_meta("Crop Protocol Version")
+		self.assertEqual(v.get_field("cut_from_own_stock").fieldtype, "Check")
+		self.assertEqual(v.get_field("suppliers").options, "Summer Flower Protocol Supplier")
+		way = frappe.get_meta("Crop Protocol Way")
+		for f in ("order_loss_pct", "rooting_success_pct", "field_establishment_pct"):
+			self.assertTrue(frappe.db.has_column("Crop Protocol Way", f), f)
+			self.assertEqual(way.get_field(f).fieldtype, "Percent")
+		self.assertTrue(frappe.get_meta("Crop Protocol").has_field("custom_sf_suppliers"))
+		self.assertTrue(frappe.db.table_exists("Summer Flower Protocol Supplier"))
+
+	def test_a_version_with_no_losses_stated_loses_nothing(self):
+		doc = frappe.get_doc({"doctype": "Crop Protocol Version", "rooting_success_pct": 0,
+			"field_establishment_pct": 0, "cutting_reject_pct": 0, "grade_allocation": []})
+		doc.set_grades_and_losses()
+		self.assertEqual((doc.rooting_success_pct, doc.field_establishment_pct, doc.cuttings_per_plant_required),
+			(100.0, 100.0, 1))
+		self.assertFalse(doc.cutting_reject_pct)
+
+	def test_carry_patch_gives_ways_the_protocol_losses(self):
+		from upande_production.patches import losses_onto_ways
+
+		if not frappe.db.has_column("Crop Protocol", "custom_sf_rooting_success_pct"):
+			self.skipTest("this site has no protocol-wide loss columns to carry")
+		proto = frappe.get_all("Crop Protocol", limit=1, pluck="name")
+		if not proto:
+			self.skipTest("no Crop Protocol on this site")
+		way = _raw("Crop Protocol Way", parent=proto[0], parenttype="Crop Protocol", parentfield="custom_sf_ways",
+			route=frappe.db.get_value("Material Route", {}, "name"))
+		frappe.db.set_value("Crop Protocol", proto[0], {"custom_sf_rooting_success_pct": 88,
+			"custom_sf_field_establishment_pct": 0, "custom_sf_tc_order_loss_pct": 4}, update_modified=False)
+		with mock.patch.object(coexistence, "coexisting", return_value=False):
+			losses_onto_ways.execute()
+			losses_onto_ways.execute()
+		self.assertEqual(frappe.db.get_value("Crop Protocol Way", way.name,
+			["rooting_success_pct", "order_loss_pct"]), (88.0, 4.0))

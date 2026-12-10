@@ -110,7 +110,7 @@
   "way_stages",
   "route_table_section",
   "material_route",
-  "raised_from_pool",
+  "cut_from_own_stock",
   "m1_section",
   "m1_entry",
   "m1_entry_weeks",
@@ -133,6 +133,7 @@
   "m2_steps",
   "lift_section",
   "lifts",
+  "suppliers",
   "establishment_section",
   "weeks_on_tray",
   "weeks_on_pot",
@@ -646,7 +647,7 @@
    "precision": "3"
   },
   {
-   "description": "Plantlets that do not survive the lab-to-bench transfer. The order is the requirement divided by (1 - this), which is the workbook's TC ORDER column: 4,000 needed is 4,444 ordered at 10%. Without it the order is the requirement exactly and arrives short.",
+   "description": "Worked out from the routes, weighted by the share each carries. Type losses on the route, not here.",
    "fieldname": "tc_order_loss_pct",
    "fieldtype": "Percent",
    "label": "TC Order Loss Allowance",
@@ -694,14 +695,16 @@
    "fieldname": "rooting_success_pct",
    "fieldtype": "Percent",
    "label": "Rooting success %",
-   "read_only": 1
+   "read_only": 1,
+   "description": "Worked out from the routes, weighted by the share each carries. Type losses on the route, not here."
   },
   {
    "default": "95",
    "fieldname": "field_establishment_pct",
    "fieldtype": "Percent",
    "label": "Field establishment %",
-   "read_only": 1
+   "read_only": 1,
+   "description": "Worked out from the routes, weighted by the share each carries. Type losses on the route, not here."
   },
   {
    "description": "Cuttings to stick per plant standing in the field.",
@@ -829,10 +832,17 @@
    "options": "Summer Flower Protocol Lift"
   },
   {
-   "fieldname": "raised_from_pool",
+   "depends_on": "eval:doc.crop_type==\"Summer Flowers\"",
+   "fieldname": "suppliers",
+   "fieldtype": "Table",
+   "label": "Suppliers and their cycles",
+   "options": "Summer Flower Protocol Supplier"
+  },
+  {
+   "description": "Whether this variety is cut from motherstock that stands, rather than bought in for each planting. It decides which card the planning page shows, so a snapshot that does not carry it describes a different crop from the one approved.",
+   "fieldname": "cut_from_own_stock",
    "fieldtype": "Check",
-   "label": "Raised From A Standing Pool",
-   "description": "Whether this variety is cut from motherstock that stands, rather than bought in for each planting. It decides which card the planning page shows, so a snapshot that does not carry it describes a different crop from the one approved."
+   "label": "Cut from our own stock"
   },
   {
    "fieldname": "harvest_is_scheduled",
@@ -1277,13 +1287,13 @@
    "fieldname": "bench_section",
    "fieldtype": "Section Break",
    "label": "Bench & Cutting Yield",
-   "depends_on": "eval:doc.crop_type==\"Summer Flowers\" && doc.custom_sf_raised_from_pool"
+   "depends_on": "eval:doc.crop_type==\"Summer Flowers\" && doc.custom_sf_cut_from_own_stock"
   },
   {
    "fieldname": "multiplication_section",
    "fieldtype": "Section Break",
    "label": "Multiplication",
-   "depends_on": "eval:doc.crop_type==\"Summer Flowers\" && doc.custom_sf_raised_from_pool"
+   "depends_on": "eval:doc.crop_type==\"Summer Flowers\" && doc.custom_sf_cut_from_own_stock"
   },
   {
    "fieldname": "cb_mult_a",
@@ -1549,7 +1559,7 @@
    "table_fieldname": null
   }
  ],
- "modified": "2026-12-02 12:00:00.000000",
+ "modified": "2026-12-10 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Crop Production",
  "name": "Crop Protocol Version",

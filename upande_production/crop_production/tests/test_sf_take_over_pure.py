@@ -171,5 +171,121 @@ class TestNoOpSave(unittest.TestCase):
 		self.assertFalse(ledger_row_matches(row, dict(want, plants_per_sqm=12)))
 
 
+def _json(*parts):
+	import json
+
+	return json.loads(_read(*parts))
+
+
+def _fields_of(*parts):
+	return {f["fieldname"]: f for f in _json(*parts)["fields"]}
+
+
+class _Doc(dict):
+	"""Stands in for a Crop Protocol Version / a route row: attribute and .get() access."""
+
+	def __getattr__(self, k):
+		return self.get(k)
+
+	def __setattr__(self, k, v):
+		self[k] = v
+
+
+class TestLiveDataModel(unittest.TestCase):
+	"""Production holds everything live holds, under live's names and types (the take-over keeps the data)."""
+
+	def test_protocol_supplier_doctype(self):
+		f = _fields_of("crop_production", "doctype", "summer_flower_protocol_supplier",
+			"summer_flower_protocol_supplier.json")
+		want = {"supplier": ("Link", "Supplier"), "farm": ("Link", "Farm"), "cycle_weeks": ("Int", None),
+			"lead_weeks": ("Int", None), "roots_lead_weeks": ("Int", None), "share_pct": ("Percent", None),
+			"cb_protocol_supplier": ("Column Break", None), "min_order_qty": ("Int", None),
+			"first_delivery_week": ("Data", None), "preferred": ("Check", None), "note": ("Small Text", None)}
+		self.assertEqual({k: (v["fieldtype"], v.get("options")) for k, v in f.items()}, want)
+		meta = _json("crop_production", "doctype", "summer_flower_protocol_supplier",
+			"summer_flower_protocol_supplier.json")
+		self.assertEqual((meta["istable"], meta["module"]), (1, "Crop Production"))
+
+	def test_version_fields(self):
+		f = _fields_of("crop_production", "doctype", "crop_protocol_version", "crop_protocol_version.json")
+		self.assertEqual((f["cut_from_own_stock"]["fieldtype"]), "Check")
+		self.assertEqual((f["suppliers"]["fieldtype"], f["suppliers"]["options"]),
+			("Table", "Summer Flower Protocol Supplier"))
+		self.assertNotIn("raised_from_pool", f)
+		order = _json("crop_production", "doctype", "crop_protocol_version", "crop_protocol_version.json")["field_order"]
+		self.assertEqual(set(order), set(f))
+
+	def test_way_losses(self):
+		f = _fields_of("crop_production", "doctype", "crop_protocol_way", "crop_protocol_way.json")
+		self.assertEqual(f["losses_break"]["fieldtype"], "Section Break")
+		for name in ("order_loss_pct", "rooting_success_pct", "field_establishment_pct"):
+			self.assertEqual(f[name]["fieldtype"], "Percent", name)
+
+	def test_protocol_custom_fields(self):
+		custom = _json("crop_production", "custom", "crop_protocol.json")
+		f = {c["fieldname"]: c for c in custom["custom_fields"]}
+		self.assertEqual((f["custom_sf_suppliers"]["fieldtype"], f["custom_sf_suppliers"]["options"]),
+			("Table", "Summer Flower Protocol Supplier"))
+		self.assertEqual(f["custom_sf_cut_from_own_stock"]["fieldtype"], "Check")
+		self.assertNotIn("custom_sf_raised_from_pool", f)
+		self.assertNotIn("custom_sf_raised_from_pool", _read("crop_production", "custom", "crop_protocol.json"))
+		self.assertNotIn("raised_from_pool", _read("crop_production", "doctype", "crop_protocol_version",
+			"crop_protocol_version.json"))
+
+
+class TestLossesOnTheRoads(unittest.TestCase):
+	"""Live (20 Nov) keeps losses on each way; a loss nobody stated is no loss (no 5% house allowance)."""
+
+	def setUp(self):
+		from upande_production.crop_production.doctype.crop_protocol_version.crop_protocol_version import (
+			CropProtocolVersion,
+		)
+
+		self.cls = CropProtocolVersion
+
+	def test_blank_losses_are_none(self):
+		v = _Doc(grade_allocation=[], rooting_success_pct=None, field_establishment_pct=None, cutting_reject_pct=None)
+		self.cls.set_grades_and_losses(v)
+		self.assertEqual((v.rooting_success_pct, v.field_establishment_pct), (100.0, 100.0))
+		self.assertIsNone(v.cutting_reject_pct)
+		self.assertEqual(v.cuttings_per_plant_required, 1)
+		v = _Doc(grade_allocation=[], rooting_success_pct=100, field_establishment_pct=95, cutting_reject_pct=0)
+		self.cls.set_grades_and_losses(v)
+		self.assertEqual(v.rooting_success_pct, 100)  # a stated 100% is kept, not taken for a blank
+		self.assertAlmostEqual(v.cuttings_per_plant_required, 1 / 0.95)
+
+	def test_version_losses_come_off_the_roads(self):
+		tc = _Doc(stage="TC", row_type="Stage", is_purchase=1, loss_pct=10, share_pct=75)
+		tc_plants = _Doc(stage="Plants", row_type="Stage", loss_pct=4)
+		roots = _Doc(stage="Roots", row_type="Stage", is_purchase=1, loss_pct=0, share_pct=25)
+		roots_plants = _Doc(stage="Plants", row_type="Stage", loss_pct=8)
+		v = _Doc(ways=[_Doc(rooting_success_pct=90, share_pct=75), _Doc(rooting_success_pct=80, share_pct=25)],
+			rooting_success_pct=None, field_establishment_pct=None, tc_order_loss_pct=None)
+		blocks = [(tc, []), (tc_plants, []), (roots, []), (roots_plants, [])]
+		self.cls._set_losses_from_roads(v, blocks)
+		self.assertAlmostEqual(v.field_establishment_pct, 100 - (4 * 75 + 8 * 25) / 100)
+		self.assertAlmostEqual(v.tc_order_loss_pct, 10 * 75 / 100)
+		self.assertAlmostEqual(v.rooting_success_pct, (90 * 75 + 80 * 25) / 100)
+
+	def test_route_quantities_take_each_ways_losses(self):
+		from upande_production.summer_flowers import crop_protocol as cp
+
+		tc = _Doc(stage="TC", row_type="Stage")
+		tc_plants = _Doc(stage="Plants", row_type="Stage")
+		ways = [_Doc(order_loss_pct=10, rooting_success_pct=90, field_establishment_pct=96)]
+		self.assertEqual(cp._losses_per_chain(_Doc(ways=ways), [[(tc, []), (tc_plants, [])]], native=True),
+			{id(tc): {"order_loss_pct": 10.0, "rooting_success_pct": 90.0, "field_establishment_pct": 96.0},
+			 id(tc_plants): {"order_loss_pct": 10.0, "rooting_success_pct": 90.0, "field_establishment_pct": 96.0}})
+		# the ways and the chains out of step: nothing claimed
+		self.assertEqual(cp._losses_per_chain(_Doc(ways=ways * 2), [[(tc, [])]], native=True), {})
+
+	def test_carry_patch_registered_and_held_back(self):
+		path = "upande_production.patches.losses_onto_ways"
+		self.assertIn(path, install.INSTALL_PATCHES)
+		self.assertIn(path, install.DEFERRED_PATCHES)
+		src = _read("patches", "losses_onto_ways.py")
+		self.assertIn("coexistence.held_back(", src.split("\ndef execute():\n", 1)[1])
+
+
 if __name__ == "__main__":
 	unittest.main()
