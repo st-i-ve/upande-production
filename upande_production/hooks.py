@@ -270,9 +270,10 @@ fixtures = [
 	{"doctype": "Workflow Action Master", "filters": [["name", "in", ["Submit for Approval", "Approve", "Reject", "Reopen", "Revise", "Mark Planted", "Mark Uprooted", "Cancel Planting"]]]},
 	# Unit types (Farm, Block, Bed, Greenhouse ...) are not a fixture: a fixture is re-imported on every migrate and
 	# would reset a site's descriptions and primary flags. install.setup_unit_types makes the missing ones.
-	# The desk workspaces' launcher blocks and the desk-grid icon that opens the Production workspace.
+	# The desk workspaces' launcher blocks. The desk-grid icon that opens the Production workspace is not a fixture
+	# but the app-level file desktop_icon/production.json: every migrate deletes an app's App icons that have no
+	# such file once it has more than one (frappe.model.sync.delete_duplicate_icons; Frappe adds "Upande Production").
 	{"doctype": "Custom HTML Block", "filters": [["name", "in", ["Production Navigation", "Roses Production Navigation", "Agriculture Navigation", "Summer Flowers Navigation", "Crop Cycle Dashboard"]]]},
-	{"doctype": "Desktop Icon", "filters": [["name", "in", ["Production"]]]},
 ]
 
 # Scheduled Tasks

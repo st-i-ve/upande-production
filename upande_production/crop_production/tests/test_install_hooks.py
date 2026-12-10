@@ -65,6 +65,22 @@ class TestInstallHooks(IntegrationTestCase):
 			self.assertNotIn(client, names)
 
 
+class TestDesktopIcon(IntegrationTestCase):
+	def test_production_icon_survives_the_duplicate_clean_up(self):
+		"""Every migrate deletes an app's App icons that have no desktop_icon/<name>.json once the app has more than
+		one (frappe.model.sync.delete_duplicate_icons): Frappe adds "Upande Production" from add_to_apps_screen, so
+		"Production" has to be a file, not a fixture (fixtures run after that clean-up's check would)."""
+		from frappe.model.sync import check_if_record_exists
+
+		path = os.path.join(APP, "desktop_icon", "production.json")
+		icon = json.load(open(path))
+		self.assertEqual((icon["name"], icon["icon_type"], icon["app"]), ("Production", "App", "upande_production"))
+		self.assertEqual(icon["link_to"], "Production")
+		self.assertTrue(check_if_record_exists(type="app", path=APP, entity_type="Desktop Icon", name="Production"))
+		self.assertNotIn("Desktop Icon", [f["doctype"] for f in hooks.fixtures])
+		self.assertFalse(os.path.exists(os.path.join(APP, "fixtures", "desktop_icon.json")))
+
+
 class TestScriptCleanup(IntegrationTestCase):
 	def _client(self, name, dt="Crop Cycle", module=None):
 		frappe.get_doc({"doctype": "Client Script", "name": name, "dt": dt, "module": module, "enabled": 1,
