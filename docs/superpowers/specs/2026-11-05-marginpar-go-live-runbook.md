@@ -176,8 +176,18 @@ In the go-live window, after 1.1 to 1.5 (backup, counts, freeze):
    to custom), syncs production's JSON, customisation files and fixtures, runs the held-back patches (the old Crop
    Cycle / Crop Protocol scripts go, Field Activity -> Field Operation, flower protocol links), then the shared
    fields, workflows, protocol merge, form tours and permissions. Idempotent: a second run moves nothing.
-2. `coexistence.status()` -> `coexisting: False`, `legacy_owned: []`. Then 3.3's checks (Field Activity merged),
-   3.3b, 3.5.
+   The definitions sync runs as `bench migrate` runs it (`frappe.flags.in_migrate`, the coexistence guard in
+   place): outside a migrate Frappe refuses live's custom Links to doctypes it no longer has (Employee's Category
+   ...), which stopped the first rehearsal half-way.
+2. `coexistence.status()` -> `coexisting: False`, `legacy_owned: []`, `taken_over_on` set. Then 3.3's checks (Field
+   Activity merged), 3.3b, 3.5.
+
+   **A take-over that stops part-way** (an error after the ownership moved: the console shows "the ownership has
+   moved, a later step failed", Error Log "upande_production take-over stopped after moving the ownership",
+   `status()` has `take_over_started_on` but no `taken_over_on`): the ownership is already production's and the
+   site is no longer coexisting. Fix the cause, then run `takeover.run()` again, or `bench migrate` (after_migrate
+   `finish_if_needed` completes it: the definitions, the held-back patches, the shared fields and workflows). Every
+   step is idempotent. Do not uninstall an old app until `taken_over_on` is set.
 3. Install `upande_crop_material_planning`, then Deploy 2 (propagation `marginpar`), then migrate (3.4). The
    old propagation branch still ships Agriculture Settings: Deploy 2 must come before any further migrate, or its
    sync moves it back (the guard protects production's records from the two old apps only).

@@ -210,6 +210,13 @@ def guarded_sync_customizations_for_doctype(data, folder, filename=""):
 	return original(data, folder, filename)
 
 
+def installed() -> bool:
+	"""Is the guard in place in this process?"""
+	import frappe.modules.import_file as import_file
+
+	return bool(getattr(import_file, _MARK, False))
+
+
 def install():
 	"""Put the guard in place for this process (before_install, before_migrate). Idempotent; a no-op where neither
 	old app is installed."""

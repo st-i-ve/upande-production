@@ -185,4 +185,6 @@ def status() -> dict:
 		"legacy_owned": owned,
 		"coexisting": coexisting(),
 		"taken_over_on": frappe.db.get_default("upande_production_taken_over_on"),
+		# set without taken_over_on: a take-over stopped after moving the ownership (run it again, or migrate)
+		"take_over_started_on": frappe.db.get_default("upande_production_take_over_started_on"),
 	}

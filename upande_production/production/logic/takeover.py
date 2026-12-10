@@ -32,6 +32,8 @@ from upande_production.production.logic import coexistence
 
 DONE_KEY = "upande_production_taken_over_on"
 COEXISTED_KEY = "upande_production_coexisted"
+# Set once the ownership has moved; DONE_KEY once every step after it ran. One without the other: half-way.
+STARTED_KEY = "upande_production_take_over_started_on"
 
 
 def mark_coexisting():
@@ -59,13 +61,31 @@ def _flip_ownership() -> dict:
 
 
 def _sync_definitions():
+	"""Production's JSON, customisation files and fixtures, as `bench migrate` syncs them.
+
+	Under frappe.flags.in_migrate, as migrate runs it: Frappe checks a Link field's options against the DocTypes only
+	outside a migrate, and live carries custom Links to doctypes it no longer has (Employee's Category ...), so a
+	console or background take-over failed on Employee's customisation file. The coexistence guard
+	(coexistence_sync) is put in place for the same reason: production's files never overwrite a record another
+	installed app owns, here as in a migrate."""
 	from frappe.model.sync import sync_for
 	from frappe.modules.utils import sync_customizations
 	from frappe.utils.fixtures import sync_fixtures
 
-	sync_for(coexistence.APP)
-	sync_customizations(coexistence.APP)
-	sync_fixtures(coexistence.APP)
+	from upande_production.production.logic import coexistence_sync
+
+	guard_was_in = coexistence_sync.installed()
+	in_migrate = frappe.flags.in_migrate
+	frappe.flags.in_migrate = True
+	try:
+		coexistence_sync.install()
+		sync_for(coexistence.APP)
+		sync_customizations(coexistence.APP)
+		sync_fixtures(coexistence.APP)
+	finally:
+		frappe.flags.in_migrate = in_migrate
+		if not guard_was_in:
+			coexistence_sync.uninstall()
 
 
 def _after_sync_steps():
@@ -84,16 +104,30 @@ def _after_sync_steps():
 
 
 def run(commit: bool = True) -> dict:
-	"""Take over now (see the module). Returns what moved."""
+	"""Take over now (see the module). Returns what moved.
+
+	The ownership moves in one transaction, committed before the definitions sync (the sync commits per doctype and
+	ALTERs tables, so it cannot share a transaction with anything). From then on production owns the doctypes and
+	the site is no longer coexisting. Should a later step fail, STARTED_KEY stays set without DONE_KEY: the error
+	says so, and a second run() or the next `bench migrate` (after_migrate: finish_if_needed) finishes the take-over
+	from where the ownership already stands, every step being idempotent."""
 	report = {"legacy_apps": list(coexistence.legacy_apps()), "was_coexisting": coexistence.coexisting(),
 		"legacy_owned_before": coexistence.legacy_owned()}
 	report["ownership"] = _flip_ownership()
+	frappe.db.set_default(STARTED_KEY, frappe.utils.now())
 	frappe.db.commit()
 	coexistence.clear()
 	frappe.clear_cache()
-	_sync_definitions()
-	frappe.clear_cache()
-	_after_sync_steps()
+	try:
+		_sync_definitions()
+		frappe.clear_cache()
+		_after_sync_steps()
+	except Exception:
+		frappe.db.rollback()
+		frappe.log_error(title="upande_production take-over stopped after moving the ownership")
+		print("upande_production take-over: the ownership has moved, a later step failed (traceback below). Run "
+			"takeover.run() again, or `bench migrate`, to finish it.")
+		raise
 	coexistence.clear()
 	report["legacy_owned_after"] = coexistence.legacy_owned()
 	frappe.db.set_default(DONE_KEY, frappe.utils.now())

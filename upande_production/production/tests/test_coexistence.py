@@ -330,6 +330,46 @@ class TestTakeOver(CoexistenceCase):
 			again = takeover.run(commit=False)
 		self.assertEqual(again["legacy_owned_before"], [])
 
+	def test_definitions_sync_as_in_a_migrate(self):
+		"""Outside a migrate Frappe validates every Link's options, and live's Employee carries Links to doctypes it
+		no longer has: the take-over's sync runs under in_migrate, as migrate's own does, and restores the flag."""
+		seen = []
+		record = lambda *a, **k: seen.append(bool(frappe.flags.in_migrate))
+		before = frappe.flags.in_migrate
+		with mock.patch("frappe.model.sync.sync_for", side_effect=record), \
+				mock.patch("frappe.modules.utils.sync_customizations", side_effect=record), \
+				mock.patch("frappe.utils.fixtures.sync_fixtures", side_effect=record):
+			takeover._sync_definitions()
+		self.assertEqual(seen, [True, True, True])
+		self.assertEqual(frappe.flags.in_migrate, before)
+		with mock.patch("frappe.model.sync.sync_for", side_effect=frappe.ValidationError("boom")):
+			with self.assertRaises(frappe.ValidationError):
+				takeover._sync_definitions()
+		self.assertEqual(frappe.flags.in_migrate, before)
+		self.assertFalse(coexistence_sync.installed())  # no old app here: the guard was never put in
+
+	def test_a_take_over_that_stops_half_way_says_so_and_finishes_on_a_second_run(self):
+		self.coexist()
+		for key in (takeover.DONE_KEY, takeover.STARTED_KEY):
+			self.addCleanup(frappe.db.set_default, key, frappe.db.get_default(key))
+			frappe.db.set_default(key, None)
+		with mock.patch.object(takeover, "_sync_definitions", side_effect=frappe.ValidationError("boom")), \
+				mock.patch.object(takeover, "_after_sync_steps") as steps, \
+				mock.patch.object(frappe.db, "commit"), mock.patch.object(frappe.db, "rollback"), \
+				mock.patch.object(frappe, "log_error"):
+			with self.assertRaises(frappe.ValidationError):
+				takeover.run(commit=False)
+		steps.assert_not_called()
+		self.assertTrue(frappe.db.get_default(takeover.STARTED_KEY))
+		self.assertFalse(frappe.db.get_default(takeover.DONE_KEY))
+		self.assertFalse(coexistence.coexisting())  # the ownership moved: a migrate finishes it (finish_if_needed)
+		self.assertTrue(coexistence.status()["take_over_started_on"])
+		with mock.patch.object(takeover, "_sync_definitions"), mock.patch.object(takeover, "_after_sync_steps"), \
+				mock.patch.object(frappe.db, "commit"):
+			again = takeover.run(commit=False)
+		self.assertEqual(again["legacy_owned_before"], [])
+		self.assertTrue(frappe.db.get_default(takeover.DONE_KEY))
+
 	def test_after_sync_steps_run_the_deferred_patches(self):
 		ran = []
 		with mock.patch.object(frappe, "get_attr", side_effect=lambda p: (lambda *a, **k: ran.append(p))), \
