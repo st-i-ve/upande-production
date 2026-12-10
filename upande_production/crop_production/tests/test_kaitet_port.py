@@ -16,7 +16,7 @@ import frappe
 from frappe.model.workflow import apply_workflow
 from frappe.tests.utils import FrappeTestCase
 
-from upande_production.tests import make_warehouse
+from upande_production.tests import make_warehouse, not_coexisting
 
 YEAR, WEEK = 2035, 14
 
@@ -33,6 +33,7 @@ def _hooked_override(path):
 	return hooked
 
 
+@not_coexisting
 class TestPlanApproval(FrappeTestCase):
 	"""One workflow for every section: the plan is a greenhouse (or block) and a week, not a crop."""
 
@@ -147,6 +148,7 @@ class TestPlanApproval(FrappeTestCase):
 		self.assertIn("comment", (frappe.response.get("data") or {}).get("error", "").lower())
 
 
+@not_coexisting
 class TestHeadSizeWithoutQuality(FrappeTestCase):
 	"""Head size rules are upande_quality's; without it they read as 'not configured'."""
 
@@ -238,6 +240,7 @@ class TestOldMobilePaths(FrappeTestCase):
 			self.assertEqual(paths.getBucketStatus(), {"bucket": "from post-harvest"})
 
 
+@not_coexisting
 class TestCropTypeMap(FrappeTestCase):
 	"""A site's own crop types stay as they are and map to a section by data."""
 

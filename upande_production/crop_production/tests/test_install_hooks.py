@@ -11,10 +11,12 @@ from frappe.tests import IntegrationTestCase
 from upande_production import hooks, install
 from upande_production.patches import remove_unowned_crop_scripts as scripts_patch
 from upande_production.production.setup import shared_fields, workflows
+from upande_production.tests import not_coexisting
 
 APP = os.path.dirname(install.__file__)
 
 
+@not_coexisting
 class TestInstallHooks(IntegrationTestCase):
 	def setUp(self):
 		patcher = mock.patch.object(frappe.db, "commit")
@@ -81,6 +83,7 @@ class TestDesktopIcon(IntegrationTestCase):
 		self.assertFalse(os.path.exists(os.path.join(APP, "fixtures", "desktop_icon.json")))
 
 
+@not_coexisting
 class TestScriptCleanup(IntegrationTestCase):
 	def _client(self, name, dt="Crop Cycle", module=None):
 		frappe.get_doc({"doctype": "Client Script", "name": name, "dt": dt, "module": module, "enabled": 1,
@@ -102,6 +105,7 @@ class TestScriptCleanup(IntegrationTestCase):
 		self.assertEqual(scripts_patch.execute(), [])
 
 
+@not_coexisting
 class TestSharedFields(IntegrationTestCase):
 	def test_no_customisation_file_points_at_another_apps_doctype(self):
 		"""install-app validates every Link / Table on a customised doctype: none of ours may name a doctype

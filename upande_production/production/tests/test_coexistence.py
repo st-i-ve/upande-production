@@ -1,6 +1,9 @@
 """Coexistence with upande_agriculture / upande_summer_flowers, faked on a site that has neither (production owns
 everything there): a DocType row is put back in an old app's module and coexistence.legacy_apps() says the old app
-is installed. Every change is undone in cleanup.
+is installed. Every change is undone in cleanup. Those classes skip on a site where an old app is really installed.
+
+TestOnACoexistingSite is the other way round: read-only checks that run only where production really coexists with
+the old apps (a restored copy of live with production installed beside them); it writes nothing.
 
 bench --site <site> run-tests --app upande_production --module upande_production.production.tests.test_coexistence
 """
@@ -14,10 +17,12 @@ from frappe.tests import IntegrationTestCase
 from upande_production import install
 from upande_production.production.logic import coexistence, coexistence_classes, coexistence_hooks, coexistence_sync
 from upande_production.production.logic import takeover
+from upande_production.tests import only_coexisting, without_old_apps
 
 AG, SF = "upande_agriculture", "upande_summer_flowers"
 
 
+@without_old_apps
 class CoexistenceCase(IntegrationTestCase):
 	def setUp(self):
 		coexistence.clear()
@@ -447,3 +452,70 @@ class TestTakeOver(CoexistenceCase):
 		with mock.patch.object(takeover, "run") as run:
 			self.assertFalse(takeover.finish_if_needed())  # still coexisting: wait for the take-over
 		run.assert_not_called()
+
+
+@only_coexisting
+class TestOnACoexistingSite(IntegrationTestCase):
+	"""Read-only: what production does beside the real old apps. Nothing is written (no commit, no ALTER)."""
+
+	def setUp(self):
+		coexistence.clear()
+		self.addCleanup(coexistence.clear)
+
+	def test_the_old_apps_own_the_shared_doctypes(self):
+		status = coexistence.status()
+		self.assertTrue(status["coexisting"])
+		self.assertTrue(set(status["legacy_owned"]) & {"Crop Cycle", "Crop Protocol", "Planting Calendar"})
+		self.assertFalse(status["taken_over_on"])
+		boot = frappe._dict()
+		coexistence.boot_session(boot)
+		self.assertEqual(boot.upande_production_coexisting, 1)
+
+	def test_production_yields(self):
+		from upande_production.api import record
+
+		self.assertTrue(coexistence.held_back("a_patch"))
+		owned = coexistence.legacy_owned()
+		self.assertTrue(record.read_only(owned[0]))
+		with mock.patch.object(frappe, "get_attr") as get_attr:
+			self.assertIsNone(coexistence_hooks.crop_cycle_on_update(frappe._dict(doctype="Crop Cycle"), "on_update"))
+		get_attr.assert_not_called()
+
+	def test_production_files_left_alone_for_the_old_apps_records(self):
+		from frappe.modules.import_file import read_doc_from_file
+
+		owned = coexistence.legacy_owned()
+		dt = "Planting Calendar" if "Planting Calendar" in owned else owned[0]
+		folder = frappe.scrub(dt)
+		path = frappe.get_app_path("upande_production", "crop_production", "doctype", folder, folder + ".json")
+		if not os.path.exists(path):
+			self.skipTest(f"{dt} is not in crop_production")
+		self.assertIn(("DocType", dt), coexistence_sync._decide(path, [read_doc_from_file(path)]))
+
+	def test_old_paths_go_to_the_old_app(self):
+		from upande_production import hooks, legacy_paths
+
+		answered = 0
+		for old in hooks.LEGACY_PATHS:
+			fn = legacy_paths._loadable(old)
+			if fn is not None:
+				self.assertIs(legacy_paths.resolve(old), fn, old)
+				answered += 1
+		self.assertTrue(answered)
+
+	def test_plan_action_refused(self):
+		from types import SimpleNamespace
+
+		from upande_production.mobile import crop_production
+
+		if not coexistence.legacy_owns("Production Plan Form"):
+			self.skipTest("Production Plan Form is not the old app's here")
+		request = SimpleNamespace(get_json=lambda: {"name": "PPF-ANY", "action": "Approve"})
+		with mock.patch.object(frappe.local, "request", request, create=True), \
+				mock.patch("frappe.model.workflow.apply_workflow") as apply_workflow, \
+				mock.patch.object(frappe.db, "set_value") as set_value, mock.patch.object(frappe.db, "rollback"):
+			frappe.local.response = frappe._dict()
+			crop_production.productionPlanAction()
+		apply_workflow.assert_not_called()
+		set_value.assert_not_called()
+		self.assertIn("still belongs to the old app", frappe.local.response["data"]["error"])

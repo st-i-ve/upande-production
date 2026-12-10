@@ -5,6 +5,7 @@ from frappe.tests import IntegrationTestCase
 
 from upande_production import hooks
 from upande_production.summer_flowers import planning, protocol_math
+from upande_production.tests import not_coexisting
 
 
 class V:
@@ -78,6 +79,7 @@ class TestWiring(IntegrationTestCase):
 		self.assertEqual(hits, [])
 
 
+@not_coexisting
 class TestProtocolResaveGuard(IntegrationTestCase):
 	"""A save with no edit changes nothing; a real edit recomputes; the diff writes nothing."""
 
