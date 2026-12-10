@@ -66,7 +66,7 @@ class TestWiring(IntegrationTestCase):
 					frappe.get_attr(p)
 		for p in hooks.override_doctype_class.values():
 			frappe.get_attr(p)
-		for p in [hooks.before_migrate, *hooks.after_migrate]:
+		for p in [*hooks.before_migrate, *hooks.after_migrate]:
 			frappe.get_attr(p)
 
 	def test_no_summer_flowers_imports_remain(self):

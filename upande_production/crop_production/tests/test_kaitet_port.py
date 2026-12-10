@@ -22,7 +22,15 @@ YEAR, WEEK = 2035, 14
 
 
 def _hooked_override(path):
-	return (frappe.get_hooks("override_whitelisted_methods") or {}).get(path, [None])[-1]
+	"""The function that answers an old path: an old path production ports is hooked to its legacy_paths dispatcher,
+	which answers with hooks.LEGACY_PATHS[path] once production is not coexisting with the old app."""
+	from upande_production import hooks, legacy_paths
+
+	hooked = (frappe.get_hooks("override_whitelisted_methods") or {}).get(path, [None])[-1]
+	if hooked and hooked.startswith(legacy_paths.__name__ + "."):
+		assert hooked == f"{legacy_paths.__name__}.{legacy_paths.dispatcher_name(path)}", hooked
+		return hooks.LEGACY_PATHS[path]
+	return hooked
 
 
 class TestPlanApproval(FrappeTestCase):
