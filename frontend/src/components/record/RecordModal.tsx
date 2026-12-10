@@ -274,6 +274,11 @@ export function RecordModal({ doctype, name }: { doctype: string; name: string }
               ))}
             </div>
           )}
+          {payload?.read_only && (
+            <p className="text-[12px] text-[var(--sd-quiet)]" data-testid="record-read-only">
+              Still run by the old app on this site: change it there until production takes over.
+            </p>
+          )}
         </DialogHeader>
 
         <div className="min-h-0 overflow-y-auto px-6 py-4" data-testid="record-body">

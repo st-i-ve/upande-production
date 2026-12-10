@@ -76,6 +76,8 @@ export interface RecordPayload {
   workflow: WorkflowInfo | null;
   operations: Operation[];
   related: Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+  /** The old app (upande_agriculture / upande_summer_flowers) still runs this record: shown, never changed here. */
+  read_only?: boolean;
 }
 
 export type Result<T> = { ok: true; data: T } | { ok: false; error: string };
