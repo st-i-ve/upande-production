@@ -1,0 +1,6 @@
+import{G as p}from"../production-DrZ5JiRK.js";/**
+ * @license lucide-react v0.475.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */const c=[["path",{d:"m12 19-7-7 7-7",key:"1l729n"}],["path",{d:"M19 12H5",key:"x3x0zl"}]],h=p("ArrowLeft",c),m=["Crop groups","Crops","Properties","Settings","Sampling","Varieties","Labour & plug-ins"],S={sections:0,crops:1,properties:2,settings:3,sampling:4,varieties:5,plugins:6},b={fields:"Fields and blocks",beds:"Greenhouses or blocks with beds"};function u(n){const e=n.replace(/_/g," ");return e.charAt(0).toUpperCase()+e.slice(1)}function l(n,e){var r;return((r=n==null?void 0:n.find(s=>s.key===e))==null?void 0:r.label)??u(e)}function f(n,e){const r=Object.entries(n??{}).filter(([,t])=>!!Number(t)).map(([t])=>t);if(!(e!=null&&e.length))return r;const s=new Map(e.map((t,o)=>[t.key,o]));return r.sort((t,o)=>(s.get(t)??999)-(s.get(o)??999))}function k(n){const e=new Map(n.crops.map(t=>[t.name,t])),r=new Set,s=[];for(const t of n.sections)for(const o of t.crops){const i=e.get(o);i&&!r.has(o)&&(r.add(o),s.push(i))}return s}function w(n,e){if(!(e!=null&&e.length))return!0;const r=new Set(e.filter(s=>s.settings.length>0).map(s=>s.key));return f(n.properties).some(s=>r.has(s))}export{h as A,b as L,S,m as a,w as h,l,k as p,f as t};
