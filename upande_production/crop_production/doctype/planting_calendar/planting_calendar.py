@@ -22,6 +22,51 @@ STANDING_STATES = ("Approved", "Planted")
 # What reserves a block's date window. A draft still reserves it, otherwise two
 # overlapping plantings can both be created and only collide later at approval.
 RESERVING_STATES = ("Draft", "Pending Approval", "Approved", "Planted")
+# What never writes its allocation onto the Bed records: a draft is a proposal, a cancelled planting is history.
+SILENT_STATES = ("Draft", "Cancelled")
+
+
+def allocation_needed(status, rows, before, beds, block) -> bool:
+	"""Whether a save draws beds for this planting (pure).
+
+	Not for a cancelled planting: it holds no ground, and its rows are the record of what it held. Not when it has
+	rows and neither its bed count nor its block changed: a plain save keeps what was allocated, short or not. A
+	cancelled PLC-2026-00097 asking 116 beds with 4 allocated was redrawn to 116 rows on every save, and its
+	expected stems went up 29 times."""
+	if status == "Cancelled":
+		return False
+	if rows and before is not None and cint(before.beds) == cint(beds) and before.block == block:
+		return False
+	if not rows and not cint(beds):
+		return False
+	return True
+
+
+def merge_allocation(existing, want, free, block_beds):
+	"""(rows kept, beds added) when a planting's beds are drawn again (pure).
+
+	`existing` the allocation rows, `free` the block's beds nobody else holds (in bed order), `block_beds` every
+	bed name in the block. Rows on a bed of another block go; an uprooted row is history and always stays; the rest
+	stay in order up to `want`; free beds not already held top it up."""
+	want = cint(want)
+	rows = [r for r in existing if r.bed in block_beds]
+	uprooted = [r for r in rows if r.actual_uproot_date]
+	standing = [r for r in rows if not r.actual_uproot_date]
+	kept_standing = standing[: max(0, want - len(uprooted))]
+	kept = [r for r in rows if r in uprooted or r in kept_standing]
+	held = {r.bed for r in kept}
+	added = [b for b in free if b.name not in held][: max(0, want - len(kept))]
+	return kept, added
+
+
+def writes_beds(status) -> bool:
+	"""Whether this planting's allocation is mirrored onto the Bed records (pure)."""
+	return bool(status) and status not in SILENT_STATES
+
+
+def touches_coverage(status, before_status, block=None, before_block=None) -> bool:
+	"""Whether a save can change what stands on the block (pure): only a planting that stands, or stood."""
+	return status in STANDING_STATES or before_status in STANDING_STATES
 
 
 class PlantingCalendar(Document):
@@ -85,7 +130,7 @@ class PlantingCalendar(Document):
 				indicator="green", alert=True)
 
 	def on_trash(self):
-		self.refresh_block_coverage()
+		self.refresh_block_coverage(always=True)
 
 	# ------------------------------------------------------------------ version
 	def check_version_applies(self):
@@ -321,44 +366,46 @@ class PlantingCalendar(Document):
 		"""Attach individual beds so one can be uprooted independently.
 
 		Beds ship grouped by greenhouse, so they are drawn from the ones assigned to
-		this block. Rows already carrying an uproot date are preserved.
+		this block. Only when allocation_needed: a cancelled planting, or a plain
+		save that changed neither the bed count nor the block, keeps its rows as
+		they are. When beds are drawn the rows already allocated stay (an uprooted
+		one always), and free beds top them up.
 		"""
-		existing = {r.bed: r for r in self.bed_allocation if r.bed}
-		want = self.beds or 0
+		want = cint(self.beds)
+		per_bed = int(round((self.plants or 0) / want)) if want else 0
+		existing = [r for r in self.bed_allocation if r.bed]
 
-		if len(existing) != want:
-			free = frappe.get_all(
+		if allocation_needed(self.calendar_status, len(existing), self.get_doc_before_save(), want, self.block):
+			block_beds = frappe.get_all(
 				"Bed",
-				filters={
-					"custom_block": self.block,
-					"custom_planting_calendar": ["in", [None, "", self.name or "__new__"]],
-				},
-				fields=["name", "bed"],
+				filters={"custom_block": self.block},
+				fields=["name", "bed", "custom_planting_calendar"],
 				order_by="bed asc",
-				limit=want,
-			)
-			if len(free) < want and not existing:
+			) if self.block else []
+			mine = (None, "", self.name or "__new__")
+			free = [b for b in block_beds if b.custom_planting_calendar in mine]
+			# a block whose beds are not recorded cannot say a row is not its own: the rows stay
+			in_block = {b.name for b in block_beds} or {r.bed for r in existing}
+			kept, added = merge_allocation(existing, want, free, in_block)
+			if len(kept) + len(added) < want and not existing:
 				frappe.msgprint(
 					_("Block {0} has {1} free beds but this planting needs {2}. "
 					  "Allocate the rest manually.").format(self.block, len(free), want),
 					indicator="orange", title=_("Not enough beds"),
 				)
-			keep = [existing[b["name"]] for b in free if b["name"] in existing]
-			self.bed_allocation = []
-			per_bed = int(round((self.plants or 0) / want)) if want else 0
-			for b in free:
-				prior = existing.get(b["name"])
+			# The rows kept are the same rows: their bed, plants, state and uprooting stay as recorded.
+			self.bed_allocation = kept
+			for i, r in enumerate(self.bed_allocation, start=1):
+				r.idx = i
+			for b in added:
 				self.append("bed_allocation", {
-					"bed": b["name"], "bed_number": b["bed"], "plants": per_bed,
+					"bed": b.name, "bed_number": b.bed, "plants": per_bed,
 					# Allocated is not planted. A bed born "Planted" had the ground
 					# reporting a crop standing on it months before anything went in
 					# -- 858 bed rows here said Planted against no planting at all.
-					"bed_status": prior.bed_status if prior else self.bed_state(),
-					"actual_uproot_date": prior.actual_uproot_date if prior else None,
-					"uproot_reason": prior.uproot_reason if prior else None,
+					"bed_status": self.bed_state(),
 				})
-		else:
-			per_bed = int(round((self.plants or 0) / want)) if want else 0
+		if self.calendar_status != "Cancelled":
 			for r in self.bed_allocation:
 				if not r.plants:
 					r.plants = per_bed
@@ -450,13 +497,25 @@ class PlantingCalendar(Document):
 			self.calendar_status = self.workflow_state
 
 	# ---------------------------------------------------------------- coverage
-	def refresh_block_coverage(self):
-		if self.block and frappe.db.exists("Block", self.block):
-			refresh_coverage(self.block)
+	def refresh_block_coverage(self, always=False):
+		before = self.get_doc_before_save()
+		before_status = before.calendar_status if before else None
+		if always or touches_coverage(self.calendar_status, before_status):
+			blocks = {self.block, before.block if before else None}
+			for block in blocks:
+				if block and frappe.db.exists("Block", block):
+					refresh_coverage(block)
 		self.sync_bed_records()
 
 	def sync_bed_records(self):
-		"""Mirror allocation onto the Bed records so beds are queryable directly."""
+		"""Mirror allocation onto the Bed records so beds are queryable directly.
+
+		Not for a draft or a cancelled planting (writes_beds): a draft is a proposal
+		and a cancelled one is history, and writing either onto the beds claimed
+		them for a planting that is not going in.
+		"""
+		if not writes_beds(self.calendar_status):
+			return
 		for r in self.bed_allocation:
 			if not (r.bed and frappe.db.exists("Bed", r.bed)):
 				continue

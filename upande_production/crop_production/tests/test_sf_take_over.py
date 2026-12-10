@@ -51,3 +51,35 @@ class TestVersionWorkflowState(IntegrationTestCase):
 			"workflow_state": "Draft", "is_current": 1})
 		doc.sync_status()
 		self.assertEqual(doc.version_status, "Active")
+
+
+def _plc_97(status="Cancelled"):
+	"""PLC-2026-00097 as live holds it: 116 beds asked, 4 allocated."""
+	rows = [{"bed": f"Karen - Block 10A - Bed {n}", "bed_number": n, "plants": 569, "bed_status": "Reserved"}
+		for n in (117, 118, 119, 120)]
+	return frappe.get_doc({"doctype": "Planting Calendar", "name": "PLC-2026-00097", "block": "Karen - Block 10A",
+		"beds": 116, "plants": 66000, "calendar_status": status, "workflow_state": status, "bed_allocation": rows})
+
+
+class TestPlantingCalendarBeds(IntegrationTestCase):
+	def test_a_cancelled_planting_keeps_its_rows(self):
+		doc = _plc_97()
+		with mock.patch.object(frappe, "get_all", wraps=frappe.get_all) as get_all:
+			doc.allocate_beds()
+			self.assertFalse([c for c in get_all.call_args_list if c.args and c.args[0] == "Bed"])
+		self.assertEqual([r.bed_number for r in doc.bed_allocation], [117, 118, 119, 120])
+
+	def test_a_plain_save_keeps_a_short_allocation(self):
+		doc = _plc_97("Draft")
+		before = frappe._dict(beds=116, block="Karen - Block 10A", calendar_status="Draft")
+		with mock.patch.object(type(doc), "get_doc_before_save", return_value=before):
+			doc.allocate_beds()
+		self.assertEqual(len(doc.bed_allocation), 4)
+
+	def test_draft_and_cancelled_never_write_the_beds(self):
+		for status in ("Draft", "Cancelled"):
+			doc = _plc_97(status)
+			with mock.patch.object(frappe.db, "set_value") as set_value, \
+					mock.patch.object(type(doc), "get_doc_before_save", return_value=None):
+				doc.refresh_block_coverage()
+			set_value.assert_not_called()
