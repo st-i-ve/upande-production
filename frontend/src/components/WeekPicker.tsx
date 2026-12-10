@@ -1,5 +1,6 @@
-import { useMemo, useState } from "react";
-import { Calendar as CalendarIcon } from "lucide-react";
+import { createContext, useContext, useMemo, useState, type KeyboardEvent } from "react";
+import { DayButton, type DayButtonProps } from "react-day-picker";
+import { Calendar as CalendarIcon, ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import {
@@ -8,7 +9,9 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { cn, isoWeek, parseYmd as parseYmdMaybe, ymd } from "@/lib/utils";
-import { isoWeekOf, weekStart, type IsoWeek } from "@/lib/weeks";
+import { isoWeekOf, shiftWeek, weekStart, type IsoWeek } from "@/lib/weeks";
+import { marksByDay, statusColour, useKeyEvents, type DayMark, type KeyEventStatus } from "@/lib/key-events-api";
+import { KeyEventLegend } from "@/components/KeyEventLegend";
 
 /** parseYmd that always returns a Date (callers pass validated YYYY-MM-DD). */
 const parseYmd = (s: string): Date => parseYmdMaybe(s) ?? new Date(NaN);
@@ -26,6 +29,35 @@ export interface WeekPickerProps {
   disabled?: boolean;
   /** Hide the "Narrow to days" row: the value is always a whole Mon–Sun week. */
   wholeWeeksOnly?: boolean;
+  /** Days to colour-mark in the calendar (key events), keyed YYYY-MM-DD. */
+  marks?: Map<string, DayMark>;
+  /** The calendar moved to another month (its first day): fetch that month's marks. */
+  onMonthChange?: (month: Date) => void;
+}
+
+/** The marks reach the day buttons through context, so the DayButton component stays one stable type. */
+const MarksContext = createContext<Map<string, DayMark> | undefined>(undefined);
+
+/** A day button that carries its key-event colour, a count when there are several, and a tooltip naming them. */
+function MarkedDayButton(props: DayButtonProps) {
+  const marks = useContext(MarksContext);
+  const mark = marks?.get(ymd(props.day.date));
+  if (!mark) return <DayButton {...props} />;
+  const { children, ...rest } = props;
+  return (
+    <DayButton {...rest} title={mark.title} data-key-status={mark.status} aria-label={`${props["aria-label"] ?? ""} ${mark.count} key ${mark.count === 1 ? "activity" : "activities"}`.trim()}>
+      {children}
+      {mark.count > 1 && (
+        <span
+          data-testid="key-day-count"
+          className="pointer-events-none absolute -right-0.5 -top-0.5 min-w-[14px] rounded-full px-[3px] text-[9px] font-semibold leading-[14px] text-white tabular-nums"
+          style={{ background: statusColour(mark.status) }}
+        >
+          {mark.count}
+        </span>
+      )}
+    </DayButton>
+  );
 }
 
 const MON = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -62,8 +94,12 @@ export function WeekPicker({
   className,
   disabled,
   wholeWeeksOnly,
+  marks,
+  onMonthChange,
 }: WeekPickerProps) {
   const [open, setOpen] = useState(false);
+  // The month the calendar shows; back to the selected week's each time it opens.
+  const [month, setMonth] = useState<Date>(() => mondayOf(parseYmd(value.from || ymd(new Date()))));
   // Pending start day while building a sub-range from the chips.
   const [pendingStart, setPendingStart] = useState<string | null>(null);
 
@@ -88,6 +124,18 @@ export function WeekPicker({
   // Highlight the selected week in the calendar grid.
   const weekModifier = useMemo(() => weekDays.map((s) => parseYmd(s)), [weekDays]);
 
+  // Key-event marks: one modifier per status, so each marked cell gets its colour class.
+  const markModifiers = useMemo(() => {
+    const m: Record<`key_${KeyEventStatus}`, Date[]> = { key_actual: [], key_assumed: [], key_proposed: [] };
+    for (const [day, mark] of marks ?? []) m[`key_${mark.status}`].push(parseYmd(day));
+    return m;
+  }, [marks]);
+
+  const showMonth = (d: Date) => {
+    setMonth(d);
+    onMonthChange?.(new Date(d.getFullYear(), d.getMonth(), 1));
+  };
+
   const selectWeek = (d: Date) => {
     const mon = mondayOf(d);
     setPendingStart(null);
@@ -108,7 +156,13 @@ export function WeekPicker({
   };
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
+    <Popover
+      open={open}
+      onOpenChange={(o) => {
+        if (o) showMonth(anchorMonday);
+        setOpen(o);
+      }}
+    >
       <PopoverTrigger asChild>
         <Button
           variant="outline"
@@ -127,17 +181,26 @@ export function WeekPicker({
         </Button>
       </PopoverTrigger>
       <PopoverContent className="w-auto p-0" align="start">
-        <Calendar
-          mode="single"
-          selected={value.from ? parseYmd(value.from) : undefined}
-          onSelect={(d) => {
-            if (d) selectWeek(d);
-          }}
-          modifiers={{ week: weekModifier }}
-          modifiersClassNames={{
-            week: "bg-accent/60 text-accent-foreground rounded-none",
-          }}
-        />
+        <MarksContext.Provider value={marks}>
+          <Calendar
+            mode="single"
+            month={month}
+            onMonthChange={showMonth}
+            selected={value.from ? parseYmd(value.from) : undefined}
+            onSelect={(d) => {
+              if (d) selectWeek(d);
+            }}
+            modifiers={{ week: weekModifier, ...markModifiers }}
+            modifiersClassNames={{
+              week: "bg-accent/60 text-accent-foreground rounded-none",
+              key_actual: "key-day key-day-actual",
+              key_assumed: "key-day key-day-assumed",
+              key_proposed: "key-day key-day-proposed",
+            }}
+            components={marks ? { DayButton: MarkedDayButton } : undefined}
+          />
+        </MarksContext.Provider>
+        {marks && <KeyEventLegend className="border-t px-3 py-2" />}
         {!wholeWeeksOnly && (
         <div className="border-t p-3">
           <div className="flex items-center justify-between mb-2">
@@ -194,23 +257,71 @@ export function IsoWeekPicker({
   label = "Week",
   className,
   disabled,
+  stepper,
+  keyEvents,
 }: {
   value: IsoWeek;
   onChange: (next: IsoWeek) => void;
   label?: string;
   className?: string;
   disabled?: boolean;
+  /** Previous / next week buttons either side of the picker (arrow keys on them step too). */
+  stepper?: boolean;
+  /** Colour-mark the days with key events of this section (and farm) in the calendar. */
+  keyEvents?: { crop: string; farm?: string | null } | null;
 }) {
   const mon = weekStart(value);
   const range = { from: ymd(mon), to: ymd(addDays(mon, 6)) };
-  return (
+  // The month whose marks are fetched: the selected week's until the calendar is paged.
+  const [shown, setShown] = useState<Date | null>(null);
+  const monthOf = shown ?? new Date(mon.getFullYear(), mon.getMonth(), 1);
+  // The grid shows up to six days either side of the month (outside days).
+  const frm = keyEvents ? ymd(addDays(monthOf, -7)) : null;
+  const to = keyEvents ? ymd(addDays(new Date(monthOf.getFullYear(), monthOf.getMonth() + 1, 0), 7)) : null;
+  const events = useKeyEvents(keyEvents?.crop, keyEvents?.farm, frm, to);
+  const marks = useMemo(() => (keyEvents ? marksByDay(events) : undefined), [keyEvents, events]);
+
+  const step = (delta: number) => {
+    setShown(null);
+    onChange(shiftWeek(value, delta));
+  };
+  const onKey = (e: KeyboardEvent<HTMLButtonElement>) => {
+    if (e.key === "ArrowLeft") {
+      e.preventDefault();
+      step(-1);
+    } else if (e.key === "ArrowRight") {
+      e.preventDefault();
+      step(1);
+    }
+  };
+
+  const picker = (
     <WeekPicker
       value={range}
-      onChange={(r) => onChange(isoWeekOf(parseYmd(r.from)))}
+      onChange={(r) => {
+        setShown(null);
+        onChange(isoWeekOf(parseYmd(r.from)));
+      }}
       label={label}
       className={className}
       disabled={disabled}
       wholeWeeksOnly
+      marks={marks}
+      onMonthChange={keyEvents ? setShown : undefined}
     />
+  );
+  if (!stepper) return picker;
+  const stepClass =
+    "h-9 w-9 rounded-full border-transparent bg-card p-0 text-[var(--sd-quiet)] shadow-[var(--sd-shadow-1)] hover:bg-card hover:text-foreground hover:shadow-[var(--sd-shadow-2)]";
+  return (
+    <div role="group" aria-label={label} className="inline-flex items-center gap-1">
+      <Button type="button" variant="outline" size="icon" className={stepClass} disabled={disabled} aria-label="Previous week" title="Previous week (←)" onClick={() => step(-1)} onKeyDown={onKey}>
+        <ChevronLeft className="h-4 w-4" />
+      </Button>
+      {picker}
+      <Button type="button" variant="outline" size="icon" className={stepClass} disabled={disabled} aria-label="Next week" title="Next week (→)" onClick={() => step(1)} onKeyDown={onKey}>
+        <ChevronRight className="h-4 w-4" />
+      </Button>
+    </div>
   );
 }

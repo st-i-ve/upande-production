@@ -33,6 +33,7 @@ import { ha, qty, shortDate } from "@/lib/format";
 import { changeSummary } from "@/lib/cycle-changes";
 import { cn, matchesQuery, ymd } from "@/lib/utils";
 import { useCropScope } from "@/lib/crop-scope";
+import { useKeyEvents } from "@/lib/key-events-api";
 import { effectiveCrop, switcherShown } from "@/lib/scope-filter";
 import { UNIT, UNITS } from "@/lib/unit-words";
 
@@ -189,6 +190,16 @@ export function Cycles() {
     };
   }, [shown, units]);
 
+  // Key events for the timeline: from the earliest cycle start to two years ahead (room for the next cycles), every farm.
+  const eventRange = useMemo(() => {
+    const starts = (cycles ?? []).map((c) => c.start_date).filter((d): d is string => !!d).sort();
+    if (!starts.length) return null;
+    const ahead = new Date();
+    ahead.setFullYear(ahead.getFullYear() + 2);
+    return { frm: starts[0].slice(0, 10), to: ymd(ahead) };
+  }, [cycles]);
+  const keyEvents = useKeyEvents(crop.name, null, eventRange?.frm ?? null, eventRange?.to ?? null, cycles);
+
   const first = firstLoad(loading, !!cycles);
   // The switcher's scope is not one of the page's filters: Clear leaves it alone.
   const ownFilters = !!status || !!unit || !!q || !!variety || (!switcher && !!localCrop);
@@ -263,7 +274,7 @@ export function Cycles() {
               </CardHeading>
             </CardHeaderRow>
             <CardContent>
-              {first ? <RowsSkeleton rows={6} /> : empty ? <p className="text-[13px] text-[var(--sd-muted)]">{emptyText}</p> : <CycleGantt withCrops={withCrops} cycles={shown} accent={accent} unitLabel={UNIT} preHarvestDays={preHarvestDays} onSelect={setPicked} />}
+              {first ? <RowsSkeleton rows={6} /> : empty ? <p className="text-[13px] text-[var(--sd-muted)]">{emptyText}</p> : <CycleGantt withCrops={withCrops} cycles={shown} accent={accent} unitLabel={UNIT} preHarvestDays={preHarvestDays} onSelect={setPicked} keyEvents={keyEvents} />}
             </CardContent>
           </Card>
         </TabsContent>

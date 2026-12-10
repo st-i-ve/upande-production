@@ -3,6 +3,7 @@ import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { CycleGantt } from "@/components/cycles/CycleGantt";
 import type { Cycle } from "@/lib/api";
+import type { KeyEvent } from "@/lib/key-events-api";
 
 const cycle: Cycle = {
   name: "CY-1", title: "t", unit: "Block A", item: "Potatoes - Shangi", cycle_type: "Season", start_date: "2026-08-01",
@@ -85,5 +86,48 @@ describe("CycleGantt stage bands", () => {
   it("keeps a bounded continuous cycle and a plain open window as they were", () => {
     render(<CycleGantt cycles={[{ ...cycle, harvest_pattern: "Continuous", expected_harvest_end: "2027-01-01" }]} accent="#2a7" unitLabel="Block" />);
     expect(screen.getByTestId("gantt-band-CY-1-Harvest")).not.toHaveAttribute("data-open-ended");
+  });
+});
+
+describe("CycleGantt key events", () => {
+  const ke = (date: string, status: KeyEvent["status"], extra: Partial<KeyEvent> = {}): KeyEvent => ({
+    cycle: "CY-1", unit: "Block A", cycle_no: 1, week: 3, operation: "OP", operation_name: "Pinch", date, kind: "key", status, ...extra,
+  });
+  const events: KeyEvent[] = [
+    ke("2026-08-15", "assumed"),
+    ke("2026-09-12", "actual"),
+    ke("2026-11-14", "actual", { kind: "cutback", operation_name: "Cutback", week: 16 }),
+    ke("2026-12-05", "proposed", { cycle: null, cycle_no: 2, projected: true, from_cycle: "CY-1" }),
+    ke("2026-10-01", "actual", { cycle: "OTHER" }),
+  ];
+
+  it("draws a dashed line per event in its status colour, the cutback distinct, and the legend above", () => {
+    render(<CycleGantt cycles={[cycle]} accent="#2a7" unitLabel="Block" keyEvents={events} />);
+    expect(screen.getByTestId("key-event-legend")).toBeInTheDocument();
+    expect(screen.getByTestId("gantt-key-CY-1-0")).toHaveAttribute("data-status", "assumed");
+    expect(screen.getByTestId("gantt-key-CY-1-1")).toHaveAttribute("data-status", "actual");
+    const cut = screen.getByTestId("gantt-key-CY-1-2");
+    expect(cut).toHaveAttribute("data-kind", "cutback");
+    expect(cut).toHaveAttribute("title", expect.stringContaining("Week 16 · Cutback"));
+    expect((cut.firstElementChild as HTMLElement).style.borderLeft).toContain("3px dashed");
+    expect(cut.querySelector("svg")).not.toBeNull();
+    // Another cycle's event is not on this row.
+    expect(screen.queryByTestId("gantt-key-CY-1-3")).toBeNull();
+    expect(screen.getByTestId("gantt-key-next-CY-1-0")).toHaveAttribute("data-status", "proposed");
+    expect(screen.getByTestId("gantt-today")).toBeInTheDocument();
+  });
+
+  it("draws the expected next cycle as a dashed orange ghost bar from the cutback", () => {
+    render(<CycleGantt cycles={[cycle]} accent="#2a7" unitLabel="Block" keyEvents={events} />);
+    const ghost = screen.getByTestId("gantt-next-ghost-CY-1");
+    expect(ghost).toHaveAttribute("title", expect.stringContaining("Next cycle expected from 14 Nov"));
+    expect(ghost.style.borderColor).toBe("var(--sd-key-proposed)");
+    expect(parseFloat(ghost.style.width)).toBeGreaterThan(0);
+  });
+
+  it("shows no legend, lines or ghost without key events", () => {
+    render(<CycleGantt cycles={[cycle]} accent="#2a7" unitLabel="Block" keyEvents={[]} />);
+    expect(screen.queryByTestId("key-event-legend")).toBeNull();
+    expect(screen.queryByTestId("gantt-next-ghost-CY-1")).toBeNull();
   });
 });

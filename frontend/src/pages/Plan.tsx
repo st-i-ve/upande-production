@@ -148,6 +148,8 @@ export function Plan() {
   }, [inWm, planName, wmTick]);
 
   const usesCycles = cropUsesCycles(crop);
+  // The week picker marks the days with protocol key activities of this section on this farm.
+  const keyEventScope = useMemo(() => (usesCycles && farm ? { crop: crop.name, farm } : null), [usesCycles, crop.name, farm]);
   // Protocol steps due this week that an activity rule would stop; a failure just hides the panel.
   useEffect(() => {
     let live = true;
@@ -282,7 +284,7 @@ export function Plan() {
 
   const actions = (
     <>
-      <IsoWeekPicker value={week} onChange={setWeek} />
+      <IsoWeekPicker value={week} onChange={setWeek} stepper keyEvents={keyEventScope} />
       <FilterSelect label="Farm" value={farm} options={farmOptions} onChange={setFarm} />
       {view === "tasks" && (
         <>
