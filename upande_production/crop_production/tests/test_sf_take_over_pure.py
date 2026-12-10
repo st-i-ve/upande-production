@@ -493,3 +493,28 @@ class TestLateLinks(unittest.TestCase):
 		db.rollback.assert_called_once_with(save_point="late_links")
 		db.commit.assert_not_called()
 		self.assertEqual(log.call_count, 1)
+
+
+class TestSpreadSeasonMessage(unittest.TestCase):
+	"""Live derives neither figure; the refusal names what is missing, as the form labels it."""
+
+	def setUp(self):
+		from unittest import mock
+
+		import frappe
+
+		from upande_production.summer_flowers import crop_routes
+
+		self.enterContext(mock.patch.object(crop_routes, "_", lambda m: m))
+		self.enterContext(mock.patch.object(frappe, "bold", lambda m: m))
+		self.m = crop_routes.season_inputs_missing
+
+	def test_names_each_missing_field(self):
+		self.assertIn("Harvest weeks (picking window) and Stems per Plant, Lifetime", self.m("P", 0, 0))
+		msg = self.m("P", 6, 0)
+		self.assertIn("Stems per Plant, Lifetime", msg)
+		self.assertNotIn("Harvest weeks", msg)
+
+	def test_a_flushing_crop_is_told_where_its_harvests_come_from(self):
+		self.assertIn("Flush Schedule", self.m("P", 0, 10, "Perennial - distinct flushes"))
+		self.assertNotIn("Flush Schedule", self.m("P", 0, 10, "Perennial - continuous"))

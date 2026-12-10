@@ -567,6 +567,25 @@ def season_weights(weeks, shape):
 	return [full[int(round(i * last / (weeks - 1)))] for i in range(weeks)]
 
 
+def season_inputs_missing(protocol, weeks, life, growing_cycle=None):
+	"""Why a season cannot be spread, naming the fields as the form labels them.
+
+	Neither figure is derived, here or on live (e94af3a): both are what the protocol states. Spreading the
+	season is for a crop that cuts every week (or once); a crop with distinct flushes states its flushes in
+	the Flush Schedule, and the Harvest weeks field is not even shown for it."""
+	missing = []
+	if not weeks:
+		missing.append(_("Harvest weeks (picking window)"))
+	if not life:
+		missing.append(_("Stems per Plant, Lifetime"))
+	msg = _("{0} cannot have its season shared out until it states {1}.").format(
+		frappe.bold(protocol), _(" and ").join(frappe.bold(m) for m in missing))
+	if growing_cycle == "Perennial - distinct flushes":
+		msg += " " + _("It is set to flush distinctly, so its harvests come from its Flush Schedule "
+		               "instead; spreading a season is for a crop picked continuously or in a single flush.")
+	return msg
+
+
 @frappe.whitelist()
 def spread_season(protocol, dry_run=1, shape=None):
 	"""Allocate a continuous crop's whole life across its producing weeks.
@@ -592,8 +611,8 @@ def spread_season(protocol, dry_run=1, shape=None):
 	life = flt(doc.get("custom_sf_stated_stems_per_plant_life")) or \
 		flt(doc.get("total_stems_per_plant_life"))
 	if not weeks or not life:
-		frappe.throw(_("{0} needs productive weeks and a life yield before its season "
-		               "can be shared out.").format(frappe.bold(protocol)))
+		frappe.throw(season_inputs_missing(protocol, weeks, life, doc.get("custom_sf_growing_cycle")),
+		             title=_("Nothing to share out yet"))
 
 	weights = season_weights(weeks, shape or season_shape_for(doc))
 	total = sum(weights) or 1
