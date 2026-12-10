@@ -414,3 +414,26 @@ class TestApproveDoesNotCommit(unittest.TestCase):
 		tree = ast.parse(inspect.getsource(crop_protocol.approve))
 		calls = [ast.unparse(n.func) for n in ast.walk(tree) if isinstance(n, ast.Call)]
 		self.assertNotIn("frappe.db.commit", calls)
+
+
+class TestFormTours(unittest.TestCase):
+	def _tours(self):
+		import json
+
+		here = os.path.dirname(os.path.dirname(os.path.dirname(__file__)))
+		with open(os.path.join(here, "summer_flowers", "tour_data", "form_tour.json")) as f:
+			return json.load(f)
+
+	def test_every_tour_is_in_a_module_production_has(self):
+		here = os.path.dirname(os.path.dirname(os.path.dirname(__file__)))
+		with open(os.path.join(here, "modules.txt")) as f:
+			modules = {m.strip() for m in f if m.strip()}
+		for tour in self._tours():
+			self.assertIn(tour["module"], modules, tour["name"])
+
+	def test_no_step_points_at_a_retired_field(self):
+		retired = {"custom_sf_rooting_success_pct", "custom_sf_field_establishment_pct",
+		           "custom_sf_tc_order_loss_pct", "custom_sf_raised_from_pool"}
+		for tour in self._tours():
+			for step in tour.get("steps") or []:
+				self.assertNotIn(step.get("fieldname"), retired, tour["name"])
