@@ -3,14 +3,14 @@ import frappe
 from frappe.utils import cint, getdate, today
 
 from upande_production.mobile import access
-from upande_production.production.logic import analytics, approvals, field_crops, labour, labourers, plans, progress, rules, supervisors, task_approval, unit_groups, unit_words, work
+from upande_production.production.logic import analytics, approvals, field_crops, labour, labourers, plans, progress, rules, schedule, supervisors, task_approval, unit_groups, unit_words, work
 from upande_production.production.logic.units import unit_filter
 from upande_production.production.logic.weeks import iso_of, iso_week_bounds
 
 TASK_FIELDS = [
 	"name", "unit", "cycle", "operation", "operation_name", "planned_qty", "done_qty", "pending_qty", "uom",
 	"due_date", "supervisor", "status", "deviation", "note", "rule_status", "rule_notes", "override_reason",
-	"times_per_week", "awaiting_approval",
+	"times_per_week", "awaiting_approval", "past_planned",
 	# connected to Work Management: what WM did with the task, as last read back (read-only)
 	"wm_planner", "wm_delivery_status", "wm_delivery_message", "wm_state", "wm_fulfilled_qty", "wm_confirmed_qty",
 	"wm_person_days",
@@ -237,7 +237,7 @@ def productionGetWeekPlan():
 		if name:
 			_wm_refresh([name])
 			task_filters = unit_filter({"parent": name, "parenttype": "Production Work Plan", **task_approval.visible_filter()})
-			tasks = frappe.get_all("Work Plan Task", filters=task_filters, fields=TASK_FIELDS, order_by="due_date asc, idx asc")
+			tasks = frappe.get_all("Work Plan Task", filters=task_filters, fields=[*TASK_FIELDS, "protocol_ref"], order_by="due_date asc, idx asc")
 			if mine:
 				tasks = _only_mine(tasks, emp, crop, year, week, farm)
 			labourers.attach_operation_targets(tasks)
@@ -245,6 +245,7 @@ def productionGetWeekPlan():
 			last_log = progress.latest_by_task(name)
 			for t in tasks:
 				t["last_progress_on"] = last_log.get(t.name)
+			schedule.mark_key(tasks)
 		return {
 			"plan": name, "farm": farm or None, "crop": crop, "year": year, "week": week,
 			"week_start": str(start), "week_end": str(end), "tasks": tasks,
@@ -278,7 +279,7 @@ def productionUpdateTask():
 		frappe.db.commit()
 		task = res["task"]
 		return {
-			"status": "success", "task": {k: task.get(k) for k in TASK_FIELDS},
+			"status": "success", "task": {**{k: task.get(k) for k in TASK_FIELDS}, "is_key": schedule.is_key_ref(task.get("protocol_ref"))},
 			"entries": _task_entries(_s(data, "plan")).get(_s(data, "task"), []),
 			"work": res["work"], "approval_status": "Pending" if res["work"] else None,
 			"message": f"{task.get('operation_name') or 'Task'} marked {task.get('status')}."
@@ -641,15 +642,19 @@ def _my_blocks(crop, farm, year, week) -> dict:
 
 
 def _is_late(t) -> bool:
+	if t.get("past_planned"):  # a past week's read-only record is never late
+		return False
 	if t.deviation == "Late":
 		return True
 	return t.status in ("Open", "In Progress") and bool(t.due_date) and getdate(t.due_date) < getdate(today())
 
 
 def _counts(tasks) -> dict:
+	"""Task counts; tasks past their planned date (read only) are counted apart, never as open or late."""
 	return {
 		"tasks_total": len(tasks),
-		"tasks_open": sum(1 for t in tasks if t.status in ("Open", "In Progress")),
+		"tasks_open": sum(1 for t in tasks if t.status in ("Open", "In Progress") and not t.get("past_planned")),
+		"tasks_past_planned": sum(1 for t in tasks if t.get("past_planned")),
 		"tasks_done": sum(1 for t in tasks if t.status in ("Done", "Partly Done", "Skipped")),
 		"tasks_pending_approval": sum(1 for t in tasks if (t.pending_qty or 0) > 0),
 		"tasks_late": sum(1 for t in tasks if _is_late(t)),
@@ -700,7 +705,7 @@ def productionListWeekPlans():
 		mine, emp, message = _scope(data)
 		tasks = frappe.get_all(
 			"Work Plan Task", filters=task_filters,
-			fields=["parent", "status", "deviation", "due_date", "pending_qty", "unit", "operation", "supervisor"],
+			fields=["parent", "status", "deviation", "due_date", "pending_qty", "unit", "operation", "supervisor", "past_planned"],
 		)
 		if mine:
 			tasks = supervisors.visible_in_plans(emp, tasks, {r.name: (r.plan_year, r.plan_week) for r in rows}, crop, farm or None)
@@ -740,7 +745,7 @@ def productionGetPlanDetail():
 			"plan": name, "crop": crop, "farm": (frappe.db.get_value("Production Work Plan", name, "farm") if name else farm) or None,
 			"year": year, "week": week, "week_start": str(start), "week_end": str(end), "unit": unit or None,
 			"tasks_total": 0, "tasks_open": 0, "tasks_done": 0, "tasks_pending_approval": 0,
-			"tasks_late": 0, "blocks": [],
+			"tasks_late": 0, "tasks_past_planned": 0, "blocks": [],
 		}
 		mine, emp, message = _scope(data)
 		out.update({"mine": mine, "employee": emp, "message": message,
@@ -772,7 +777,7 @@ def productionGetPlanDetail():
 			row.update({"field_crop": t.get("field_crop"), "sub_crop": t.get("sub_crop"), "variety": t.get("variety"), "crop_label": t.get("crop_label"),
 				"supervisor_name": sup_names.get(t.supervisor), "is_late": _is_late(t),
 				"deviation": t.deviation or None, "entries": crew.get(t.name, []),
-				"from_protocol": bool(t.protocol_ref), "last_progress_on": last_log.get(t.name),
+				"from_protocol": bool(t.protocol_ref), "is_key": schedule.is_key_ref(t.protocol_ref), "last_progress_on": last_log.get(t.name),
 			})
 			labourers.attach_operation_targets([row])
 			b = blocks.setdefault(t.unit, {"unit": t.unit, "unit_name": unit_names.get(t.unit) or t.unit, "tasks": []})
@@ -848,7 +853,7 @@ def productionAddTask():
 		return {
 			"status": "success", "plan": plan.name,
 			"task": {
-				**{k: task.get(k) for k in PLAN_TASK_FIELDS}, "done_qty": task.done_qty or 0,
+				**{k: task.get(k) for k in PLAN_TASK_FIELDS}, "is_key": schedule.is_key_ref(task.protocol_ref), "done_qty": task.done_qty or 0,
 				"pending_qty": task.pending_qty or 0, "deviation": task.deviation or None,
 			},
 			"message": f"{task.operation_name or 'Task'} added to week {week}.",
@@ -884,7 +889,9 @@ def productionGeneratePlan():
 				if not crop_uses_cycles(crop) else "Nothing new to generate: every protocol step due this week is already planned.")
 		return {
 			"status": "success", "plan": plan.name, "created": created, "reason": reason, "skipped": skipped,
-			"message": f"{created} task(s) generated from protocols." if created else reason,
+			"past_week": res["past_week"],
+			"message": (f"{created} task(s) generated from protocols"
+				+ (", read only: the week is past." if res["past_week"] else ".")) if created else reason,
 		}
 
 	_run("productionGeneratePlan", go)

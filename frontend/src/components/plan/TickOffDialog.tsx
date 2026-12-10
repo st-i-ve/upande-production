@@ -20,7 +20,7 @@ import { WM_POINTER } from "@/components/WorkManagementBanner";
 import { LogProgressDialog } from "@/components/plan/LogProgressDialog";
 import { ProgressTimeline } from "@/components/plan/ProgressTimeline";
 import { TargetBadge } from "@/components/casuallabourers/TargetBadge";
-import { STATUSES, StatusPill } from "@/components/plan/badges";
+import { KeyStar, PAST_PLANNED_MESSAGE, PastPlannedBadge, STATUSES, StatusPill } from "@/components/plan/badges";
 import { recordTaskWork, type PlanTask, type CasualLabourer } from "@/lib/api";
 import { isError } from "@/lib/frappe";
 import { q as fmtQty, rowDate as shortDate } from "@/components/plan/fmt";
@@ -74,7 +74,7 @@ export function TickOffDialog({
   const [logsKey, setLogsKey] = useState(0);
   const draft = useDraftFields({
     key: `tick-off:${plan}:${task.name}`,
-    open: true,
+    open: !task.past_planned, // a read-only past task keeps no draft
     fields: { status: [status, setStatus], rows: [rows, setRows], note: [note, setNote] },
   });
 
@@ -117,11 +117,46 @@ export function TickOffDialog({
     onSaved(r.task);
   }
 
+  const title = (
+    <DialogTitle>
+      {task.is_key && <KeyStar className="mr-1.5" />}
+      {task.operation_name}
+    </DialogTitle>
+  );
+
+  // Generated for a past week: a read-only record. No status, crew, note or progress log; the server refuses them too.
+  if (task.past_planned) {
+    return (
+      <Dialog open onOpenChange={(o) => !o && onClose()}>
+        <DialogContent className="max-w-xl" aria-describedby="tick-desc">
+          <DialogHeader>
+            {title}
+            <DialogDescription id="tick-desc">
+              {task.unit} · due {shortDate(task.due_date)} · planned {fmtQty(task.planned_qty)} {uom}
+            </DialogDescription>
+          </DialogHeader>
+          <p role="note" data-testid="tick-past-note" className="flex flex-wrap items-center gap-2 rounded-[var(--sd-radius)] bg-[var(--sd-bg-soft)] px-3 py-2 text-[13px] text-[var(--sd-ink)]">
+            <PastPlannedBadge />
+            {PAST_PLANNED_MESSAGE}
+          </p>
+          {task.note && <p className="whitespace-pre-line text-[13px] text-[var(--sd-muted)]">{task.note}</p>}
+          {task.name && <ProgressTimeline plan={plan} task={task.name} refreshKey={logsKey} />}
+          <div className="flex items-center justify-between gap-3">
+            <StatusPill status={task.status} />
+            <Button variant="outline" onClick={onClose}>
+              Close
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+    );
+  }
+
   return (
     <Dialog open onOpenChange={(o) => !o && !busy && onClose()}>
       <DialogContent className="max-w-xl" aria-describedby="tick-desc">
         <DialogHeader>
-          <DialogTitle>{task.operation_name}</DialogTitle>
+          {title}
           <DialogDescription id="tick-desc">
             {task.unit} · due {shortDate(task.due_date)} · planned {fmtQty(task.planned_qty)} {uom}, done{" "}
             {fmtQty(task.done_qty)} {uom}

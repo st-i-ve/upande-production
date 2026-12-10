@@ -375,3 +375,89 @@ describe("Plan for a crop without cycles", () => {
     });
   });
 });
+
+describe("Plan: past planned date and key activities", () => {
+  const week = { plan: "PLAN-1", week_start: "2026-10-26", week_end: "2026-11-01" };
+
+  it("greys a past-planned task with a badge, no actions, and counts it apart", async () => {
+    mocked.getPlan.mockResolvedValue({
+      ...week,
+      tasks: [
+        task({ name: "T1", past_planned: 1, protocol_ref: "CY-1:r1:k", is_key: true }),
+        task({ name: "T2", operation_name: "Spraying", status: "Done", done_qty: 10 }),
+      ],
+    });
+    renderPlan(boot({ can_reschedule: true }));
+    const row = await screen.findByTestId("task-past-planned");
+    expect(within(row).getByTestId("past-planned").textContent).toBe("Past planned date");
+    expect(row.className).toMatch(/opacity-60/);
+    // the reschedule menu shows on the live task only: the past row keeps just its own (read-only) open button
+    expect(within(row).getAllByRole("button").length).toBe(1);
+    const live = screen.getByText("Spraying").closest("li") as HTMLElement;
+    expect(within(live).getAllByRole("button").length).toBeGreaterThan(1);
+    // summary: the live task is the only one counted; the past one is listed apart
+    expect(screen.getByText("100%")).toBeTruthy();
+    expect(screen.getByText(/1 of 1 tasks · 1 past planned date \(read only\)/)).toBeTruthy();
+  });
+
+  it("opens a past-planned task read only: no status, crew, note or save", async () => {
+    mocked.getPlan.mockResolvedValue({ ...week, tasks: [task({ name: "T1", past_planned: 1 })] });
+    renderPlan();
+    fireEvent.click(await screen.findByText("Pruning"));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByTestId("tick-past-note").textContent).toMatch(/past its planned date and is read only/);
+    expect(within(dialog).queryByRole("radio")).toBeNull();
+    expect(within(dialog).queryByRole("button", { name: "Save" })).toBeNull();
+    expect(within(dialog).queryByRole("button", { name: /Log progress/ })).toBeNull();
+    expect(within(dialog).queryByLabelText("Note")).toBeNull();
+  });
+
+  it("stars a key-activity task in the row and the tick-off header", async () => {
+    mocked.getPlan.mockResolvedValue({
+      ...week,
+      tasks: [
+        task({ name: "T1", protocol_ref: "CY-1:r1:k", is_key: true }),
+        task({ name: "T2", operation_name: "Spraying", protocol_ref: "CY-1:r2:0", is_key: false }),
+      ],
+    });
+    renderPlan();
+    await screen.findByText("Pruning");
+    const stars = screen.getAllByTestId("key-star");
+    expect(stars.length).toBe(1);
+    expect(stars[0].getAttribute("aria-label")).toBe("Key activity");
+    expect(stars[0].closest("li")?.textContent).toMatch(/Pruning/);
+    fireEvent.click(screen.getByText("Pruning"));
+    const dialog = await screen.findByRole("dialog");
+    expect(within(dialog).getByTestId("key-star")).toBeTruthy();
+  });
+
+  it("asks before generating a past week and says its tasks are read only", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(new Date("2026-11-04T09:00:00"));
+      mocked.getPlan.mockResolvedValue({ plan: null, week_start: "2026-11-02", week_end: "2026-11-08", tasks: [] });
+      mocked.generatePlanWeek.mockResolvedValue({ name: "PLAN-1", created: 2, skipped: [], past_week: true });
+      renderPlan();
+      await screen.findByText(/Nothing planned for/);
+      vi.setSystemTime(new Date("2026-11-20T09:00:00")); // the week on screen is now past
+      fireEvent.click(screen.getAllByRole("button", { name: /Generate from protocols/ })[0]);
+      const dialog = await screen.findByRole("dialog");
+      expect(within(dialog).getByText(/Tasks for a past week are created read-only/)).toBeTruthy();
+      expect(mocked.generatePlanWeek).not.toHaveBeenCalled();
+      fireEvent.click(within(dialog).getByRole("button", { name: "Generate read-only tasks" }));
+      await waitFor(() => expect(mocked.generatePlanWeek).toHaveBeenCalledTimes(1));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("generates the current week without asking", async () => {
+    mocked.getPlan.mockResolvedValue({ plan: null, week_start: "2026-10-26", week_end: "2026-11-01", tasks: [] });
+    mocked.generatePlanWeek.mockResolvedValue({ name: "PLAN-1", created: 0, skipped: [] });
+    renderPlan();
+    await screen.findByText(/Nothing planned for/);
+    fireEvent.click(screen.getAllByRole("button", { name: /Generate from protocols/ })[0]);
+    await waitFor(() => expect(mocked.generatePlanWeek).toHaveBeenCalledTimes(1));
+    expect(screen.queryByText(/Tasks for a past week are created read-only/)).toBeNull();
+  });
+});

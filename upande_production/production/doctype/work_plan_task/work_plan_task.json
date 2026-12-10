@@ -17,6 +17,7 @@
   "supervisor",
   "supervisor_from_plan",
   "status",
+  "past_planned",
   "started_at",
   "completed_at",
   "done_qty",
@@ -123,6 +124,15 @@
    "label": "Status",
    "options": "Open\nIn Progress\nDone\nPartly Done\nSkipped",
    "default": "Open"
+  },
+  {
+   "fieldname": "past_planned",
+   "fieldtype": "Check",
+   "label": "Past planned date",
+   "default": "0",
+   "read_only": 1,
+   "in_list_view": 1,
+   "description": "Generated for a week already past (or before the cycle's schedule-from date): a read-only record of what the protocol planned."
   },
   {
    "fieldname": "started_at",
@@ -313,7 +323,7 @@
  ],
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-12-03 12:00:00.000000",
+ "modified": "2026-12-10 12:00:00.000000",
  "modified_by": "Administrator",
  "module": "Production",
  "name": "Work Plan Task",

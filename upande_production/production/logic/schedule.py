@@ -85,10 +85,12 @@ def cultural_timing(row, cycle_no=1) -> tuple[int, int]:
 	return (later_est if exact or later_est else est), (later_occ if exact or later_occ else occ)
 
 
-def due_items(cycle_doc, protocol_doc, frm, to, harvest_start=None, picks=(), harvest_interval_weeks=None):
-	"""Every planned occurrence in [frm, to], sorted by date."""
+def due_items(cycle_doc, protocol_doc, frm, to, harvest_start=None, picks=(), harvest_interval_weeks=None,
+		backfill=False):
+	"""Every planned occurrence in [frm, to], sorted by date. `backfill` (a past week generated on purpose)
+	also plans what falls before the cycle's schedule_from."""
 	frm, to = getdate(frm), getdate(to)
-	if _g(cycle_doc, "schedule_from"):  # an existing cycle: nothing before it is planned (no overdue backlog)
+	if _g(cycle_doc, "schedule_from") and not backfill:  # an existing cycle: nothing before it is planned (no overdue backlog)
 		frm = max(frm, getdate(_g(cycle_doc, "schedule_from")))
 	start = cycle_start(cycle_doc)
 	cycle = _g(cycle_doc, "name")
@@ -167,16 +169,22 @@ def harvest_context(cycle) -> dict:
 	return {"harvest_start": hs, "picks": picks, "harvest_interval_weeks": interval}
 
 
-def due_for_cycle(cycle_doc, protocol_doc, frm, to) -> list:
-	"""due_items with the cycle's harvest context filled in from the database. A cycle with `schedule_from`
-	(an existing cycle already in production) plans nothing before that date."""
+def schedule_from(cycle_doc):
+	"""The cycle's schedule_from (from the object, else the database), or None."""
 	import frappe
 
 	name = _g(cycle_doc, "name")
-	sf = _g(cycle_doc, "schedule_from") or (frappe.db.get_value("Production Crop Cycle", name, "schedule_from") if name else None)
-	if sf:
+	return _g(cycle_doc, "schedule_from") or (frappe.db.get_value("Production Crop Cycle", name, "schedule_from") if name else None)
+
+
+def due_for_cycle(cycle_doc, protocol_doc, frm, to, backfill=False) -> list:
+	"""due_items with the cycle's harvest context filled in from the database. A cycle with `schedule_from`
+	(an existing cycle already in production) plans nothing before that date, unless `backfill` (a past week
+	the user generates on purpose; its tasks are flagged past_planned and read only)."""
+	sf = schedule_from(cycle_doc)
+	if sf and not backfill:
 		frm = max(getdate(frm), getdate(sf))
-	return due_items(cycle_doc, protocol_doc, frm, to, **harvest_context(cycle_doc))
+	return due_items(cycle_doc, protocol_doc, frm, to, backfill=backfill, **harvest_context(cycle_doc))
 
 
 def _week_key(d):
@@ -202,3 +210,15 @@ def legacy_tasks(tasks, cycle, protocol_doc) -> dict:
 
 def legacy_match(legacy, operation, due):
 	return legacy.get((operation, *_week_key(due)))
+
+
+def is_key_ref(ref) -> bool:
+	"""True for a plan task generated from a protocol key activity: its protocol_ref is `{cycle}:{row}:k`
+	(cultural rows end with their occurrence index)."""
+	return bool(ref) and str(ref).endswith(":k")
+
+
+def mark_key(rows) -> None:
+	"""Set `is_key` on plan task rows (dicts with protocol_ref) for the desk and phone payloads."""
+	for r in rows:
+		r["is_key"] = is_key_ref(r.get("protocol_ref"))

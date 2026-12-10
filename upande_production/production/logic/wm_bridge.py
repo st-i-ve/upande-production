@@ -149,6 +149,8 @@ def needs_delivery(prev, row, forced=False) -> bool:
 	A refused row goes again only once it changes."""
 	if flt(row.get("planned_qty")) <= 0 or not row.get("unit") or not row.get("operation"):
 		return False
+	if cint(row.get("past_planned")):  # past its planned date: a read-only record, never sent
+		return False
 	if is_legacy(row):
 		return False
 	if forced or row.get("wm_delivery_status") not in SETTLED:

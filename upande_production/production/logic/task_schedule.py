@@ -4,7 +4,7 @@ import frappe
 from frappe.utils import getdate
 from frappe import _
 
-from upande_production.production.logic import progress
+from upande_production.production.logic import past_tasks, progress
 from upande_production.production.logic.settings import can_reschedule, crop_allowed
 
 
@@ -77,6 +77,7 @@ def move_task(plan: str, task: str, new_date: str, override_reason: str | None =
 
 	require_reschedule()
 	doc, row = _load(plan, task)
+	past_tasks.refuse_if_past(row)
 	if iso_of(new_date) != (doc.plan_year, doc.plan_week):
 		frappe.throw(_("Pick a day in the same week; use Postpone to move it later."), frappe.ValidationError)
 	if row.status in ("Done", "Skipped"):
@@ -97,6 +98,7 @@ def postpone_task(plan: str, task: str, new_date: str, reason: str, override_rea
 	if not reason:
 		frappe.throw(_("Give a reason for postponing."), frappe.ValidationError)
 	doc, row = _load(plan, task)
+	past_tasks.refuse_if_past(row)
 	if row.status in ("Done", "Skipped"):
 		frappe.throw(_("A {0} task cannot be postponed.").format(row.status), frappe.ValidationError)
 	if not row.due_date or getdate(new_date) <= getdate(row.due_date):

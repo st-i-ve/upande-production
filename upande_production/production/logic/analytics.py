@@ -437,6 +437,8 @@ def _step_status(task, due, today_d):
 	"""Status of one protocol step occurrence. `task` is the plan task row or None."""
 	if not task:
 		return "not_planned"
+	if task.get("past_planned"):
+		return "past_planned"  # generated for a past week: a read-only record, never late or missed
 	if task.status == "Skipped":
 		return "skipped"
 	if task.status in ("Done", "Partly Done") and float(task.pending_qty or 0) > 0:
@@ -450,7 +452,7 @@ def _step_status(task, due, today_d):
 	return "late" if due < today_d else "open"
 
 
-CHECK_KEYS = ("done", "partial", "late", "skipped", "pending_approval", "open", "not_planned")
+CHECK_KEYS = ("done", "partial", "late", "skipped", "pending_approval", "open", "not_planned", "past_planned")
 
 
 def protocol_check(crop, year, week, unit=None):
@@ -482,7 +484,7 @@ def protocol_check(crop, year, week, unit=None):
 			filters={"parenttype": "Production Work Plan", "cycle": ("in", [c.name for c in cycles]),
 				"protocol_ref": ("is", "set")},
 			fields=["name", "parent", "protocol_ref", "status", "deviation", "planned_qty", "done_qty",
-				"pending_qty", "uom", "due_date", "cycle", "operation"],
+				"pending_qty", "uom", "due_date", "cycle", "operation", "past_planned"],
 		)
 	}
 	op_names = dict(frappe.get_all("Field Operation", filters={"crop": crop},

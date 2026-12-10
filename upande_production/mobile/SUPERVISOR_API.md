@@ -511,6 +511,7 @@ Step `status`:
 | `pending_approval` | ticked off, crew entries still await the manager |
 | `open` | planned, not done, not yet due |
 | `not_planned` | due this week but never put on a plan (`plan` / `task` are `null`; `planned_qty` is the protocol's) |
+| `past_planned` | generated for a week already past: a read-only record, never late or missed |
 
 `totals` counts steps per status and gives `planned_qty_by_uom` / `done_qty_by_uom` (never summed across
 units of measure). Each block also has its own `counts`. A step is matched to its plan task by `protocol_ref`
@@ -946,3 +947,17 @@ server attaches each file to the log (private, uploaded by the caller, not attac
 |---|---|---|
 | `productionLogProgress` | `plan`, `task` (row name), `notes`, `qty` (>= 0), `log_date` (default today, not future), `files` (list of file URLs); at least one of notes, qty, files | `{"status":"success","message","log":{name, plan, task, unit, operation, crop, log_date, logged_at, logged_by, logged_by_name, qty, uom, notes, attachments:[{file_url, file_name, is_image}]}}` |
 | `productionListProgress` | `plan`, `task` | `{"status":"success","logs":[log, ...]}` newest first |
+
+## Tasks past their planned date (read only)
+
+`productionGeneratePlan` (and the desk's Generate from protocols) also works for a week already past (its last day
+before today): it plans that week's protocol steps, including those before a transferred cycle's `schedule_from`.
+Those tasks carry `past_planned: 1` on every task row (`productionGetWeekPlan`, `productionGetPlanDetail`,
+`productionUpdateTask`'s `task`) and are a read-only record: `productionUpdateTask`, `productionLogProgress` and
+crew entries on them return `{"error": "This task is past its planned date and is read only."}`. Show them greyed
+with a "Past planned date" label and no tick-off. The response of `productionGeneratePlan` carries `past_week`
+(true for such a week). Counts add `tasks_past_planned`; past-planned tasks are never in `tasks_open` or `tasks_late`.
+A current or future week plans as before (nothing before `schedule_from`).
+
+Task rows also carry `is_key` (true for a task from a protocol key activity: its `protocol_ref` ends `:k`), for a
+star before the operation name.

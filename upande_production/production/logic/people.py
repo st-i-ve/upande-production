@@ -77,7 +77,7 @@ def _plan_tasks(crop, frm, to):
 		return [], {}
 	by_plan = {p.name: (p.plan_year, p.plan_week) for p in plans}
 	filters = unit_filter({"parent": ("in", list(by_plan)), "parenttype": "Production Work Plan",
-		"due_date": ("between", [frm, to]), **task_approval.visible_filter()})
+		"due_date": ("between", [frm, to]), "past_planned": 0, **task_approval.visible_filter()})  # past-week records are nobody's work
 	tasks = frappe.get_all("Work Plan Task", filters=filters, parent_doctype="Production Work Plan",
 		fields=["name", "parent", "unit", "operation", "supervisor", "status", "deviation", "due_date", "completed_at",
 			"postpone_count"])
