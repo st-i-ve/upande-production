@@ -83,3 +83,32 @@ class TestPlantingCalendarBeds(IntegrationTestCase):
 					mock.patch.object(type(doc), "get_doc_before_save", return_value=None):
 				doc.refresh_block_coverage()
 			set_value.assert_not_called()
+
+
+class TestCycleNoOpSave(IntegrationTestCase):
+	def _cycle(self, **extra):
+		fields = {"doctype": "Crop Cycle", "name": "CC-Bondet - Block 10A1-2025W39", "custom_cycle_scope": "Block",
+			"custom_block": "Kariki Nanyuki - Block 10A1", "variety": "3359", "custom_beds_planted": 35,
+			"custom_live_plant_count": 28000, "custom_planting_date": "2025-09-24",
+			"planned_uprooting_date": "2027-03-24", "custom_planned_uproot_date": "2027-02-10",
+			"custom_uproot_approved_by": "dev@upande.com", "custom_uproot_deviation_days": 42,
+			"custom_uproot_deviation_reason": "Date as recorded on the farm's block register."}
+		fields.update(extra)
+		return frappe.get_doc(fields)
+
+	def test_a_plain_save_leaves_the_block_ledger(self):
+		doc = self._cycle()
+		before = self._cycle()
+		with mock.patch.object(type(doc), "get_doc_before_save", return_value=before), \
+				mock.patch.object(type(doc), "write_block_ledger") as write:
+			doc.on_update()
+		write.assert_not_called()
+		with mock.patch.object(type(doc), "get_doc_before_save", return_value=self._cycle(custom_beds_planted=30)), \
+				mock.patch.object(type(doc), "write_block_ledger") as write:
+			doc.on_update()
+		write.assert_called_once()
+
+	def test_signed_off_farm_date_keeps_its_deviation(self):
+		doc = self._cycle()
+		doc.check_uproot_deviation()
+		self.assertEqual(doc.custom_uproot_deviation_days, 42)

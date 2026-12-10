@@ -33,6 +33,77 @@ from upande_production.summer_flowers.planning import iso_year_week
 
 ENDED_STATES = ("Ended",)
 
+# What the block's bed ledger row for a cycle is written from. A save that changes none of them leaves the
+# block alone: rewriting it on every save moved the cycle's range to the end of the ledger and rebuilt the
+# block's beds and varieties (655 of 761 live cycles on a plain save).
+LEDGER_FIELDS = (
+	"custom_cycle_scope", "custom_block", "custom_beds_planted", "variety", "custom_sf_variety", "crop_protocol",
+	"custom_planting_date", "planting_date", "custom_live_plant_count", "custom_area_planted_sqm",
+	"custom_planting_density_per_sqm", "custom_crop_protocol_version", "custom_sf_cycle_status",
+	"custom_actual_uproot_date", "custom_planned_uproot_date",
+)
+
+
+def _date(value):
+	return getdate(value) if value else None
+
+
+def ledger_changed(now, before) -> bool:
+	"""Whether a save changed what the block's bed ledger says about this cycle (pure; dict-likes)."""
+	if before is None:
+		return True
+	def norm(v):
+		if v in (None, "", 0, 0.0):
+			return None
+		if isinstance(v, (int, float)):
+			return round(float(v), 6)
+		return str(v)
+
+	return any(norm(now.get(f)) != norm(before.get(f)) for f in LEDGER_FIELDS)
+
+
+def ledger_row_matches(row, want) -> bool:
+	"""Whether the block's row for this cycle already says what would be written (pure)."""
+	close = lambda a, b: abs(flt(a) - flt(b)) < 1e-4  # noqa: E731
+	return (cint(row.to_bed) - cint(row.from_bed) + 1 == cint(want["beds"])
+		and (row.variety or "") == (want["variety"] or "")
+		and _date(row.planting_date) == _date(want["planting_date"])
+		and close(row.bed_length, want["bed_length"]) and close(row.bed_width, want["bed_width"])
+		and close(row.plants_per_sqm, want["plants_per_sqm"]))
+
+
+def stated_uproot(actual, stated, approved_by):
+	"""The farm's own uprooting date (planned_uprooting_date, from its block register) where it governs: no
+	uprooting has happened and the deviation from the protocol's date was signed off (pure)."""
+	if actual or not stated or not approved_by:
+		return None
+	return getdate(stated)
+
+
+def uproot_deviation_days(actual, stated, planned, approved_by):
+	"""Days between when the crop comes out and the protocol's planned date (pure).
+
+	An actual uprooting measures from itself. Before one, a signed-off farm date is the deviation live
+	recorded (159 cycles: block register 2027-03-24 against the protocol's 2027-02-10, 42 days, approved);
+	clearing it on every save lost the sign-off's subject. Without either, none. None when an actual
+	uprooting has no planned date to measure from (the stored figure stays)."""
+	if actual:
+		return (getdate(actual) - getdate(planned)).days if planned else None
+	stated = stated_uproot(actual, stated, approved_by)
+	if stated and planned:
+		return (stated - getdate(planned)).days
+	return 0
+
+
+def uproot_end(actual, stated, planned, approved_by):
+	"""The day the crop's flushes stop: the actual uprooting, a signed-off farm date, the protocol's (pure).
+
+	Live's schedules end on the signed-off farm date: 19 cycles grew a flush on a plain save when the
+	protocol's later date was used instead."""
+	if actual:
+		return getdate(actual)
+	return stated_uproot(actual, stated, approved_by) or _date(planned)
+
 
 def _has_role(roles=None):
 	# Who counts is set in Summer Flower Settings, not here.
@@ -444,7 +515,28 @@ class SummerFlowerCropCycle(CropCycle):
 			# A bulk reload saves hundreds of cycles onto the same block; each
 			# save would rewrite the block's whole bed ledger. The caller sets
 			# this flag and rebuilds the block once at the end instead.
-			self.write_block_ledger()
+			# And only when the save changed what the ledger is written from: a
+			# plain save leaves the block as it stands (ledger_changed).
+			before = self.get_doc_before_save()
+			if self.flags.get("rewrite_block_ledger") or ledger_changed(self, before):
+				old_block = before.get("custom_block") if before else None
+				if old_block and old_block != self.get("custom_block"):
+					self.drop_from_block(old_block)
+				self.write_block_ledger()
+
+	def drop_from_block(self, block_name):
+		"""Take this cycle's row off a block it no longer stands on."""
+		try:
+			block = frappe.get_doc("Block", block_name)
+		except frappe.DoesNotExistError:
+			return
+		if not block.meta.has_field("bed_range"):
+			return
+		rows = [r for r in (block.get("bed_range") or []) if (r.crop_cycle or "") != self.name]
+		if len(rows) != len(block.get("bed_range") or []):
+			block.set("bed_range", rows)
+			block.flags.ignore_permissions = True
+			block.save()
 
 	def _per_bed_area(self, block):
 		"""How big one bed on this block is, in m2.
@@ -575,13 +667,29 @@ class SummerFlowerCropCycle(CropCycle):
 			flt(frappe.db.get_value("Crop Protocol Version",
 			                        self.get("custom_crop_protocol_version"),
 			                        "plants_per_sqm_net"))
+		want = {"beds": beds, "variety": variety,
+		        "planting_date": self.get("custom_planting_date") or self.planting_date,
+		        "bed_length": length, "bed_width": width, "plants_per_sqm": density}
+		mine = [r for r in (block.get("bed_range") or []) if (r.crop_cycle or "") == self.name]
+		if len(mine) == 1 and ledger_row_matches(mine[0], want):
+			return            # the block already says this: nothing to write
+		if len(mine) == 1 and cint(mine[0].to_bed) - cint(mine[0].from_bed) + 1 == beds:
+			# The same beds: the row stays where it is on the ledger, its figures follow the cycle.
+			row = mine[0]
+			row.update({"variety": variety, "planting_date": want["planting_date"], "bed_length": length,
+			            "bed_width": width, "plants_per_sqm": density})
+			if row.meta.has_field("crop_protocol"):
+				row.crop_protocol = self.get("crop_protocol")
+			block.flags.ignore_permissions = True
+			block.save()
+			return
 		taken = max([cint(r.to_bed) for r in rows] or [0])
 		block.set("bed_range", rows)
 		block.append("bed_range", {
 			"from_bed": taken + 1, "to_bed": taken + beds,
 			"variety": variety,
 			"crop_protocol": self.get("crop_protocol"),
-			"planting_date": self.get("custom_planting_date") or self.planting_date,
+			"planting_date": want["planting_date"],
 			"bed_length": length,
 			"bed_width": width,
 			"plants_per_sqm": density,
@@ -631,7 +739,10 @@ class SummerFlowerCropCycle(CropCycle):
 	def check_uproot_deviation(self):
 		"""An uproot off the planned date needs Farm Manager sign-off and a reason."""
 		if not self.get("custom_actual_uproot_date"):
-			self.custom_uproot_deviation_days = 0
+			# Nothing uprooted yet: a signed-off farm date keeps its deviation, anything else is none.
+			self.custom_uproot_deviation_days = uproot_deviation_days(
+				None, self.get("planned_uprooting_date"), self.get("custom_planned_uproot_date"),
+				self.get("custom_uproot_approved_by"))
 			return
 		if not self.get("custom_planned_uproot_date"):
 			return
@@ -692,9 +803,8 @@ class SummerFlowerCropCycle(CropCycle):
 		}
 		anchor = getattr(self, "_pinch_anchor", None) or getdate(
 			self.custom_planned_pinch_date or self.custom_planting_date)
-		end = getdate(self.custom_actual_uproot_date or self.custom_planned_uproot_date) \
-			if (self.get("custom_actual_uproot_date")
-			    or self.get("custom_planned_uproot_date")) else None
+		end = uproot_end(self.get("custom_actual_uproot_date"), self.get("planned_uprooting_date"),
+		                 self.get("custom_planned_uproot_date"), self.get("custom_uproot_approved_by"))
 		plants = cint(self.custom_live_plant_count)
 		# Two figures, because they answer two questions. What comes off the
 		# plant is what the pickers cut and what the harvest is counted against;

@@ -26,6 +26,12 @@ RESERVING_STATES = ("Draft", "Pending Approval", "Approved", "Planted")
 SILENT_STATES = ("Draft", "Cancelled")
 
 
+def pinch_date_for(planted, weeks_to_pinch):
+	"""A crop with no pinch has no pinch date (pure). Zero weeks used to print the planting date in the Pinch
+	column of every unpinched variety; live leaves it empty, and 80 of its calendars hold none."""
+	return add_days(planted, 7 * cint(weeks_to_pinch)) if cint(weeks_to_pinch) else None
+
+
 def allocation_needed(status, rows, before, beds, block) -> bool:
 	"""Whether a save draws beds for this planting (pure).
 
@@ -206,7 +212,11 @@ class PlantingCalendar(Document):
 			         "{:,}".format(derived)),
 				indicator="orange", title=_("Plants per bed disagree"))
 		self.net_area_sqm = (self.beds or 0) * (v.sqm_net_per_bed or 0)
-		self.net_area_ha = ((self.beds or 0) * (v.sqm_net_per_bed or 0)) / 10_000
+		# Off the density where the protocol states one (live's planting_area_ha), so a
+		# crop with no bed size recorded still reports the ground it stands on.
+		from upande_production.summer_flowers.protocol_math import planting_area_ha
+
+		self.net_area_ha = planting_area_ha(v, cint(self.plants), cint(self.beds))
 
 	def effective_planting_date(self):
 		"""The date everything downstream is counted from.
@@ -233,7 +243,7 @@ class PlantingCalendar(Document):
 			(getdate(self.actual_planting_date) - getdate(self.planting_date)).days
 			if (self.actual_planting_date and self.planting_date) else 0)
 		self.sticking_date = add_days(planted, -7 * (v.sticking_to_planting_weeks or 0))
-		self.pinch_date = add_days(planted, 7 * (v.weeks_to_pinch or 0))
+		self.pinch_date = pinch_date_for(planted, v.weeks_to_pinch)
 		self.planned_uproot_date = add_days(planted, 7 * (v.total_weeks_in_ground or 0))
 		# Planted is a fact about the ground, not a step someone remembers to take.
 		if self.actual_planting_date and self.calendar_status == "Approved":

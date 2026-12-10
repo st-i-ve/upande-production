@@ -38,6 +38,17 @@ def bed_sqm(v):
 	return fallback if fallback >= MIN_CREDIBLE_BED_SQM else 0.0
 
 
+def planting_area_ha(v, plants=0, beds=0):
+	"""The ground a planting stands on (live upande_summer_flowers' planting_area_ha).
+
+	Off the density first -- that is what the protocol actually measures, and it answers for every crop. Bed
+	geometry is the fallback: a protocol with no stated bed size reported every planting as 0.0000 ha."""
+	per_sqm = flt(getattr(v, "plants_per_sqm_net", 0))
+	if plants and per_sqm > 0:
+		return flt(plants) / per_sqm / 10000.0
+	return flt(beds) * bed_sqm(v) / 10000.0
+
+
 
 def plants_per_bed_for(v):
 	"""How many plants a bed holds, worked out if it was not stored.

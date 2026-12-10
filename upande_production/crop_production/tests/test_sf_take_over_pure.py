@@ -103,5 +103,73 @@ class TestBedAllocation(unittest.TestCase):
 		self.assertTrue(self.pc.touches_coverage("Approved", "Approved", "B", "A"))
 
 
+class V:
+	def __init__(self, **kw):
+		self.__dict__.update(kw)
+
+
+class TestNoOpSave(unittest.TestCase):
+	"""A save with no input change leaves the stored record as it was (live's figures)."""
+
+	def test_planting_area_off_the_density(self):
+		from upande_production.summer_flowers.protocol_math import planting_area_ha
+
+		# PLC-2026-00193: 7,600 plants at 8 a m2, no bed size: live holds 0.095 ha
+		self.assertAlmostEqual(planting_area_ha(V(plants_per_sqm_net=8, sqm_net_per_bed=0), 7600, 1), 0.095)
+		self.assertAlmostEqual(planting_area_ha(V(plants_per_sqm_net=0, sqm_net_per_bed=50), 0, 4), 0.02)
+		self.assertEqual(planting_area_ha(V(), 0, 0), 0)
+
+	def test_no_pinch_no_pinch_date(self):
+		import datetime
+
+		from upande_production.crop_production.doctype.planting_calendar.planting_calendar import pinch_date_for
+
+		planted = datetime.date(2026, 11, 30)
+		self.assertIsNone(pinch_date_for(planted, 0))
+		self.assertIsNone(pinch_date_for(planted, None))
+		self.assertEqual(str(pinch_date_for(planted, 2)), "2026-12-14")
+
+	def test_uproot_deviation_keeps_an_approved_farm_date(self):
+		from upande_production.summer_flowers.crop_cycle import uproot_deviation_days, uproot_end
+
+		# CC-Bondet - Block 10A1-2025W39: the block register says 2027-03-24, the protocol 2027-02-10,
+		# signed off: 42 days, kept on a plain save
+		self.assertEqual(uproot_deviation_days(None, "2027-03-24", "2027-02-10", "dev@upande.com"), 42)
+		# not signed off: the farm's date is a note, not a deviation (575 live cycles hold 0)
+		self.assertEqual(uproot_deviation_days(None, "2027-03-24", "2027-02-10", None), 0)
+		self.assertEqual(uproot_deviation_days(None, None, "2027-02-10", "x"), 0)
+		self.assertEqual(uproot_deviation_days("2027-02-20", "2027-03-24", "2027-02-10", "x"), 10)
+		self.assertIsNone(uproot_deviation_days("2027-02-20", None, None, None))
+		# the flush schedule ends where the crop comes out: the actual, the signed-off farm date, the protocol's
+		self.assertEqual(str(uproot_end("2027-01-01", "2027-05-22", "2027-07-15", "x")), "2027-01-01")
+		self.assertEqual(str(uproot_end(None, "2027-05-22", "2027-07-15", "x")), "2027-05-22")
+		self.assertEqual(str(uproot_end(None, "2027-05-22", "2027-07-15", None)), "2027-07-15")
+		self.assertIsNone(uproot_end(None, None, None, None))
+
+	def test_block_ledger_written_only_when_its_inputs_change(self):
+		from upande_production.summer_flowers.crop_cycle import ledger_changed
+
+		now = {"custom_block": "B", "custom_beds_planted": 3, "variety": "V", "custom_live_plant_count": 10}
+		self.assertTrue(ledger_changed(now, None))
+		self.assertFalse(ledger_changed(now, dict(now)))
+		self.assertTrue(ledger_changed(now, dict(now, custom_beds_planted=4)))
+		self.assertTrue(ledger_changed(now, dict(now, custom_block="A")))
+		self.assertTrue(ledger_changed(dict(now, custom_actual_uproot_date="2026-01-01"), now))
+		# what the save recomputes from the dates is not an input: the age does not move the ledger
+		self.assertFalse(ledger_changed(dict(now, custom_plant_age_weeks=63), dict(now, custom_plant_age_weeks=57)))
+
+	def test_block_row_kept_when_it_already_says_the_same(self):
+		from upande_production.summer_flowers.crop_cycle import ledger_row_matches
+
+		row = _Row(from_bed=1, to_bed=24, variety="110252", planting_date="2024-09-10", bed_length=6.4714,
+			bed_width=6.4714, plants_per_sqm=16.00039797, crop_cycle="CC-2026-0013")
+		want = {"beds": 24, "variety": "110252", "planting_date": "2024-09-10", "bed_length": 6.4714,
+			"bed_width": 6.4714, "plants_per_sqm": 16082 / 1005.1}
+		self.assertTrue(ledger_row_matches(row, want))
+		self.assertFalse(ledger_row_matches(row, dict(want, beds=25)))
+		self.assertFalse(ledger_row_matches(row, dict(want, variety="1")))
+		self.assertFalse(ledger_row_matches(row, dict(want, plants_per_sqm=12)))
+
+
 if __name__ == "__main__":
 	unittest.main()
