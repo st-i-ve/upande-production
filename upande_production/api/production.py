@@ -336,6 +336,34 @@ def cycle_flags(crop):
 	return {"rows": cycle_chain.flag_rows(crop) if _can_see_flags() else []}
 
 
+@frappe.whitelist(methods=["POST"])
+@run
+def cycle_key_events(crop, farm=None, frm=None, to=None):
+	"""Protocol key activities of the section's cycles between two dates, with the projected next cycles' (see
+	production/logic/key_events.py): {"events": [{cycle, unit, cycle_no, week, operation, operation_name, date, kind:
+	key|cutback, status: actual|assumed|proposed, row, task_status, projected, from_cycle}]}."""
+	from upande_production.production.logic import key_events
+	from upande_production.production.logic.settings import crop_allowed
+
+	_need("Production Crop Cycle")
+	if not crop_allowed(crop):
+		frappe.throw(_("You are not permitted to see this crop."), frappe.PermissionError)
+	return {"events": key_events.crop_events(crop, _farm(farm), frm or None, to or None)}
+
+
+@frappe.whitelist(methods=["POST"])
+@run
+def cycle_outlook(cycle):
+	"""Where a cycle is, what is next and when the next cycle starts (the cycle dialog): key_events.outlook."""
+	from upande_production.production.logic import key_events
+	from upande_production.production.logic.settings import crop_allowed
+
+	_need("Production Crop Cycle")
+	if not crop_allowed(frappe.db.get_value("Production Crop Cycle", cycle, "crop")):
+		frappe.throw(_("You are not permitted to see this crop."), frappe.PermissionError)
+	return key_events.outlook(cycle)
+
+
 def _stage_bands(c):
 	"""The variety's stages with real dates (actuals applied) for the Gantt; [] without a variety."""
 	if not c.get("variety"):
