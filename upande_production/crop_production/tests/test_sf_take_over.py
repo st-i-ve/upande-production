@@ -183,3 +183,17 @@ class TestCycleDetailWithoutVersion(IntegrationTestCase):
 			out = operations_api.crop_cycle_detail(name)
 		self.assertEqual(out["cycle"], name)
 		self.assertEqual(out["protocol_is_current"], 0)
+
+
+class TestAmendment(IntegrationTestCase):
+	def test_amending_an_older_active_version_takes_the_next_free_number(self):
+		v = frappe.get_all("Crop Protocol Version", filters={"version_status": "Active"},
+			fields=["name", "crop_protocol", "variety", "farm", "version"], limit=1)
+		if not v:
+			self.skipTest("no Active version on this site")
+		v = v[0]
+		top = frappe.db.sql("""select max(version) from `tabCrop Protocol Version`
+			where crop_protocol = %s or (variety = %s and farm = %s)""",
+			(v.crop_protocol or "", v.variety, v.farm))[0][0]
+		name = frappe.get_doc("Crop Protocol Version", v.name).create_amendment(change_reason="test")
+		self.assertEqual(frappe.db.get_value("Crop Protocol Version", name, "version"), int(top) + 1)

@@ -377,3 +377,28 @@ class TestCyclesWithoutForecast(unittest.TestCase):
 	def test_no_backfill_patch(self):
 		# live leaves them unforecast; inventing a schedule would put stems in the plan nobody approved.
 		self.assertFalse(any("backfill_flush" in p for p in install.INSTALL_PATCHES))
+
+
+class TestAmendmentNumbering(unittest.TestCase):
+	def test_next_number_is_past_every_version(self):
+		from unittest import mock
+
+		import frappe
+
+		from upande_production.crop_production.doctype.crop_protocol_version import crop_protocol_version as m
+
+		db = mock.MagicMock()
+		db.sql.return_value = [[2]]
+		with mock.patch.object(frappe, "db", db):
+			self.assertEqual(m.next_version_no("P", "V", "F", 1), 3)   # amending v1 with v2 standing
+			db.sql.return_value = [[0]]
+			self.assertEqual(m.next_version_no("P", "V", "F", 4), 5)   # never below its own + 1
+
+	def test_effective_from_clears_a_forward_dated_version(self):
+		from upande_production.crop_production.doctype.crop_protocol_version.crop_protocol_version import (
+			amendment_effective_from)
+
+		self.assertEqual(str(amendment_effective_from("2026-12-10", None)), "2026-12-11")
+		self.assertEqual(str(amendment_effective_from("2026-12-10", "2026-12-01")), "2026-12-11")
+		self.assertEqual(str(amendment_effective_from("2026-12-10", "2026-12-13")), "2026-12-14")
+		self.assertEqual(str(amendment_effective_from("2026-12-10", "2026-12-11")), "2026-12-12")

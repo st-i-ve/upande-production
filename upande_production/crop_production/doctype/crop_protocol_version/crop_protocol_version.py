@@ -54,6 +54,25 @@ def status_from_workflow(version_status, workflow_state):
 	return version_status
 
 
+def next_version_no(crop_protocol, variety, farm, current=0):
+	"""One past the highest version over the same scope the protocol numbers in (crop_protocol.approve)."""
+	last = frappe.db.sql("""select ifnull(max(version), 0) from `tabCrop Protocol Version`
+		where crop_protocol = %s or (variety = %s and farm = %s)""",
+		(crop_protocol or "", variety or "", farm or ""))[0][0]
+	return max(cint(last), cint(current)) + 1
+
+
+def amendment_effective_from(today, amended_from):
+	"""Tomorrow, or the day after the amended version takes effect if that is later.
+
+	A version can be dated ahead, and the amendment must start after it (check_effective_from), so the
+	default of tomorrow was refused for every amendment of a forward-dated version."""
+	start = add_days(getdate(today), 1)
+	if amended_from and getdate(amended_from) >= start:
+		start = add_days(getdate(amended_from), 1)
+	return start
+
+
 class CropProtocolVersion(Document):
 	def guard_snapshot_only(self):
 		"""A version is written by approving a Crop Protocol, and by nothing else.
@@ -816,7 +835,10 @@ class CropProtocolVersion(Document):
 			frappe.throw(_("A change reason is required to amend a protocol version."))
 
 		new = frappe.copy_doc(self)
-		new.version = (self.version or 0) + 1
+		# The next number over every version of this crop at this farm, not this
+		# one's own + 1: amending v1 after v2 exists named a second v2 and the
+		# insert failed on the duplicate (110402-Carzan St-v2).
+		new.version = next_version_no(self.crop_protocol, self.variety, self.farm, self.version)
 		new.version_status = "Draft"
 		new.workflow_state = "Draft"
 		new.supersedes = self.name
@@ -826,7 +848,8 @@ class CropProtocolVersion(Document):
 		new.approved_by = None
 		new.approved_on = None
 		new.change_reason = change_reason
-		new.effective_from = effective_from or add_days(getdate(nowdate()), 1)
+		new.effective_from = effective_from or amendment_effective_from(
+			nowdate(), self.effective_from)
 		new.insert()
 		return new.name
 
