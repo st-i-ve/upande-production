@@ -63,6 +63,9 @@ def validate_tables(doc) -> None:
 		if types.get(_row(r, "operation")) == "Capital":
 			err(_("Key activities row {0}: {1} is a Capital activity").format(i, _row(r, "operation")))
 
+	if doc.get("version_status") in (None, "", "Draft"):  # versions already approved show it in the rule check
+		_check_cutback(key, err)
+
 	for i, r in enumerate(cultural, 1):
 		interval = cint(_row(r, "interval_weeks"))
 		if _row(r, "schedule") == "Interval" and interval < 1:
@@ -84,6 +87,21 @@ def validate_tables(doc) -> None:
 			if cint(_row(r, f)) < 0:
 				err(_("Cultural activities row {0}: {1} cannot be negative").format(i, label))
 
+
+
+def _check_cutback(key, err) -> None:
+	"""A cutback (an operation with Field Role Cutback) ends the cycle in its week: one row at most, every cycle."""
+	ops = {_row(r, "operation") for r in key if _row(r, "operation")}
+	if not ops:
+		return
+	cut = set(frappe.get_all("Field Operation", filters={"name": ["in", list(ops)], "role": "Cutback"}, pluck="name"))
+	rows = [(i, r) for i, r in enumerate(key, 1) if _row(r, "operation") in cut]
+	if len(rows) > 1:
+		err(_("Key activities rows {0}: a protocol has one cutback, the week that ends the cycle.")
+			.format(", ".join(str(i) for i, _r in rows)))
+	for i, r in rows:
+		if (_row(r, "repeats") or "Every cycle") != "Every cycle":
+			err(_("Key activities row {0}: the cutback ends every cycle, so it repeats Every cycle.").format(i))
 
 
 class ProductionProtocol(Document):

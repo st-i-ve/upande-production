@@ -38,6 +38,11 @@ class ProductionWorkPlan(Document):
 			if t.get("past_planned"):
 				t.deviation = ""  # a read-only record of a past week: never late, partial or skipped
 
+	def on_update(self):
+		from upande_production.production.logic import cutback
+
+		cutback.on_plan_update(self)  # a cutback task just done closes its cycle and starts the next
+
 	APPROVAL_FIELDS = {"assigned_by": None, "awaiting_approval": 0, "forwarded_by": None, "forwarded_on": None}
 
 	def _guard_approval_fields(self):
