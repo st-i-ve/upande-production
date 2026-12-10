@@ -22,7 +22,10 @@ export type ProtocolTable = "key_activities" | "cultural_activities";
 /** A key activity: done in a given week of the cycle, in week order. */
 export interface KeyActivity {
   operation: string | null;
+  /** Week from planting: 1 is the planting week; 0 or less is before planting (0 = the week before). */
   week: number | null;
+  /** Week in later cycles, counted from the cutback (cycles after the first). Empty or 0: the same as `week`. */
+  later_cycle_week?: number | null;
   repeats: "Every cycle" | "First cycle only";
   planned_qty: number | null;
   description: string | null;
@@ -41,6 +44,12 @@ export interface CulturalActivity {
   pre_harvest_interval_days: number | null;
   /** Stop after this many due weeks (each with its times per week); empty repeats until the cycle ends. */
   occurrences?: number | null;
+  /** Establishment period in later cycles (from cutback): weeks after the cutback. 0 / empty = the first-cycle value. */
+  later_cycle_establishment_weeks?: number | null;
+  /** Occurrences in later cycles. 0 / empty = the first-cycle value. */
+  later_cycle_occurrences?: number | null;
+  /** 1: a 0 in the two later-cycle fields counts (from the cutback week / until the cycle ends). */
+  later_cycle_timing?: 0 | 1 | null;
   planned_qty: number | null;
   description: string | null;
 }

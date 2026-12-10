@@ -120,3 +120,73 @@ class TestSchedule(IntegrationTestCase):
 		p = proto(cultural=[spray(interval_weeks=1, occurrences=2, times_per_week=3)])
 		r = S.due_items(cyc(), p, START, date(2026, 12, 31), None)
 		self.assertEqual(len(r), 2)
+
+	# -- later cycles (from cutback) and pre-planting weeks ---------------------------------------------
+
+	def test_later_cycle_week_used_from_cycle_2(self):
+		# Hypericum: first harvest week 22 from planting, week 20 from cutback in later cycles
+		p = proto(key=[{"operation": "Harvest", "week": 22, "later_cycle_week": 20, "repeats": "Every cycle"}])
+		end = date(2026, 12, 31)
+		self.assertEqual([i["due_date"] for i in S.due_items(cyc(1), p, START, end)], [date(2026, 6, 1)])
+		self.assertEqual([i["due_date"] for i in S.due_items(cyc(2), p, START, end)], [date(2026, 5, 18)])
+		self.assertEqual([i["due_date"] for i in S.due_items(cyc(3), p, START, end)], [date(2026, 5, 18)])
+
+	def test_no_later_cycle_week_keeps_week(self):
+		for later in (None, 0):
+			p = proto(key=[{"operation": "Prune", "week": 7, "later_cycle_week": later, "repeats": "Every cycle"}])
+			self.assertEqual([i["due_date"] for i in S.due_items(cyc(2), p, START, date(2026, 12, 31))],
+				[date(2026, 2, 16)], later)
+		old = proto(key=[{"operation": "Prune", "week": 7, "repeats": "Every cycle"}])  # rows without the field
+		self.assertEqual([i["due_date"] for i in S.due_items(cyc(2), old, START, date(2026, 12, 31))], [date(2026, 2, 16)])
+
+	def test_first_cycle_only_ignores_later_cycle_week(self):
+		p = proto(key=[{"operation": "Plant", "week": 1, "later_cycle_week": 3, "repeats": "First cycle only"}])
+		self.assertEqual(S.due_items(cyc(2), p, START, date(2026, 12, 31)), [])
+
+	def test_pre_planting_weeks(self):
+		p = proto(key=[{"operation": "Bed making", "week": -2, "repeats": "First cycle only"},
+			{"operation": "Side mulch", "week": -1, "repeats": "Every cycle"},
+			{"operation": "Poles", "week": 0, "repeats": "Every cycle", "later_cycle_week": 2},
+			{"operation": "Plant", "week": 1, "repeats": "First cycle only"}])
+		r = S.due_items(cyc(1), p, date(2025, 12, 1), date(2026, 1, 31))
+		self.assertEqual([(i["operation"], i["due_date"]) for i in r], [
+			("Bed making", date(2025, 12, 15)), ("Side mulch", date(2025, 12, 22)), ("Poles", date(2025, 12, 29)),
+			("Plant", START)])
+		# a later cycle has no planting: pre-planting rows are skipped unless they give a later-cycle week
+		r = S.due_items(cyc(2), p, date(2025, 12, 1), date(2026, 1, 31))
+		self.assertEqual([(i["operation"], i["due_date"]) for i in r], [("Poles", date(2026, 1, 12))])
+
+	def test_key_week_helper(self):
+		row = {"week": 16, "later_cycle_week": 12, "repeats": "Every cycle"}  # Eryngium
+		self.assertEqual((S.key_week(row, 1), S.key_week(row, 2)), (16, 12))
+		self.assertEqual(S.key_week({"week": -1, "repeats": "Every cycle"}, 1), -1)
+		self.assertIsNone(S.key_week({"week": -1, "repeats": "Every cycle"}, 2))
+
+	def test_cultural_later_establishment_and_occurrences(self):
+		row = spray(interval_weeks=1, establishment_period_weeks=4, occurrences=2,
+			later_cycle_establishment_weeks=1, later_cycle_occurrences=3)
+		end = date(2026, 12, 31)
+		self.assertEqual([i["due_date"] for i in S.due_items(cyc(1), proto(cultural=[row]), START, end)],
+			[date(2026, 2, 2), date(2026, 2, 9)])
+		self.assertEqual([i["due_date"] for i in S.due_items(cyc(2), proto(cultural=[row]), START, end)],
+			[date(2026, 1, 12), date(2026, 1, 19), date(2026, 1, 26)])
+
+	def test_cultural_later_timing_blank_is_first_cycle(self):
+		row = spray(interval_weeks=1, establishment_period_weeks=4, occurrences=2)
+		got = [i["due_date"] for i in S.due_items(cyc(2), proto(cultural=[row]), START, date(2026, 12, 31))]
+		self.assertEqual(got, [date(2026, 2, 2), date(2026, 2, 9)])
+
+	def test_cultural_later_fields_each_fall_back(self):
+		row = spray(interval_weeks=1, establishment_period_weeks=4, occurrences=2, later_cycle_establishment_weeks=1)
+		self.assertEqual(S.cultural_timing(row, 2), (1, 2))  # occurrences: the first cycle's
+		row = spray(interval_weeks=1, establishment_period_weeks=4, occurrences=2, later_cycle_occurrences=5)
+		self.assertEqual(S.cultural_timing(row, 2), (4, 5))
+
+	def test_cultural_later_timing_flag_allows_zero(self):
+		# ticked with both later fields empty: from the cutback week, until the cycle ends
+		row = spray(interval_weeks=1, establishment_period_weeks=4, occurrences=2, later_cycle_timing=1)
+		got = S.due_items(cyc(2), proto(cultural=[row]), START, date(2026, 6, 30))
+		self.assertEqual(got[0]["due_date"], START)
+		self.assertGreater(len(got), 10)
+		self.assertEqual(S.cultural_timing(row, 1), (4, 2))
+		self.assertEqual(S.cultural_timing(row, 2), (0, 0))

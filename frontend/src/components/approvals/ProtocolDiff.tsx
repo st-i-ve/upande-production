@@ -3,12 +3,17 @@ import type { ProtocolDiff as Diff, ProtocolRow } from "@/lib/protocols-api";
 const LABEL: Record<string, string> = {
   operation: "Activity",
   week: "Week",
+  later_cycle_week: "Week in later cycles",
   repeats: "Repeats",
   schedule: "Schedule",
   interval_weeks: "Interval (weeks)",
   times_per_week: "Times per week",
   establishment_period_weeks: "Establishment period (weeks)",
   pre_harvest_interval_days: "PHI (days)",
+  occurrences: "Occurrences",
+  later_cycle_timing: "Later cycles: 0 means 0",
+  later_cycle_establishment_weeks: "Establishment in later cycles (weeks)",
+  later_cycle_occurrences: "Occurrences in later cycles",
   planned_qty: "Planned qty",
   description: "Description",
   item: "Item",
@@ -32,12 +37,25 @@ function rowLine(s?: ProtocolRow) {
   if (!s) return "";
   const r = s as unknown as Record<string, unknown>;
   const parts: string[] = [];
-  if (r.week != null) parts.push(`week ${r.week}${r.repeats === "First cycle only" ? ", first cycle only" : ""}`);
+  if (r.week != null) {
+    parts.push(`week ${r.week}${Number(r.week) < 1 ? " (before planting)" : ""}${r.repeats === "First cycle only" ? ", first cycle only" : ""}`);
+    if (Number(r.later_cycle_week) > 0 && r.repeats !== "First cycle only") parts.push(`week ${r.later_cycle_week} in later cycles`);
+  }
   if (r.schedule) {
     parts.push(r.schedule === "As needed" ? "as needed" : `every ${show(r.interval_weeks)} wk`);
     if (Number(r.times_per_week) > 1) parts.push(`${r.times_per_week}× / week`);
     if (r.establishment_period_weeks) parts.push(`from week ${r.establishment_period_weeks}`);
     if (r.pre_harvest_interval_days) parts.push(`PHI ${r.pre_harvest_interval_days} d`);
+    // later-cycle values: 0 / empty = the first-cycle value, unless later_cycle_timing makes 0 count
+    const exact = Number(r.later_cycle_timing) > 0;
+    const est = Number(r.later_cycle_establishment_weeks) || 0;
+    const occ = Number(r.later_cycle_occurrences) || 0;
+    const later: string[] = [];
+    if (est) later.push(`from week ${est}`);
+    else if (exact) later.push("from the cutback");
+    if (occ) later.push(`${occ} times`);
+    else if (exact) later.push("until the cycle ends");
+    if (later.length) parts.push(`later cycles: ${later.join(", ")}`);
   }
   if (r.planned_qty) parts.push(`qty ${r.planned_qty}`);
   if (r.description) parts.push(String(r.description));

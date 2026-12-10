@@ -752,9 +752,11 @@ def list_protocols(crop):
 	rows = frappe.get_all("Production Protocol", filters={"crop": crop, "version_status": "Active"}, fields=["*"], order_by="protocol_name asc")
 	for r in rows:
 		for table, doctype, fields in (
-			("key_activities", "Production Protocol Key Activity", ["name", "operation", "week", "repeats", "planned_qty", "description"]),
+			("key_activities", "Production Protocol Key Activity", ["name", "operation", "week", "later_cycle_week", "repeats", "planned_qty",
+				"description"]),
 			("cultural_activities", "Production Protocol Cultural Activity", ["name", "operation", "schedule", "interval_weeks", "times_per_week",
-				"establishment_period_weeks", "pre_harvest_interval_days", "planned_qty", "description"]),
+				"establishment_period_weeks", "pre_harvest_interval_days", "occurrences", "later_cycle_timing",
+				"later_cycle_establishment_weeks", "later_cycle_occurrences", "planned_qty", "description"]),
 		):
 			r[table] = frappe.get_all(doctype, filters={"parent": r.name, "parenttype": "Production Protocol", "parentfield": table},
 				fields=fields, order_by="idx asc")

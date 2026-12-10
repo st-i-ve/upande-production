@@ -38,10 +38,12 @@ def generate_week_detail(plan_name: str) -> dict:
 	skipped = []
 	if not crop_uses_cycles(plan.crop):
 		return {"created": 0, "skipped": skipped}
+	# Planned cycles too, for their pre-planting key activities (protocol weeks of 0 or less): see _generate_cycle.
 	cycles = frappe.get_all(
 		"Production Crop Cycle",
-		filters=unit_filter({"status": ("in", ["Active", "Harvesting"]), "crop": plan.crop, "protocol": ("is", "set")}),
-		fields=["name", "unit", "start_date", "protocol", "variety", "cycle_no", "expected_harvest_start"],
+		filters=unit_filter({"status": ("in", ["Planned", "Active", "Harvesting"]), "crop": plan.crop,
+			"protocol": ("is", "set")}),
+		fields=["name", "unit", "start_date", "protocol", "variety", "cycle_no", "expected_harvest_start", "status"],
 	)
 	with rules.call_cache():
 		for cy in cycles:
@@ -60,8 +62,11 @@ def _generate_cycle(plan, cy, start, end, existing, skipped, count) -> int:
 		return count
 	proto = frappe.get_doc("Production Protocol", cy.protocol)
 	legacy = schedule.legacy_tasks(plan.tasks, cy.name, proto)
+	planned = cy.get("status") == "Planned"
 	for item in schedule.due_for_cycle(cy, proto, start, end):
 		ref, due, operation = item["ref"], item["due_date"], item["operation"]
+		if planned and not (cy.start_date and getdate(due) < getdate(cy.start_date)):
+			continue  # a cycle not yet started plans only what comes before its planting
 		if ref in existing or schedule.legacy_match(legacy, operation, due):
 			continue
 		work_uom = frappe.db.get_value("Field Operation", operation, "work_uom")
