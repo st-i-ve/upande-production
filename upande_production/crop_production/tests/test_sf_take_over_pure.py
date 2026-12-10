@@ -312,3 +312,27 @@ class TestPlantIssueInProduction(unittest.TestCase):
 		src = open(os.path.join(here, "doctype", "planting_calendar", "planting_calendar.py")).read()
 		self.assertIn("from upande_production.summer_flowers import plant_issue", src)
 		self.assertNotIn("upstream import plant_issue", src)
+
+
+class TestMotherstockSim(unittest.TestCase):
+	"""Live's motherstock_sim, where the planning app looks for it first."""
+
+	def test_module_is_where_planning_looks(self):
+		from upande_production.summer_flowers import motherstock_sim as ms
+
+		for name in ("params_from_version", "simulate", "tc_needed_for", "rounds_that_fit"):
+			self.assertTrue(callable(getattr(ms, name, None)), name)
+
+	def test_figures_match_live(self):
+		from upande_production.summer_flowers import motherstock_sim as ms
+
+		try:
+			from upande_summer_flowers.summer_flowers import motherstock_sim as live
+		except ImportError:
+			self.skipTest("live app not on the path")
+		for args in ((10000, 3, 4.0), (10000, 3, 4.0, 90), (500, 1, 2.5), (0, 2, 3.0)):
+			self.assertEqual(ms.tc_needed_for(*args), live.tc_needed_for(*args), args)
+		p = {"weeks_to_field_ready": 5, "weeks_to_productive_ms": 6, "cycle_time_weeks": 8,
+		     "weeks_on_tray": 3, "hardening_weeks": 2, "establishment_weeks": 6}
+		for weeks in (0, 10, 30, 52):
+			self.assertEqual(ms.rounds_that_fit(weeks, dict(p)), live.rounds_that_fit(weeks, dict(p)), weeks)
