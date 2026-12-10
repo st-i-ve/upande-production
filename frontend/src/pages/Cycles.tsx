@@ -289,7 +289,7 @@ export function Cycles() {
         </TabsContent>
 
         {picked && (
-          <CycleStageDialog cycle={picked} accent={accent} canRecord={crop.boot.can_plan} onRecordDates={crop.boot.can_plan ? () => { setRecording(picked); setPicked(null); } : undefined} onEdit={canEdit ? () => { setEditing(picked); setPicked(null); } : undefined} onDelete={canEdit ? () => { setDeleting(picked); setPicked(null); } : undefined} onClear={canEdit ? () => { setClearing(picked.unit); setPicked(null); } : undefined} onClose={() => setPicked(null)} onChanged={() => void load()} />
+          <CycleStageDialog cycle={picked} accent={accent} canRecord={crop.boot.can_plan} canCutBack={!!crop.boot.is_manager} onRecordDates={crop.boot.can_plan ? () => { setRecording(picked); setPicked(null); } : undefined} onEdit={canEdit ? () => { setEditing(picked); setPicked(null); } : undefined} onDelete={canEdit ? () => { setDeleting(picked); setPicked(null); } : undefined} onClear={canEdit ? () => { setClearing(picked.unit); setPicked(null); } : undefined} onClose={() => setPicked(null)} onChanged={() => void load()} />
         )}
 
         {recording && <CycleActualsDialog cycle={recording} onClose={() => setRecording(null)} onSaved={() => void load()} />}

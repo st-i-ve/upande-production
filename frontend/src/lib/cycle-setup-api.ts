@@ -278,6 +278,18 @@ export interface ClearedSummary {
 export const clearBlockPreview = (unit: string, onDate?: string | null) =>
   rpc<ClearPreview>("clear_block_preview", { unit, ...(onDate ? { on_date: onDate } : {}) });
 
+export interface CutBackResult {
+  cycle: string;
+  next: string | null;
+  created: boolean;
+  activated: boolean;
+  due_for_uprooting: boolean;
+  on_date: string;
+}
+
+/** Managers: close a running Interval cycle as cut back on `onDate` and start its next cycle that day. */
+export const cutBack = (cycle: string, onDate: string) => rpc<CutBackResult>("cut_back", { cycle, on_date: onDate });
+
 /** A manager clears at once ({cleared}); anyone else sends a request ({request, pending}). */
 export const clearBlock = (unit: string, onDate: string, reason: string, note?: string | null) =>
   rpc<{ cleared: ClearedSummary } | { request: string; pending: true }>("clear_block", { unit, on_date: onDate, reason, ...(note ? { note } : {}) });

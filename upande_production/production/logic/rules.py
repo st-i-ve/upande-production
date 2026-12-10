@@ -443,7 +443,9 @@ def rule_check(protocol) -> list:
 		if br:
 			out.append({"operation": s["operation"], "operation_name": s["info"]["label"],
 				"repeat": s["k"] + 1, "day": s["day"], "stage": stage, "rule_status": worst(br), "breaches": br})
-	return out
+	from upande_production.production.logic import cutback
+
+	return out + cutback.protocol_warnings(proto)  # a cutback that cannot do its job, rows after it
 
 
 def _daywise(message: str) -> str:

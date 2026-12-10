@@ -176,6 +176,26 @@ def clear_block(unit, on_date, reason, note=None):
 	return cycle_requests.request_clear(unit, on_date, reason, note)
 
 
+@frappe.whitelist(methods=["POST"])
+@run
+def cut_back(cycle, on_date):
+	"""Cut back now (managers): close a running Interval cycle on `on_date` and start its next cycle that day, as
+	marking its protocol's cutback task done does (production/logic/cutback.py). For blocks whose protocol has no
+	cutback row. Returns {cycle, next, created, activated, due_for_uprooting, on_date}."""
+	from upande_production.production.logic import cutback
+
+	unit = frappe.db.get_value("Production Crop Cycle", cycle, "unit")
+	if not unit:
+		frappe.throw(_("Cycle {0} not found").format(cycle), frappe.DoesNotExistError)
+	_gate_unit(unit, "write")
+	if not is_manager():
+		frappe.throw(_("Only a manager can cut a cycle back by hand; marking its cutback task done does it for anyone."),
+			frappe.PermissionError)
+	if not on_date:
+		frappe.throw(_("Give the date the block was cut back."), frappe.ValidationError)
+	return cutback.cut_back(cycle, on_date, source=_("Cut back now by {0}").format(frappe.session.user), manual=True)
+
+
 def _gate_unit_change(units, perm="create"):
 	"""Splits and merges are change requests: whoever may send one (supervisors, assistant managers, managers) may ask;
 	the units' sections must be theirs."""

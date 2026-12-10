@@ -35,6 +35,11 @@ class ProductionWorkPlan(Document):
 				t.status, t.due_date, t.completed_at, t.planned_qty, t.done_qty, tol
 			) or ("Late" if t.postpone_count else "")  # a postponed task stays Late
 
+	def on_update(self):
+		from upande_production.production.logic import cutback
+
+		cutback.on_plan_update(self)  # a cutback task just done closes its cycle and starts the next
+
 	APPROVAL_FIELDS = {"assigned_by": None, "awaiting_approval": 0, "forwarded_by": None, "forwarded_on": None}
 
 	def _guard_approval_fields(self):
