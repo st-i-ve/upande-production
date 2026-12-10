@@ -109,6 +109,92 @@ DocType row has not been flipped to a new app's module before the removal, the t
 
 ---------------------------------------------------------------------------------------------------
 
+## C. Coexistence: production installed beside the old apps for a while (added 2026-12-10)
+
+Production can be installed on SITE and run next to upande_agriculture and upande_summer_flowers before it takes
+anything over. Sections 1 to 5 below are still the take-over and the removal; this section says what changes.
+Code: `production/logic/coexistence.py` (and `coexistence_sync.py`, `coexistence_classes.py`,
+`coexistence_hooks.py`, `takeover.py`, `legacy_paths.py`).
+
+**The switch is ownership.** Production coexists (yields) while an old app is installed AND still owns, by the
+DocType row's `module`, at least one doctype production ships (Crop Cycle, Crop Protocol, Planting Calendar, the 50
+shared ones). The take-over moves the modules; from then on production runs. Nothing to configure.
+
+While coexisting:
+
+| Risk | What production does |
+|---|---|
+| JSON sync ping-pong / field loss (live Crop Protocol Way's `field_establishment_pct` ..., Crop Protocol Version's `cut_from_own_stock` / `suppliers`, Production Plan Form turning submittable) | Production's `before_install` / `before_migrate` guard `import_file_by_path` (every DocType sync, fixture, `reload_doc`) and `sync_customizations_for_doctype` in the install / migrate process. A production file never overwrites a record another installed app owns (old apps, upande_propagation); production's customisation files for a doctype an old app owns or customises (Crop Cycle 89 / Crop Protocol 141 live custom fields, Bed, Block, Farm, Item, Employee) are skipped. Each skip prints `upande_production coexistence: ... left alone (...)`. Why not `modified` dates: a DocType with a stored `migration_hash` is re-imported on any hash difference, whatever the dates. |
+| Controller overrides (Bed, Crop Cycle) | hooks name `coexistence_classes.Bed` / `.CropCycle`, resolved when Frappe loads the controller: the old app's override (upande_summer_flowers' SummerFlowerBed / SummerFlowerCropCycle) while coexisting, production's after. (Today's static override would fail every Crop Cycle load with "Invalid Override": production's class is not a subclass of agriculture's.) |
+| doc_events on Crop Cycle, Crop Protocol, Block, Bed, Greenhouse, Production Plan Form, the crop-type settings hook, the nightly plan-task rollup, the protocol merge and form tours after migrate | each goes through `coexistence_hooks.*`, a no-op while coexisting. Stock Entry (silage check), Employee and production's own doctypes run as usual. |
+| doctype_js on Crop Protocol / Crop Cycle, Block list JS, `sf_calendar.js` | wrapped in a function that returns at once when `frappe.boot.upande_production_coexisting` is 1 (boot hook). The wrapping also ends the `const TABLE` / `_sf_prior_onload` redeclaration clash with the old app's copies. |
+| Old whitelisted paths (`upande_agriculture.*`, `upande_summer_flowers.*`: roses phone app, old desk / www pages) | hooked to `legacy_paths.<path with __>` dispatchers: the old app's own function while coexisting, production's after. Bucket / sea-freight / audit paths forward to upande_agriculture as before. Production's `/crop-cycles` and `/summer-flowers-overview` pages (they shadow the old app's) call `upande_summer_flowers.*` while coexisting. |
+| Install patches | the take-overs, `move_out_post_harvest_doctypes`, `remove_unowned_crop_scripts` (live's enabled "Crop Cycle Automation" stays), `merge_field_activity_into_field_operation`, `retire_crop_type`, `link_flower_protocols_to_production` are held back (`install.DEFERRED_PATCHES`, and each patch checks `coexistence.held_back` itself). Production-only patches run. |
+| Fixtures | additive only: an existing Role, Custom HTML Block ("Agriculture Navigation", "Summer Flowers Navigation", "Roses Production Navigation", "Crop Cycle Dashboard"), Workflow State / Action is left as it is; missing ones are added. Workspaces / Sidebars named like the old ones are left alone by the ownership rule. |
+| Shared custom fields, form connections, Bed status fields, workflows on old doctypes (Planting Calendar / Crop Protocol approval, the plan workflow on Production Plan Form) | not made while coexisting. Permissions: still granted additively (production roles read the old doctypes). |
+| Production's pages on the old records | they read them as they are (meta-checked field lists). The record modal shows Crop Cycle, Crop Protocol, Planting Calendar, Block, Bed ... read-only (no edit, operations or workflow actions) and `crop_protocol.recalculate` refuses. Use the old app's screens to change them. |
+
+### C.1 Install on Frappe Cloud (coexistence start)
+1. Backup with files (1.1). Rehearse on STG first (C.4).
+2. Deploy 1 (2.1) with **production only**. Do not install upande_crop_material_planning yet: its install takes
+   over the 26 summer-flower planning doctypes (it has no coexistence mode). Do not do Deploy 2 (propagation) yet.
+3. Site > Apps > Install `upande_production`. The install log must show
+   `upande_production: installed beside upande_agriculture, upande_summer_flowers: coexisting, nothing taken over`
+   and `upande_production coexistence: import of DocType 'Crop Cycle' left alone (owned by upande_agriculture)`
+   lines (about 50 DocTypes, plus the customisation files and existing fixtures).
+4. Do not run 3.2 / 3.3 / 3.3b now; they belong to the take-over (C.3).
+
+### C.2 Verify (after the install and after every migrate while coexisting)
+Before installing, save these counts; after, they must be equal:
+```sql
+select name, module, custom, is_submittable from tabDocType
+  where name in ('Crop Cycle','Crop Protocol','Planting Calendar','Crop Protocol Way','Crop Protocol Version','Production Plan Form');
+  -- modules still Upande Agriculture / Summer Flowers; Production Plan Form is_submittable 0
+select fieldname from tabDocField where parent='Crop Protocol Way'
+  and fieldname in ('field_establishment_pct','losses_break','order_loss_pct','rooting_success_pct');      -- 4 rows
+select fieldname from tabDocField where parent='Crop Protocol Version' and fieldname in ('cut_from_own_stock','suppliers'); -- 2
+select dt, count(*), max(modified) from `tabCustom Field` where dt in ('Crop Cycle','Crop Protocol','Bed','Block') group by dt;
+select doc_type, count(*), max(modified) from `tabProperty Setter` where doc_type in ('Crop Cycle','Crop Protocol') group by doc_type;
+select name, enabled from `tabClient Script` where name='Crop Cycle Automation';                           -- still there
+select name, modified from tabRole where name in ('Production Manager','Agriculture Manager','Agriculture User');
+select name, modified from `tabCustom HTML Block`
+  where name in ('Agriculture Navigation','Summer Flowers Navigation','Roses Production Navigation','Crop Cycle Dashboard');
+select count(*) from `tabCrop Cycle`; select count(*) from `tabCrop Protocol`; select count(*) from `tabPlanting Calendar`;
+```
+System Console: `from upande_production.production.logic import coexistence; coexistence.status()` ->
+`coexisting: True`, `legacy_owned`: the shared doctypes. Desk: open a Crop Cycle and a Crop Protocol (the form
+loads, only the old app's buttons, no console error; `frappe.boot.upande_production_coexisting` is 1); save one
+Crop Protocol with no change (the old app's rules run once). `/crop-cycles` loads and its network calls go to
+`upande_summer_flowers.*`. The roses phone app: plan form and greenhouse list work. `/production_app` loads; a Crop
+Cycle opened in its modal says "Still run by the old app".
+
+### C.3 Take over now (end of coexistence)
+In the go-live window, after 1.1 to 1.5 (backup, counts, freeze):
+1. Upande Production Settings > **Take over from the old apps** (System Manager; queued on the long queue: watch
+   Background Jobs), or System Console: `from upande_production.production.logic import takeover; takeover.run()`.
+   It moves the ownership (both take-overs, any shipped DocType still in an old module, the post-harvest doctypes
+   to custom), syncs production's JSON, customisation files and fixtures, runs the held-back patches (the old Crop
+   Cycle / Crop Protocol scripts go, Field Activity -> Field Operation, flower protocol links), then the shared
+   fields, workflows, protocol merge, form tours and permissions. Idempotent: a second run moves nothing.
+2. `coexistence.status()` -> `coexisting: False`, `legacy_owned: []`. Then 3.3's checks (Field Activity merged),
+   3.3b, 3.5.
+3. Install `upande_crop_material_planning`, then Deploy 2 (propagation `marginpar`), then migrate (3.4). The
+   old propagation branch still ships Agriculture Settings: Deploy 2 must come before any further migrate, or its
+   sync moves it back (the guard protects production's records from the two old apps only).
+4. Remove the old apps (5) in the same window: from the take-over until they are gone both production's and the old
+   apps' doc_events run on Crop Protocol, Block and Bed, and web workers keep the controller class they loaded
+   until they restart. Keep the freeze until 5.3; the uninstall's deploy restarts the workers.
+
+If an old app is uninstalled before the take-over, `before_app_uninstall` still moves the ownership first (no
+table is dropped) and the next migrate finishes the take-over (`takeover.finish_if_needed`). Do not rely on it:
+take over first.
+
+### C.4 Rehearsal on a restored backup
+Restore a fresh SITE backup on STG, then C.1 (save the C.2 counts first), C.2, one `bench migrate` (C.2 again,
+equal), C.3, 4 and 5. Note every "left alone" line of the install and migrate logs.
+
+---------------------------------------------------------------------------------------------------
+
 ## 1. Pre-flight
 
 ### 1.1 Backup (with files)
