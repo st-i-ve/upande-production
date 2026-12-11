@@ -32,6 +32,7 @@ PROPERTIES = [
 	{"key": "dry_matter_testing", "label": "Dry matter testing", "settings": [
 		"dry_matter_method", "dry_matter_on", "dry_matter_target_pct", "dry_matter_max_pct", "dm_gain_per_week",
 		"dry_matter_from_stage"]},
+	{"key": "grown_for_food", "label": "Food crop (for consumption)", "settings": []},
 	{"key": "grown_for_silage", "label": "Grown for silage", "settings": []},
 	{"key": "has_irrigation", "label": "Irrigation", "settings": ["irrigation_mm_week"]},
 	{"key": "harvest_grading", "label": "Graded at harvest", "settings": ["grades"]},

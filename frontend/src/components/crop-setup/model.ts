@@ -48,6 +48,7 @@ export const PROPERTY_EXPLAIN: Record<PropertyKey, string> = {
   has_count_sizes: "Sort the harvest into count sizes (fruits per box).",
   has_flushes: "Cut again and again from one planting: weeks between cuts and flushes per planting, and the Per cut forecast.",
   dry_matter_testing: "Test maturity by dry matter: adds the Dry Matter pages and a step to set the target.",
+  grown_for_food: "Grown to be eaten (fruit, vegetables, herbs). Untick for flowers, fodder and silage.",
   grown_for_silage: "Grown for silage: adds the Silage page for silage cycles, pit stock and cost per kg.",
   has_irrigation: "Irrigated: adds the Irrigation page for runs and water use, with a weekly target.",
   harvest_grading: "Graded at harvest: adds the Harvest Grading page with the crop's grades.",
