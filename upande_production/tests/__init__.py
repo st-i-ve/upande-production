@@ -140,3 +140,62 @@ def make_warehouse(name: str, supervisor: str | None = None) -> str:
     if supervisor and doc.meta.has_field("custom_supervisor"):
         doc.custom_supervisor = supervisor
     return doc.insert(ignore_permissions=True).name
+
+
+# ------------------------------------------------------------------ sites with the old apps
+# A copy of a live site may still run upande_agriculture / upande_summer_flowers beside production (coexistence,
+# production/logic/coexistence.py). Tests that need production to own the shared doctypes, or that fake the old
+# apps on a site without them, must not run there: they would fail, and those that commit or ALTER a table would
+# leave their records in a copy of live. Each decorator skips the whole class before its setUpClass (and before
+# IntegrationTestCase makes or commits anything).
+
+
+def old_apps_installed() -> tuple:
+    """The old apps really installed on this site (never mocked)."""
+    import frappe
+
+    from upande_production.production.logic.coexistence import LEGACY_APPS
+
+    return tuple(app for app in frappe.get_installed_apps() if app in LEGACY_APPS)
+
+
+def site_coexisting() -> bool:
+    """Production really yields to an old app on this site (not a faked coexistence)."""
+    from upande_production.production.logic import coexistence
+
+    coexistence.clear()
+    try:
+        return coexistence.coexisting()
+    finally:
+        coexistence.clear()
+
+
+def _skip_class_when(when, reason):
+    import unittest
+
+    def decorate(cls):
+        original = cls.__dict__.get("setUpClass")
+
+        def setUpClass(klass):
+            if when():
+                raise unittest.SkipTest(reason)
+            if original is not None:
+                original.__func__(klass)
+            else:
+                super(cls, klass).setUpClass()
+
+        cls.setUpClass = classmethod(setUpClass)
+        return cls
+
+    return decorate
+
+
+# for tests that fake the old apps (coexistence.legacy_apps mocked) on a site that has neither
+without_old_apps = _skip_class_when(old_apps_installed,
+    "upande_agriculture / upande_summer_flowers are installed here: these tests fake them on a site without")
+# for tests of production owning the shared doctypes (install hooks, ownership, workflows, saves)
+not_coexisting = _skip_class_when(site_coexisting,
+    "production coexists with the old apps on this site: they own these doctypes until the take-over")
+# for read-only checks of a real coexisting site
+only_coexisting = _skip_class_when(lambda: not site_coexisting(),
+    "production does not coexist with the old apps on this site")

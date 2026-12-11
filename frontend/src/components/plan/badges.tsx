@@ -31,6 +31,45 @@ export function DeviationBadge({ deviation }: { deviation: string | null | undef
   );
 }
 
+/** A filled star before the operation name of a task from a protocol key activity (task.is_key). */
+export function KeyStar({ size = 14, className }: { size?: number; className?: string }) {
+  return (
+    <svg
+      role="img"
+      aria-label="Key activity"
+      data-testid="key-star"
+      width={size}
+      height={size}
+      viewBox="0 0 16 16"
+      className={cn("inline-block shrink-0 align-[-2px] text-[var(--sd-target)]", className)}
+    >
+      <title>Key activity</title>
+      <path
+        d="M8 1.2l1.95 4.1 4.5.55-3.3 3.1.85 4.45L8 11.2l-4 2.2.85-4.45-3.3-3.1 4.5-.55z"
+        fill="currentColor"
+        stroke="currentColor"
+        strokeWidth="0.6"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+/** A task generated for a week already past: a read-only record of what the protocols planned. */
+export function PastPlannedBadge() {
+  return (
+    <span
+      data-testid="past-planned"
+      title="Generated for a past week: read only"
+      className={cn(PILL, "bg-[var(--sd-bg-soft)] text-[var(--sd-quiet)] ring-1 ring-inset ring-[var(--sd-line)]")}
+    >
+      Past planned date
+    </span>
+  );
+}
+
+export const PAST_PLANNED_MESSAGE = "This task is past its planned date and is read only.";
+
 function initials(name: string): string {
   return name
     .split(/\s+/)

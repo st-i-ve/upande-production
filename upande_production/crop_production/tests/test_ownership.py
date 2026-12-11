@@ -11,6 +11,7 @@ from frappe.tests import IntegrationTestCase
 from upande_production import hooks, install, plan_workflow
 from upande_production.patches import take_over_from_upande_summer_flowers as sf
 from upande_production.production.setup import ownership, permissions
+from upande_production.tests import not_coexisting
 
 APP = os.path.dirname(install.__file__)
 PATCHES = os.path.join(APP, "patches.txt")
@@ -40,6 +41,7 @@ class TestPatchContract(IntegrationTestCase):
 					self.assertFalse(json.load(open(os.path.join(root, f))).get("custom_perms"), f)
 
 
+@not_coexisting
 class TestOwnership(IntegrationTestCase):
 	def setUp(self):
 		patcher = mock.patch.object(frappe.db, "commit")
@@ -115,6 +117,7 @@ class TestOwnership(IntegrationTestCase):
 			retire_crop_type.execute()
 
 
+@not_coexisting
 class TestAdditivePermissions(IntegrationTestCase):
 	def setUp(self):
 		patcher = mock.patch.object(frappe.db, "commit")
@@ -167,6 +170,7 @@ class TestAdditivePermissions(IntegrationTestCase):
 		self.assertTrue(frappe.db.exists("DocPerm", {"parent": dt, "role": "Stock User", "read": 1, "write": 1}))
 
 
+@not_coexisting
 class TestPlanWorkflow(IntegrationTestCase):
 	def setUp(self):
 		patcher = mock.patch.object(frappe.db, "commit")

@@ -32,10 +32,45 @@ def bed_sqm_per_ha():
 	return _b(BED_SQM_PER_HA)
 
 
-# What a stage is assumed to lose when the protocol does not say. Five per
-# cent at rooting, five at establishment, five at grading: a house allowance,
-# not a measurement, and replaced the moment somebody states the real one.
-DEFAULT_STAGE_LOSS_PCT = 5.0
+
+
+WORKFLOW_STATES = ("Draft", "Pending Approval", "Active")
+# Approved: nothing a workflow state can take back. Approving a Crop Protocol writes the version Active without
+# touching workflow_state, and every version live carries workflow_state "Draft" from the retired version workflow.
+SETTLED = ("Active", "Superseded")
+
+
+def status_from_workflow(version_status, workflow_state):
+	"""The version_status a save leaves, given the workflow_state it carries (pure).
+
+	The workflow moves a version along Draft -> Pending Approval -> Active (and back to Draft on a rejection).
+	Once Active or Superseded the version is history: a stale Draft workflow_state copied over it demoted every
+	approved version on its next save (not current any more, so plans and cycles stopped resolving to it), and
+	copying any state over Superseded resurrects a retired version, two Active at once."""
+	if version_status in SETTLED:
+		return version_status
+	if workflow_state in WORKFLOW_STATES:
+		return workflow_state
+	return version_status
+
+
+def next_version_no(crop_protocol, variety, farm, current=0):
+	"""One past the highest version over the same scope the protocol numbers in (crop_protocol.approve)."""
+	last = frappe.db.sql("""select ifnull(max(version), 0) from `tabCrop Protocol Version`
+		where crop_protocol = %s or (variety = %s and farm = %s)""",
+		(crop_protocol or "", variety or "", farm or ""))[0][0]
+	return max(cint(last), cint(current)) + 1
+
+
+def amendment_effective_from(today, amended_from):
+	"""Tomorrow, or the day after the amended version takes effect if that is later.
+
+	A version can be dated ahead, and the amendment must start after it (check_effective_from), so the
+	default of tomorrow was refused for every amendment of a forward-dated version."""
+	start = add_days(getdate(today), 1)
+	if amended_from and getdate(amended_from) >= start:
+		start = add_days(getdate(amended_from), 1)
+	return start
 
 
 class CropProtocolVersion(Document):
@@ -134,15 +169,7 @@ class CropProtocolVersion(Document):
 			)
 
 	def sync_status(self):
-		# Superseded is terminal and is set by the successor's activation, not by the
-		# workflow. Copying workflow_state over it resurrects a retired version --
-		# which left two versions Active at once and made resolve_version ambiguous.
-		if self.version_status == "Superseded":
-			return
-		if self.workflow_state and self.workflow_state in (
-			"Draft", "Pending Approval", "Active"
-		):
-			self.version_status = self.workflow_state
+		self.version_status = status_from_workflow(self.version_status, self.workflow_state)
 
 	# ------------------------------------------------------------------ geometry
 	def set_geometry(self):
@@ -261,6 +288,78 @@ class CropProtocolVersion(Document):
 				blocks.append(current)
 		return blocks
 
+	def _set_losses_from_roads(self, blocks):
+		"""What the roads lose between them, weighted by the share each carries (live, 20 Nov).
+
+		A road that carries three quarters of the order decides three quarters of the
+		answer. A road with no stated share still counts -- as an equal part --
+		because a share nobody typed is not a share of nothing. Read by everything
+		that needs ONE answer for the crop: how many to plant for a thousand
+		standing, what the propagation solver buys, the explanation ladder.
+		"""
+		from upande_production.summer_flowers.crop_protocol import _chains_of
+
+		chains = _chains_of(blocks)
+		if not chains:
+			return
+		shares = [flt(chain[0][0].share_pct) for chain in chains]
+		if sum(shares) <= 0:
+			shares = [1.0] * len(chains)
+		total = sum(shares)
+
+		def weighted(pick):
+			"""The share-weighted loss %, or None where no road states one."""
+			got, seen = 0.0, False
+			for chain, share in zip(chains, shares):
+				loss = pick(chain)
+				if loss is None:
+					continue
+				seen = True
+				got += flt(loss) * share
+			return (got / total) if seen else None
+
+		def step_loss(name):
+			def pick(chain):
+				for _stage, rows in chain:
+					for sr in rows:
+						if sr.step == name and flt(sr.loss_pct):
+							return flt(sr.loss_pct)
+				return None
+			return pick
+
+		def entry_loss(chain):
+			entry = chain[0][0]
+			return flt(entry.loss_pct) if cint(entry.is_purchase) and flt(entry.loss_pct) else None
+
+		for pick, field in ((step_loss("Sticking"), "rooting_success_pct"),
+		                    (step_loss("Field establishment"), "field_establishment_pct")):
+			loss = weighted(pick)
+			if loss is not None:
+				setattr(self, field, round(100.0 - loss, 4))
+		order = weighted(entry_loss)
+		if order is not None:
+			self.tc_order_loss_pct = round(order, 4)
+
+		# Field establishment is the Plants row's loss: the one figure the plan's
+		# arithmetic walks. A version that kept its own (or the old 95% allowance)
+		# planned standing plants off a number the route never said.
+		def field_loss(chain):
+			for stage, _rows in chain:
+				if stage.stage == "Plants":
+					return flt(stage.loss_pct)
+			return None
+
+		field = weighted(field_loss)
+		if field is not None:
+			self.field_establishment_pct = round(100.0 - field, 4)
+
+		ways = list(self.get("ways") or [])
+		rooted = [(flt(w.rooting_success_pct), flt(w.share_pct) or 1.0)
+		          for w in ways if flt(w.rooting_success_pct)]
+		if rooted:
+			self.rooting_success_pct = round(
+				sum(p * w for p, w in rooted) / sum(w for _p, w in rooted), 4)
+
 	def set_from_route(self):
 		"""Take the per-stage figures off the route, where the route states them.
 
@@ -276,7 +375,17 @@ class CropProtocolVersion(Document):
 		would turn every blank rooting success into a perfect 100%.
 		"""
 		blocks = self.route_blocks()
-		steps = {s.step: s for _stage, rows in blocks for s in rows if s.step}
+		# First wins, not last (live): these are the protocol's own headline figures
+		# and they describe the PRIMARY way in. With a second route carrying its own
+		# figures, letting it write last made the headline the minor road's.
+		steps = {}
+		for _stage, rows in blocks:
+			for sr in rows:
+				if sr.step:
+					steps.setdefault(sr.step, sr)
+		# The losses come off the roads, so they are read even on a route with no
+		# steps under its stages.
+		self._set_losses_from_roads(blocks)
 		if not steps:
 			return
 
@@ -288,18 +397,12 @@ class CropProtocolVersion(Document):
 			if step in steps:
 				setattr(self, field, cint(steps[step].weeks))
 
-		for step, field in (("Sticking", "rooting_success_pct"),
-		                    ("Field establishment", "field_establishment_pct")):
-			row = steps.get(step)
-			if row and flt(row.loss_pct):
-				setattr(self, field, round(100.0 - flt(row.loss_pct), 4))
+		# The three loss figures are no longer typed anywhere: each road states its
+		# own, and _set_losses_from_roads works out what they come to between them.
 
 		bought = next((st for st, _ in blocks if cint(st.is_purchase)), None)
-		if bought:
-			if cint(bought.lead_weeks):
-				self.supplier_lead_weeks = cint(bought.lead_weeks)
-			if flt(bought.loss_pct):
-				self.tc_order_loss_pct = flt(bought.loss_pct)
+		if bought and cint(bought.lead_weeks):
+			self.supplier_lead_weeks = cint(bought.lead_weeks)
 
 		# Cycles a stage may be run round again: motherstock generations, or the
 		# times a tuber clump is divided.
@@ -581,23 +684,14 @@ class CropProtocolVersion(Document):
 				indicator="orange", title=_("Check grade split"),
 			)
 
-		# A stage nobody has measured still loses plants. Thirty-three of the
-		# Active protocols here state 100% rooting and 100% establishment,
-		# which is not a measurement -- it is the field never having been
-		# filled in -- and the orders sized from it were short by whatever
-		# really dies. A house allowance of 5% a stage stands in until somebody
-		# measures the variety, and the card says it is an allowance rather
-		# than letting it pass for a figure the protocol stated.
-		#
-		# Only where nothing was said. A protocol that states 95%, or 80%, or
-		# any other number keeps it; this never argues with a measurement.
-		if not flt(self.rooting_success_pct) or flt(self.rooting_success_pct) == 100:
-			self.rooting_success_pct = 100.0 - DEFAULT_STAGE_LOSS_PCT
-		if (not flt(self.field_establishment_pct)
-				or flt(self.field_establishment_pct) == 100):
-			self.field_establishment_pct = 100.0 - DEFAULT_STAGE_LOSS_PCT
-		if not flt(self.cutting_reject_pct):
-			self.cutting_reject_pct = DEFAULT_STAGE_LOSS_PCT
+		# A loss nobody stated is no loss (live, 7 Dec: "establishment comes from the
+		# route, not a 5% default"). Blanks used to take a 5% house allowance at
+		# rooting, establishment and grading, so a protocol saying 0% rejects still
+		# planned with 5%, and every live cycle forecast ~5% fewer stems than live.
+		if not flt(self.rooting_success_pct):
+			self.rooting_success_pct = 100.0
+		if not flt(self.field_establishment_pct):
+			self.field_establishment_pct = 100.0
 
 		rooting = (self.rooting_success_pct or 100) / 100
 		field = (self.field_establishment_pct or 100) / 100
@@ -741,7 +835,10 @@ class CropProtocolVersion(Document):
 			frappe.throw(_("A change reason is required to amend a protocol version."))
 
 		new = frappe.copy_doc(self)
-		new.version = (self.version or 0) + 1
+		# The next number over every version of this crop at this farm, not this
+		# one's own + 1: amending v1 after v2 exists named a second v2 and the
+		# insert failed on the duplicate (110402-Carzan St-v2).
+		new.version = next_version_no(self.crop_protocol, self.variety, self.farm, self.version)
 		new.version_status = "Draft"
 		new.workflow_state = "Draft"
 		new.supersedes = self.name
@@ -751,7 +848,8 @@ class CropProtocolVersion(Document):
 		new.approved_by = None
 		new.approved_on = None
 		new.change_reason = change_reason
-		new.effective_from = effective_from or add_days(getdate(nowdate()), 1)
+		new.effective_from = effective_from or amendment_effective_from(
+			nowdate(), self.effective_from)
 		new.insert()
 		return new.name
 

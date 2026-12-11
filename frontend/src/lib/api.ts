@@ -361,6 +361,58 @@ export interface StageBand {
 export const listCycles = (crop: string, unit?: string | null, status?: string | null) =>
   rpc<{ cycles: Cycle[] }>("list_cycles", { crop, unit: unit ?? null, status: status ?? null });
 
+/** A protocol key activity of a cycle on the calendar (production/logic/key_events.py). */
+export interface KeyEvent {
+  /** The cycle it belongs to; a projected next cycle that is not made yet has none. */
+  cycle: string | null;
+  unit: string | null;
+  cycle_no: number;
+  week: number;
+  operation: string;
+  operation_name: string;
+  date: string;
+  /** "cutback" ends an Interval cycle and starts the next. */
+  kind: "key" | "cutback";
+  /** actual: a started cycle; assumed: before the cycle's data starts (not tracked); proposed: not started yet. */
+  status: "actual" | "assumed" | "proposed";
+  row: string;
+  /** The plan task's status when one was planned. */
+  task_status: string | null;
+  /** Projected for the next cycle from this one's cutback. */
+  projected: boolean;
+  from_cycle: string | null;
+}
+
+export interface NextCycle {
+  date: string | null;
+  /** started: the next cycle runs; cutback: expected at the protocol's cutback; proposed: a Planned next cycle; harvest end: the expected end of harvest. */
+  source: "started" | "cutback" | "proposed" | "harvest end";
+  name: string | null;
+  status: string | null;
+}
+
+/** Where a cycle is, what is next and when the next cycle starts. */
+export interface CycleOutlook {
+  cycle: string;
+  status: string;
+  week_now: number | null;
+  pattern: string;
+  events: KeyEvent[];
+  next_events: KeyEvent[];
+  next_event: KeyEvent | null;
+  cutback: KeyEvent | null;
+  next_cycle: NextCycle | null;
+  /** The protocol's cutback task, once done, starts the next cycle by itself. */
+  auto_advance: boolean;
+  /** A running repeat-harvest (Interval) cycle: it can be cut back. */
+  can_cut_back: boolean;
+}
+
+export const cycleOutlook = (cycle: string) => rpc<CycleOutlook>("cycle_outlook", { cycle });
+
+export const cycleKeyEvents = (crop: string, farm?: string | null, frm?: string | null, to?: string | null) =>
+  rpc<{ events: KeyEvent[] }>("cycle_key_events", { crop, farm: farm ?? null, frm: frm ?? null, to: to ?? null });
+
 /** Inserts, or updates when `data.name` is set. */
 export const saveCycle = (data: Partial<Cycle> & Row) =>
   rpc<{ name: string; proposed_next_cycle?: string | null }>("save_cycle", { data });
@@ -436,6 +488,10 @@ export interface PlanTask {
   postponed_on?: string | null;
   /** 1 while an assistant manager's task waits for a manager to approve and forward it. */
   awaiting_approval?: 0 | 1;
+  /** 1 on a task generated for a week already past (or before its cycle's schedule-from date): read only. */
+  past_planned?: 0 | 1;
+  /** From a protocol key activity (its protocol_ref ends ":k"), computed by the server. */
+  is_key?: boolean;
   assigned_by?: string | null;
   forwarded_by?: string | null;
   forwarded_on?: string | null;
@@ -534,7 +590,7 @@ export interface SkippedStep {
 }
 
 export const generatePlanWeek = (crop: string, farm: string, year: number, week: number) =>
-  rpc<{ name: string; created: number; skipped?: SkippedStep[] }>("generate_plan_week", { crop, farm, year, week });
+  rpc<{ name: string; created: number; skipped?: SkippedStep[]; past_week?: boolean }>("generate_plan_week", { crop, farm, year, week });
 
 // -- Weekly supervisor plan -----------------------------------------------------
 

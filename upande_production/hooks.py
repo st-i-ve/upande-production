@@ -112,8 +112,11 @@ after_migrate = [
 	"upande_production.production.setup.stock_entry_fields.after_migrate",
 	"upande_production.production.setup.silage_fields.ensure_silage_fields",
 	"upande_production.production.setup.budget_fields.ensure_budget_fields",
-	"upande_production.summer_flowers.protocol_merge.after_migrate",
-	"upande_production.summer_flowers.tours.sync_form_tours",
+	# skipped while coexisting: upande_summer_flowers runs its own copies (production/logic/coexistence_hooks.py)
+	"upande_production.production.logic.coexistence_hooks.protocol_merge_after_migrate",
+	"upande_production.production.logic.coexistence_hooks.sync_form_tours",
+	# records that arrive after the take-over get the take-over's links (idempotent; skipped while coexisting)
+	"upande_production.production.logic.coexistence_hooks.late_links_after_migrate",
 ]
 
 # Uninstallation
@@ -168,6 +171,8 @@ before_app_uninstall = ["upande_production.install.before_app_uninstall"]
 # ---------------
 # Hook on document methods and events
 
+_SHARED = "upande_production.production.logic.coexistence_hooks."
+
 doc_events = {
 	# the Field Crop of records that only carry it for reports (a sample, forecast, commitment or grading log)
 	# an Employee who leaves stops being an active supervisor
@@ -194,48 +199,56 @@ doc_events = {
 		"on_update": "upande_production.production.logic.wm_bridge.on_plan_update",
 		"on_trash": "upande_production.production.logic.wm_bridge.on_plan_trash",
 	},
-	# Field execution (ported from upande_agriculture). The Stock Entry forecast refresh
+	# Field execution (ported from upande_agriculture) and summer flowers (ported from upande_summer_flowers): the
+	# doctypes production shares with those apps. Each handler is skipped while production coexists with them
+	# (production/logic/coexistence_hooks.py names the function each one runs). The Stock Entry forecast refresh
 	# is hooked by upande_crop_material_planning, which owns forecasts.
 	"Crop Cycle": {
-		"on_update": "upande_production.controllers.crop_cycle_on_update",
-		"on_trash": "upande_production.controllers.crop_cycle_on_trash",
+		"on_update": _SHARED + "crop_cycle_on_update",
+		"on_trash": _SHARED + "crop_cycle_on_trash",
 	},
-	# Summer flowers (ported from upande_summer_flowers). The Crop Cycle class override below runs the lifecycle.
+	# The Crop Cycle class override below runs the summer flower lifecycle.
 	"Crop Protocol": {
-		"before_validate": "upande_production.summer_flowers.crop_protocol.before_validate",
-		"validate": "upande_production.summer_flowers.crop_protocol.validate",
-		"on_update": "upande_production.summer_flowers.crop_protocol.on_update",
+		"before_validate": _SHARED + "crop_protocol_before_validate",
+		"validate": _SHARED + "crop_protocol_validate",
+		"on_update": _SHARED + "crop_protocol_on_update",
 	},
 	"Block": {
-		"validate": "upande_production.summer_flowers.block.validate_block",
-		"autoname": "upande_production.summer_flowers.bed_naming.block_autoname",
+		"validate": _SHARED + "block_validate",
+		"autoname": _SHARED + "block_autoname",
 	},
 	"Bed": {
-		"validate": "upande_production.summer_flowers.bed.validate_bed",
-		"autoname": "upande_production.summer_flowers.bed_naming.bed_autoname",
-		"before_validate": "upande_production.summer_flowers.bed_naming.bed_farm_from_block",
+		"validate": _SHARED + "bed_validate",
+		"autoname": _SHARED + "bed_autoname",
+		"before_validate": _SHARED + "bed_farm_from_block",
 	},
 	"Greenhouse": {
-		"on_update": [
-			"upande_production.crop_production.doctype.greenhouse.greenhouse.sync_logs_to_crop_cycles",
-			"upande_production.crop_production.doctype.greenhouse.greenhouse.sync_bed_master",
-		],
+		"on_update": [_SHARED + "greenhouse_sync_logs", _SHARED + "greenhouse_sync_bed_master"],
 	},
 	# Crop types a site keeps on its Crop Protocols: crop_type accepts each mapped value
-	"Upande Production Settings": {"on_update": "upande_production.summer_flowers.crop_type_map.on_settings_update"},
+	"Upande Production Settings": {"on_update": _SHARED + "crop_type_settings_update"},
 	"Production Plan Form": {
-		"before_save": "upande_production.controllers.production_plan_form_before_save",
-		"on_update": "upande_production.controllers.production_plan_form_on_update",
-		"on_trash": "upande_production.controllers.production_plan_form_on_trash",
+		"before_save": _SHARED + "production_plan_form_before_save",
+		"on_update": _SHARED + "production_plan_form_on_update",
+		"on_trash": _SHARED + "production_plan_form_on_trash",
 	},
 }
 
-before_migrate = "upande_production.summer_flowers.customization_check.before_migrate"
-# The summer flower lifecycle rides on Crop Cycle (gated on custom_is_summer_flower_cycle) and Bed.
+# The customisation-file check, then the coexistence guard on the JSON / fixture / customisation sync
+# (production/logic/coexistence_sync.py: a no-op where upande_agriculture and upande_summer_flowers are not installed).
+before_migrate = [
+	"upande_production.summer_flowers.customization_check.before_migrate",
+	"upande_production.production.logic.coexistence_sync.install",
+]
+# The summer flower lifecycle rides on Crop Cycle (gated on custom_is_summer_flower_cycle) and Bed. Resolved when
+# Frappe loads the controller: production's class, or while coexisting the class the old app registers
+# (production/logic/coexistence_classes.py).
 override_doctype_class = {
-	"Bed": "upande_production.summer_flowers.bed.SummerFlowerBed",
-	"Crop Cycle": "upande_production.summer_flowers.crop_cycle.SummerFlowerCropCycle",
+	"Bed": "upande_production.production.logic.coexistence_classes.Bed",
+	"Crop Cycle": "upande_production.production.logic.coexistence_classes.CropCycle",
 }
+# frappe.boot.upande_production_coexisting: production's desk scripts on the shared doctypes stay quiet while set
+boot_session = ["upande_production.production.logic.coexistence.boot_session"]
 
 # Fixtures
 # --------
@@ -257,9 +270,10 @@ fixtures = [
 	{"doctype": "Workflow Action Master", "filters": [["name", "in", ["Submit for Approval", "Approve", "Reject", "Reopen", "Revise", "Mark Planted", "Mark Uprooted", "Cancel Planting"]]]},
 	# Unit types (Farm, Block, Bed, Greenhouse ...) are not a fixture: a fixture is re-imported on every migrate and
 	# would reset a site's descriptions and primary flags. install.setup_unit_types makes the missing ones.
-	# The desk workspaces' launcher blocks and the desk-grid icon that opens the Production workspace.
+	# The desk workspaces' launcher blocks. The desk-grid icon that opens the Production workspace is not a fixture
+	# but the app-level file desktop_icon/production.json: every migrate deletes an app's App icons that have no
+	# such file once it has more than one (frappe.model.sync.delete_duplicate_icons; Frappe adds "Upande Production").
 	{"doctype": "Custom HTML Block", "filters": [["name", "in", ["Production Navigation", "Roses Production Navigation", "Agriculture Navigation", "Summer Flowers Navigation", "Crop Cycle Dashboard"]]]},
-	{"doctype": "Desktop Icon", "filters": [["name", "in", ["Production"]]]},
 ]
 
 # Scheduled Tasks
@@ -275,7 +289,7 @@ scheduler_events = {
 	"daily": [
 		"upande_production.production.logic.stages.refresh_all_open",
 		"upande_production.production.logic.cycle_chain.refresh_flags_all",
-		"upande_production.scheduled.rollup_plan_tasks",
+		"upande_production.production.logic.coexistence_hooks.rollup_plan_tasks",  # skipped while coexisting
 	],
 }
 
@@ -286,7 +300,10 @@ override_doctype_dashboards = {
 # The roses mobile app and desk JS still call the old upande_agriculture paths; they resolve here.
 # Budget/projection/week-summary paths are mapped by upande_crop_material_planning and the
 # seedling-request/propagation/trial paths by upande_propagation.
-override_whitelisted_methods = {
+# Old upande_agriculture / upande_summer_flowers path -> production's function. Not hooked directly: each old path
+# is hooked to a dispatcher in legacy_paths.py, which runs the old app's own function while production coexists with
+# it (production/logic/coexistence.py) and production's afterwards. Hooked at the end of this file.
+LEGACY_PATHS = {
 	"upande_agriculture.api.mark_cycle_harvestable": "upande_production.api.crop_production.mark_cycle_harvestable",
 	"upande_agriculture.api.submit_production_plan": "upande_production.api.crop_production.submit_production_plan",
 	"upande_agriculture.api.list_active_cycles": "upande_production.api.crop_production.list_active_cycles",
@@ -317,14 +334,15 @@ MOBILE_ENDPOINTS = (
 # Not overridden, so a site that still runs upande_agriculture keeps its own: the projection / forecast
 # endpoints (getProductionProjection, updateRevisedForecast: upande_crop_material_planning) and seedling requests
 # and propagation (upande_propagation).
-override_whitelisted_methods.update({
+LEGACY_PATHS.update({
 	f"upande_agriculture.mobile.api.{name}": f"upande_production.mobile.crop_production.{name}"
 	for name in MOBILE_ENDPOINTS
 })
 del MOBILE_ENDPOINTS
 # The week's expected harvest from production's Crop Forecast (the roses app's forecast screen).
-override_whitelisted_methods["upande_agriculture.mobile.api.getWeekForecast"] = (
+LEGACY_PATHS["upande_agriculture.mobile.api.getWeekForecast"] = (
 	"upande_production.mobile.week_forecast.getWeekForecast")
+override_whitelisted_methods = {}
 # Owned by the post-harvest (packhouse) app: bucket scanning, sea freight orders, greenhouse audits. Production keeps
 # none of their code; the old paths forward to the post-harvest app (hook production_post_harvest), else to
 # upande_agriculture while it still runs, else answer a clear error (mobile/post_harvest_paths.py). The names are
@@ -559,4 +577,8 @@ SUMMER_FLOWERS_OVERRIDES = {
 	"upande_summer_flowers.summer_flowers.route_ways.route_info": "upande_production.summer_flowers.route_ways.route_info",
 	"upande_summer_flowers.summer_flowers.route_ways.route_stages": "upande_production.summer_flowers.route_ways.route_stages",
 }
-override_whitelisted_methods.update(SUMMER_FLOWERS_OVERRIDES)
+LEGACY_PATHS.update(SUMMER_FLOWERS_OVERRIDES)
+# each old path -> its dispatcher (legacy_paths.py; the name is the old path with every "." as "__")
+override_whitelisted_methods.update({
+	old: "upande_production.legacy_paths." + old.replace(".", "__") for old in LEGACY_PATHS
+})

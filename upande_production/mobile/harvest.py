@@ -157,6 +157,20 @@ def _entry_crops() -> list[str]:
 		order_by="sort_order, crop_name")
 
 
+def _plan_crops(user=None) -> list[str]:
+	"""Enabled Production Sections the user may see ("Sections a role may see"), in the desk's order: whatever the
+	crop and however (or whether) it is harvested, it has plans, tasks and approvals."""
+	from upande_production.production.logic.settings import limited_sections
+
+	names = frappe.get_all("Production Section", filters={"enabled": 1}, pluck="name", order_by="sort_order, crop_name")
+	return visible_sections(names, limited_sections(user))
+
+
+def visible_sections(names, only) -> list[str]:
+	"""`names` kept in order, narrowed to `only` (None: every one). Pure."""
+	return list(names) if only is None else [n for n in names if n in only]
+
+
 def _crate_units(farm=None, crop=None, mode=None):
 	"""Leaf Production Units (not retired) of crops harvested in containers, or with mode "entry" of every crop that
 	runs cycles, with their section and current item."""
@@ -193,10 +207,19 @@ def get_farms(mode=None, **kw):
 @frappe.whitelist()
 def get_crops(mode=None, **kw):
 	"""[{name, crop_key, label, container, content_per_container, harvest_uom}] - crops harvested in containers, or
-	with mode "entry" every crop that runs cycles (Configure's crop picker). `container` is the section's first
-	container (None: weighed)."""
+	with mode "entry" every crop that runs cycles (Configure's crop picker), or with mode "plan" every enabled crop
+	the user may see (the supervisor app's crop chooser: plans, tasks, labour and approvals work for any crop, so
+	roses and summer flowers are listed beside the crops harvested in containers; each row then also carries
+	`icon_key`, the section's tile picture). `container` is the section's first container (None: weighed or not
+	harvested in containers, which the app takes as "no container harvest here")."""
 	try:
-		names = _entry_crops() if _s(mode) == "entry" else H.crate_crops()
+		mode = _s(mode)
+		if mode == "plan":
+			return [{"name": c.name, "crop_key": c.crop_key, "label": c.crop_name, "icon_key": c.icon_key or None,
+				**_container_keys(c.name)} for c in frappe.get_all(
+				"Production Section", filters={"name": ("in", _plan_crops() or [""])},
+				fields=["name", "crop_key", "crop_name", "icon_key"], order_by="sort_order, crop_name")]
+		names = _entry_crops() if mode == "entry" else H.crate_crops()
 		return [{"name": c.name, "crop_key": c.crop_key, "label": c.crop_name, **_container_keys(c.name)} for c in frappe.get_all(
 			"Production Section", filters={"name": ("in", names or [""])},
 			fields=["name", "crop_key", "crop_name"], order_by="sort_order, crop_name")]

@@ -22,6 +22,10 @@ TYPE_CATEGORY = {"Planting": "Other", "Key activity": "Pruning", "Harvesting": "
 
 
 def execute():
+	from upande_production.production.logic import coexistence
+
+	if coexistence.held_back("merge_field_activity_into_field_operation"):  # beside upande_agriculture / upande_summer_flowers: the take-over runs it
+		return
 	if not frappe.db.table_exists("Field Activity") or not frappe.db.table_exists("Field Operation"):
 		return
 	module = frappe.db.get_value("DocType", "Field Activity", "module")

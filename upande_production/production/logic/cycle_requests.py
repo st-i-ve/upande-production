@@ -25,7 +25,8 @@ EDITABLE = PROTECTED + ("status", "notes")
 DATES = ("start_date", "planting_date", "expected_harvest_start", "expected_harvest_end")
 CLOSING = ("Closed", "Cancelled")
 LOGIC_FLAG = "cycle_request_logic"  # set while this module writes a request; the doctype refuses other writes
-GUARD_FLAGS = ("cycle_change_request", "in_demo_seed", "in_migrate", "in_install", "in_patch")
+GUARD_FLAGS = ("cycle_change_request", "in_demo_seed", "in_migrate", "in_install", "in_patch",
+	"cycle_cutback")  # cutback.cut_back closes a cycle and starts the next for whoever marks the cutback task done
 
 
 @contextlib.contextmanager

@@ -47,6 +47,10 @@ def _remove(doctype: str, doctype_field: str, wanted: dict[str, str], owned: set
 
 
 def execute():
+	from upande_production.production.logic import coexistence
+
+	if coexistence.held_back("remove_unowned_crop_scripts"):  # beside upande_agriculture / upande_summer_flowers: the take-over runs it
+		return
 	owned = app_modules()
 	removed = _remove("Client Script", "dt", CLIENT_SCRIPTS, owned)
 	removed += _remove("Server Script", "reference_doctype", SERVER_SCRIPTS, owned)

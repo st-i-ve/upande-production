@@ -21,4 +21,8 @@ def get_context(context):
 	context.no_cache = 1
 	context.title = _("Summer Flowers — Overview")
 	context.show_sidebar = False
+	# the old summer flowers app's API while production coexists with it (this page shadows its own)
+	from upande_production.production.logic import coexistence
+
+	context.sf_api = coexistence.summer_flowers_api_root()
 	return context

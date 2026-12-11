@@ -13,6 +13,8 @@
 // Monday; single-date events (planting, pinch, first harvest, uproot) land on the day
 // itself as a marker, so a week can carry both.
 
+// While production coexists with upande_summer_flowers its own sf_calendar (loaded first) is kept.
+if (!(window.sf_calendar && window.frappe && frappe.boot && frappe.boot.upande_production_coexisting))
 window.sf_calendar = (function () {
 	const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 	const MONTHS = ["January", "February", "March", "April", "May", "June", "July",

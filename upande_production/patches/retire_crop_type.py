@@ -28,6 +28,10 @@ def _shipped_by_installed_app() -> str | None:
 
 
 def execute():
+	from upande_production.production.logic import coexistence
+
+	if coexistence.held_back("retire_crop_type"):  # beside upande_agriculture / upande_summer_flowers: the take-over runs it
+		return
 	if not frappe.db.exists("DocType", "Crop Type"):
 		return
 	app = _shipped_by_installed_app()

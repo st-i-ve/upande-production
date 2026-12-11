@@ -64,6 +64,17 @@ def _guard():
 		frappe.throw(_("Please sign in."), frappe.PermissionError)
 
 
+def version_or_blank(name):
+	"""The cycle's protocol version, or an empty record when it names none (or one since deleted).
+
+	Hundreds of cycles taken over from the old app were planted before protocols were versioned and carry no
+	version. Their detail still has everything else to show -- flushes, harvests, dates -- so the protocol
+	figures read as blank rather than the whole page failing."""
+	if not name or not frappe.db.exists("Crop Protocol Version", name):
+		return frappe._dict()
+	return frappe.get_cached_doc("Crop Protocol Version", name)
+
+
 def _cycle(name):
 	_guard()
 	doc = frappe.get_doc("Crop Cycle", name)
@@ -150,8 +161,7 @@ def crop_cycles(variety=None, farm=None, block=None, status=None):
 def crop_cycle_detail(cycle):
 	"""One cycle in full: flushes, per-grade targets and the override state."""
 	doc = _cycle(cycle)
-	v = frappe.get_cached_doc("Crop Protocol Version",
-	                          doc.custom_crop_protocol_version)
+	v = version_or_blank(doc.custom_crop_protocol_version)
 	today = getdate(nowdate())
 	flushes = []
 	for r in doc.custom_flush_schedule:

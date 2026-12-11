@@ -718,6 +718,29 @@ def _native_blocks(rows):
 	return blocks
 
 
+WAYS_FIELD = "custom_sf_ways"
+WAY_LOSSES = ("order_loss_pct", "rooting_success_pct", "field_establishment_pct")
+
+
+def _losses_per_chain(doc, chains, native=False):
+	"""{id(stage row): the way's own loss figures}, where the ways line up (live, 20 Nov).
+
+	The ways table and the chains are built from each other and stay in step -- sync_route_from_ways writes
+	one chain per way, in order. Where they do not line up (a protocol mid-edit, a version snapshotted before
+	the ways existed) nothing is claimed and every chain falls back to the protocol."""
+	ways = list(doc.get("ways" if native else WAYS_FIELD) or [])
+	if not ways or len(ways) != len(chains):
+		return {}
+	out = {}
+	for way, chain in zip(ways, chains):
+		mine = {k: flt(way.get(k)) for k in WAY_LOSSES}
+		if not any(mine.values()):
+			continue
+		for stage, _steps in chain:
+			out[id(stage)] = mine
+	return out
+
+
 def set_route_quantities(doc, native=False):
 	"""Write the protocol's own arithmetic onto the route's quantity columns.
 
@@ -733,8 +756,11 @@ def set_route_quantities(doc, native=False):
 	cycles = cint(_n(doc, "max_multiplication_cycles", native=native))
 	per_cycle = _n(doc, "multiplication_factor_per_cycle", native=native)
 	factor = multiplication_factor(cycles, per_cycle)
-	rooting = _n(doc, "rooting_success_pct", 100, native=native) / 100.0
-	establishment = _n(doc, "field_establishment_pct", 100, native=native) / 100.0
+	# Losses are stated on the road and nowhere else (live, 20 Nov): a road that
+	# says nothing loses nothing. There is no protocol-wide figure to fall back
+	# to: one pair of numbers answered for every road, which is almost never
+	# true of tissue culture and bare roots. Only the order allowance still falls
+	# back to the protocol's.
 	rows = (doc.get("material_route") or []) if native else None
 
 	# Weeks each stage takes, off the protocol's own timings. They were typed on the
@@ -767,10 +793,15 @@ def set_route_quantities(doc, native=False):
 	# left blank.
 	# Weeks typed against each way's stages are also honoured on a single route:
 	# they are the only place those weeks are entered now (see route_ways).
-	multi = len(_chains_of(blocks)) > 1 or bool(not native and doc.flags.sf_typed_weeks)
+	chains = _chains_of(blocks)
+	multi = len(chains) > 1 or bool(not native and doc.flags.sf_typed_weeks)
+	own = _losses_per_chain(doc, chains, native=native)
 
 	for stage, steps in blocks:
 		name = stage.stage
+		mine = own.get(id(stage)) or {}
+		rooting = flt(mine.get("rooting_success_pct")) / 100.0 or 1.0
+		establishment = flt(mine.get("field_establishment_pct")) / 100.0 or 1.0
 		standing = 1 if name in STANDING_STAGES else 0
 		stage.is_purchase = 1 if id(stage) in bought_in_chain else 0
 		typed_weeks = cint(stage.get("weeks")) if multi else 0
@@ -842,7 +873,8 @@ def set_route_quantities(doc, native=False):
 			# order allowance they should have carried was never applied at all.
 			# What is bought is an arrival; the raising is the stage after it.
 			stage.yields_per_unit = 1
-			stage.loss_pct = _n(doc, "tc_order_loss_pct", native=native)
+			stage.loss_pct = (flt(mine.get("order_loss_pct"))
+			                  or _n(doc, "tc_order_loss_pct", native=native))
 		elif name in ROOTING_LOSSES:
 			# Raising bought or cut material to something plantable. What is lost
 			# here is what fails to root; what fails to establish is the ground's
@@ -1302,7 +1334,7 @@ def validate(doc, method=None):
 	align_flush_pinch(doc)
 	derive(doc)
 	check_route(doc)
-	set_raised_from_pool(doc)
+	set_cut_from_own_stock(doc)
 	set_row_types(doc)
 	set_harvest_is_scheduled(doc)
 	check_lifts(doc)
@@ -1345,12 +1377,6 @@ def _comparable(doc_or_version, from_protocol):
 			continue
 		name = source_field(f.fieldname) if from_protocol else f.fieldname
 		val = doc_or_version.get(name)
-		if from_protocol and f.fieldname == "cutting_reject_pct" and not flt(val):
-			# The snapshot's own controller fills a blank with the house allowance;
-			# a protocol that says nothing is not a change from it.
-			from upande_production.crop_production.doctype.crop_protocol_version.crop_protocol_version import (
-				DEFAULT_STAGE_LOSS_PCT)
-			val = DEFAULT_STAGE_LOSS_PCT
 		if f.fieldtype == "Table":
 			out[f.fieldname] = [
 				tuple("" if not r.get(k) else
@@ -1393,7 +1419,7 @@ def lift_slack():
 	return lift_share_tolerance()
 
 
-def set_raised_from_pool(doc):
+def set_cut_from_own_stock(doc):
 	"""Whether this crop is cut from a pool of its own, or handed its material.
 
 	Derived from the route rather than asked for, because the route already
@@ -1403,7 +1429,7 @@ def set_raised_from_pool(doc):
 	a measurement nobody has taken rather than a question that does not apply.
 	"""
 	rows = route_rows(doc) or []
-	doc.custom_sf_raised_from_pool = 1 if any(
+	doc.custom_sf_cut_from_own_stock = 1 if any(
 		(r.get("stage") or "") in POOL_STAGES for r in rows) else 0
 
 
@@ -1728,7 +1754,9 @@ def approve(protocol):
 	doc.db_set("custom_sf_approved_on", now_datetime(), update_modified=False)
 	doc.db_set("custom_sf_pending_changes", None, update_modified=False)
 	doc.db_set("custom_version_count", cint(last) + 1, update_modified=False)
-	frappe.db.commit()
+	# No commit here. approve() runs inside Crop Protocol's on_update, and a commit
+	# there made the snapshot permanent before the save had finished: a later hook
+	# that threw could not roll it back. The request (or the caller) commits.
 	return {"version": v.name, "version_no": v.version, "supersedes": prior_name,
 	        "effective_from": str(effective),
 	        "changed": changed}
@@ -1813,6 +1841,9 @@ def out_of_date_protocols():
 def recalculate(protocol):
 	"""The deliberate recalculation: recompute and save, then the normal save rules apply
 	(including the status falling back to Draft where the approved snapshot differs)."""
+	from upande_production.production.logic import coexistence
+
+	coexistence.refuse_while_coexisting(PROTOCOL_DOCTYPE)  # the old app's protocol rules run until the take-over
 	doc = frappe.get_doc(PROTOCOL_DOCTYPE, protocol)
 	doc.check_permission("write")
 	doc.flags.sf_force_recompute = True

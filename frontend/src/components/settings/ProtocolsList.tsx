@@ -53,13 +53,47 @@ export interface ProtocolActions {
   saveDraft: (v: ProtocolVersion, tables: ProtocolTables) => void;
 }
 
-export const KEY_HINT = "List key activities in the order of their week.";
+export const KEY_HINT = "List key activities in the order of their week. Week 1 is the planting week; 0 or less is before planting (bed making, mulch, poles).";
+export const LATER_WEEK_HINT = "Week in later cycles (from cutback). Leave empty to use Week.";
+export const LATER_CULTURAL_HINT = "In later cycles (from cutback). Leave empty to use the first-cycle value.";
+/** Lowest key week: 12 weeks before planting. */
+export const MIN_KEY_WEEK = -12;
 
-const EMPTY_KEY: KeyActivity = { operation: null, week: null, repeats: "Every cycle", planned_qty: null, description: null };
+const EMPTY_KEY: KeyActivity = { operation: null, week: null, later_cycle_week: null, repeats: "Every cycle", planned_qty: null, description: null };
 const EMPTY_CULTURAL: CulturalActivity = {
   operation: null, schedule: "Interval", interval_weeks: null, times_per_week: 1, establishment_period_weeks: null,
-  pre_harvest_interval_days: null, occurrences: null, planned_qty: null, description: null,
+  pre_harvest_interval_days: null, occurrences: null, later_cycle_timing: 0, later_cycle_establishment_weeks: null,
+  later_cycle_occurrences: null, planned_qty: null, description: null,
 };
+
+type LaterField = "later_cycle_establishment_weeks" | "later_cycle_occurrences";
+const FIRST: Record<LaterField, "establishment_period_weeks" | "occurrences"> = {
+  later_cycle_establishment_weeks: "establishment_period_weeks",
+  later_cycle_occurrences: "occurrences",
+};
+
+/**
+ * A later-cycle field of a cultural row as shown; null (empty) = the first-cycle value. The server keeps 0 for
+ * empty, so a 0 is shown (and counts) only on a row with `later_cycle_timing` ticked.
+ */
+export function laterValue(r: CulturalActivity, field: LaterField): number | null {
+  const v = Number(r[field] ?? 0);
+  return Number(r.later_cycle_timing) ? v : v || null;
+}
+
+/**
+ * Set a later-cycle field of a cultural row. Typing 0 in either field ticks `later_cycle_timing` (so the 0 counts:
+ * from the cutback week / until the cycle ends); the other field, if empty, then takes the first-cycle value so it
+ * still means the same.
+ */
+export function patchLater(r: CulturalActivity, field: LaterField, v: number | null): Partial<CulturalActivity> {
+  const other: LaterField = field === "later_cycle_establishment_weeks" ? "later_cycle_occurrences" : "later_cycle_establishment_weeks";
+  const shown = laterValue(r, other);
+  if (v === 0 || shown === 0) {
+    return { later_cycle_timing: 1, [field]: v ?? Number(r[FIRST[field]] ?? 0), [other]: shown ?? Number(r[FIRST[other]] ?? 0) };
+  }
+  return { later_cycle_timing: 0, [field]: v, [other]: shown };
+}
 
 const REPEATS = ["Every cycle", "First cycle only"];
 const SCHEDULES = ["Interval", "As needed"];
@@ -276,7 +310,7 @@ function Activities({ v, operations, editable, onSave }: {
         {t.key_activities.length > 0 && (
           <table className="w-full min-w-[34rem] text-[12.5px]">
             <thead><tr className={TH_CLS}>
-              <th className={TH}>Activity</th><th className={TH}>Week</th><th className={TH}>Repeats</th><th className={`${TH} text-right`}>Qty</th><th className={TH}>Description</th>{editable && <th />}
+              <th className={TH}>Activity</th><th className={TH} title="Week from planting: 1 is the planting week; 0 or less is before planting">Week</th><th className={TH} title={LATER_WEEK_HINT}>Later cycles</th><th className={TH}>Repeats</th><th className={`${TH} text-right`}>Qty</th><th className={TH}>Description</th>{editable && <th />}
             </tr></thead>
             <tbody>
               {t.key_activities.map((r, i) => {
@@ -287,8 +321,15 @@ function Activities({ v, operations, editable, onSave }: {
                     <td className="py-1 pr-2"><OpCell value={r.operation} options={scheduled} label={`Key activity ${i + 1}`} editable={editable} names={names} onChange={(x) => patch("key_activities", i, { operation: x })} /></td>
                     <td className="py-1 pr-2">
                       {editable
-                        ? <Input aria-label={`Week for ${op}`} aria-invalid={wrong || undefined} className={cn("h-8 w-16", wrong && "border-[var(--sd-data-red)] text-[var(--sd-data-red)]")} type="number" min="1" value={r.week ?? ""} onChange={(e) => patch("key_activities", i, { week: num(e.target.value) })} />
+                        ? <Input aria-label={`Week for ${op}`} aria-invalid={wrong || undefined} className={cn("h-8 w-16", wrong && "border-[var(--sd-data-red)] text-[var(--sd-data-red)]")} type="number" min={MIN_KEY_WEEK} value={r.week ?? ""} onChange={(e) => patch("key_activities", i, { week: num(e.target.value) })} />
                         : <span className="tabular-nums text-[var(--sd-muted)]">{r.week ?? "—"}</span>}
+                    </td>
+                    <td className="py-1 pr-2">
+                      {r.repeats === "First cycle only"
+                        ? <span className="text-[var(--sd-quiet)]" title="Not done in later cycles">—</span>
+                        : editable
+                          ? <Input aria-label={`Week in later cycles for ${op}`} title={LATER_WEEK_HINT} placeholder={r.week != null ? String(r.week) : ""} className="h-8 w-16" type="number" min="1" value={r.later_cycle_week || ""} onChange={(e) => patch("key_activities", i, { later_cycle_week: num(e.target.value) })} />
+                          : <span className="tabular-nums text-[var(--sd-muted)]">{r.later_cycle_week || "same"}</span>}
                     </td>
                     <td className="py-1 pr-2">
                       {editable
@@ -331,6 +372,8 @@ function Activities({ v, operations, editable, onSave }: {
               <th className={TH} title="weeks after planting / last harvest">Establishment period (weeks)</th>
               <th className={TH} title="days before harvest">Pre-harvest interval, PHI (days)</th>
               <th className={TH} title="number of weeks the activity falls due; leave empty to repeat until the cycle ends">Occurrences</th>
+              <th className={TH} title={`Establishment period, weeks after cutback. ${LATER_CULTURAL_HINT}`}>Later cycles: establishment</th>
+              <th className={TH} title={`Occurrences after cutback; 0 repeats until the cycle ends. ${LATER_CULTURAL_HINT}`}>Later cycles: occurrences</th>
               <th className={`${TH} text-right`}>Qty</th>
               <th className={TH}>Description</th>{editable && <th />}
             </tr></thead>
@@ -359,6 +402,17 @@ function Activities({ v, operations, editable, onSave }: {
                     <td className="py-1 pr-2">{numCell("establishment_period_weeks", "Establishment period weeks")}</td>
                     <td className="py-1 pr-2">{numCell("pre_harvest_interval_days", "PHI days")}</td>
                     <td className="py-1 pr-2">{numCell("occurrences", "Occurrences", asNeeded, "until cycle end")}</td>
+                    {(["later_cycle_establishment_weeks", "later_cycle_occurrences"] as const).map((f) => {
+                      const val = laterValue(r, f);
+                      const lbl = f === "later_cycle_establishment_weeks" ? "Establishment weeks in later cycles" : "Occurrences in later cycles";
+                      return (
+                        <td key={f} className="py-1 pr-2">
+                          {editable
+                            ? <Input aria-label={`${lbl} for ${op}`} title={LATER_CULTURAL_HINT} placeholder="same" className="h-8 w-20" type="number" min="0" disabled={asNeeded} value={asNeeded || val == null ? "" : val} onChange={(e) => patch("cultural_activities", i, patchLater(r, f, num(e.target.value)))} />
+                            : <span className="tabular-nums text-[var(--sd-muted)]">{asNeeded ? "—" : val == null ? "same" : f === "later_cycle_occurrences" && val === 0 ? "until cycle end" : val}</span>}
+                        </td>
+                      );
+                    })}
                     <td className="py-1 pr-2 text-right">
                       {editable
                         ? <Input aria-label={`Planned qty for ${op}`} className="ml-auto h-8 w-20 text-right" type="number" value={r.planned_qty ?? ""} onChange={(e) => patch("cultural_activities", i, { planned_qty: num(e.target.value) })} />

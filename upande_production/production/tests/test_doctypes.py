@@ -41,10 +41,10 @@ NEW_FIELDS = {
 		"harvest_interval_weeks", "is_flowering", "weeks_to_first_flowering", "weeks_flowering_to_harvest",
 		"weeks_to_reflower_after_harvest", "plants_per_m2",
 	],
-	"Production Protocol Key Activity": ["operation", "week", "repeats", "planned_qty", "description"],
+	"Production Protocol Key Activity": ["operation", "week", "later_cycle_week", "repeats", "planned_qty", "description"],
 	"Production Protocol Cultural Activity": [
 		"operation", "schedule", "interval_weeks", "establishment_period_weeks", "pre_harvest_interval_days",
-		"planned_qty", "description",
+		"later_cycle_timing", "later_cycle_establishment_weeks", "later_cycle_occurrences", "planned_qty", "description",
 	],
 	"Production Protocol Capital Activity": ["operation", "description", "budget_per_ha"],
 	"Production Crop Cycle": [

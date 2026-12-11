@@ -79,7 +79,8 @@ class _Week:
 		self.active = supervisors.active_map(self.rows)
 		self.keyed = supervisors.by_key(self.rows, self.active)
 		plans = frappe.get_all("Production Work Plan", filters={"crop": crop, "plan_year": year, "plan_week": week}, pluck="name")
-		task_filters = unit_filter({"parent": ("in", plans), "parenttype": "Production Work Plan", **task_approval.visible_filter()})
+		task_filters = unit_filter({"parent": ("in", plans), "parenttype": "Production Work Plan", "past_planned": 0,
+			**task_approval.visible_filter()})  # a past week's read-only records are nobody's work
 		self.tasks = frappe.get_all("Work Plan Task", filters=task_filters,
 			fields=["parent", "supervisor", "status", "deviation", "due_date", "unit", "operation"],
 			parent_doctype="Production Work Plan") if plans else []

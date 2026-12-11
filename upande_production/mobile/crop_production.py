@@ -677,6 +677,11 @@ def productionPlanAction():
 	comment = (data.get("comment") or "").strip()
 	rating = data.get("rating")
 	try:
+		# The old path upande_agriculture.mobile.api.productionPlanAction lands here while coexisting when the old
+		# app has no such function (live 54bdaad): the plan is still the old app's, so no write.
+		from upande_production.production.logic.coexistence import refuse_while_coexisting
+
+		refuse_while_coexisting("Production Plan Form")
 		if not name or not action:
 			frappe.throw(_("name and action are required."))
 		if action == "Reject" and not comment:

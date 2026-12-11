@@ -5,6 +5,7 @@ from frappe.tests import IntegrationTestCase
 
 from upande_production import hooks
 from upande_production.summer_flowers import planning, protocol_math
+from upande_production.tests import not_coexisting
 
 
 class V:
@@ -66,18 +67,22 @@ class TestWiring(IntegrationTestCase):
 					frappe.get_attr(p)
 		for p in hooks.override_doctype_class.values():
 			frappe.get_attr(p)
-		for p in [hooks.before_migrate, *hooks.after_migrate]:
+		for p in [*hooks.before_migrate, *hooks.after_migrate]:
 			frappe.get_attr(p)
 
 	def test_no_summer_flowers_imports_remain(self):
 		import pathlib
+		import re
 
+		# an import or a dotted path into the old app; a docstring saying where code was ported from is fine
+		uses = re.compile(r"^\s*(from|import)\s+upande_summer_flowers\b|[\"']upande_summer_flowers\.", re.M)
 		root = pathlib.Path(frappe.get_app_path("upande_production"))
 		hits = [str(f) for f in list((root / "summer_flowers").rglob("*.py")) + list((root / "www").glob("*.py"))
-			if "upande_summer_flowers" in f.read_text() and "SUMMER_FLOWERS" not in f.read_text()]
+			if uses.search(f.read_text()) and "SUMMER_FLOWERS" not in f.read_text()]
 		self.assertEqual(hits, [])
 
 
+@not_coexisting
 class TestProtocolResaveGuard(IntegrationTestCase):
 	"""A save with no edit changes nothing; a real edit recomputes; the diff writes nothing."""
 

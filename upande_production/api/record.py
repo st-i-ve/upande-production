@@ -30,6 +30,11 @@ RECORD_DOCTYPES = (
 	"Harvest Batch",
 )
 
+# Production's own records in that list; the others belong to upande_agriculture / upande_summer_flowers on a site
+# where production still coexists with them (production/logic/coexistence.py): the modal shows those read-only,
+# without operations or workflow actions, until the take-over (the old app's screens edit them meanwhile).
+OWN_DOCTYPES = ("Harvest Batch", "Stock Entry")
+
 LAYOUT = ("Section Break", "Column Break", "Tab Break")
 # What never travels: the form's buttons, images and HTML (the desk fills those with JS).
 SKIP = ("Button", "Image", "Fold", "Heading")
@@ -465,12 +470,28 @@ def _related(doc):
 
 # ---------------------------------------------------------------------------------------------- endpoints
 
+def read_only(doctype) -> bool:
+	"""True while an old app runs this doctype (coexisting): the modal shows it and changes nothing."""
+	if doctype in OWN_DOCTYPES:
+		return False
+	from upande_production.production.logic import coexistence
+
+	return coexistence.coexisting()
+
+
+def _refuse_while_coexisting(doctype):
+	if read_only(doctype):
+		frappe.throw(_("{0} is still run by the old app on this site: use its screens until production takes over.")
+			.format(_(doctype)), title=_("Not yet taken over"))
+
+
 @frappe.whitelist()
 def record(doctype, name):
 	"""The document and everything the modal needs to show and operate on it."""
 	_guard()
 	_check_doctype(doctype)
 	if not name or name == "new":
+		_refuse_while_coexisting(doctype)
 		# a blank document with its defaults, for the modal to fill in; saving it (frappe.client.save) inserts it
 		doc = frappe.new_doc(doctype)
 		doc.check_permission("create")
@@ -479,17 +500,25 @@ def record(doctype, name):
 		doc.check_permission("read")
 		doc.apply_fieldlevel_read_permissions()
 	meta = _meta_payload(doc)
+	locked = read_only(doctype)
+	perms = _perms(doc)
+	workflow = None if doc.is_new() else _workflow(doc)
+	if locked:
+		perms = {p: (p == "read" and v) for p, v in perms.items()}
+		if workflow:
+			workflow["transitions"] = []
 	return {
 		"doctype": doctype,
 		"name": doc.name,
 		"doc": doc.as_dict(),
 		"meta": meta,
 		"titles": _titles(doc, meta),
-		"perms": _perms(doc),
-		"workflow": None if doc.is_new() else _workflow(doc),
-		"operations": [] if doc.is_new() else _operations(doc),
+		"perms": perms,
+		"workflow": workflow,
+		"operations": [] if doc.is_new() or locked else _operations(doc),
 		"related": {} if doc.is_new() else _related(doc),
 		"is_new": doc.is_new(),
+		"read_only": locked,
 	}
 
 
@@ -498,6 +527,7 @@ def act(doctype, name, action, args=None):
 	"""Run one registered operation on one record. The controller's own checks still apply."""
 	_guard()
 	_check_doctype(doctype)
+	_refuse_while_coexisting(doctype)
 	args = frappe.parse_json(args) if isinstance(args, str) else (args or {})
 	op = next((o for o in OPERATIONS.get(doctype, []) if o.key == action), None)
 	if not op:

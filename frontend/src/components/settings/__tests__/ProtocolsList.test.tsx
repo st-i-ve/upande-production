@@ -1,7 +1,7 @@
 import "@testing-library/jest-dom/vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { ProtocolsList, outOfOrder, type OpOption, type ProtocolActions } from "@/components/settings/ProtocolsList";
+import { ProtocolsList, laterValue, outOfOrder, patchLater, type OpOption, type ProtocolActions } from "@/components/settings/ProtocolsList";
 import type { ProtocolFamily, ProtocolVersion } from "@/lib/protocols-api";
 
 const operations: OpOption[] = [
@@ -71,7 +71,7 @@ describe("ProtocolsList", () => {
     open();
     for (const t of ["Key activities", "Cultural activities"]) expect(screen.getByRole("region", { name: t })).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Capital activities" })).toBeNull();
-    expect(screen.getByText("List key activities in the order of their week.")).toBeInTheDocument();
+    expect(screen.getByText(/^List key activities in the order of their week\. Week 1 is the planting week; 0 or less is before planting/)).toBeInTheDocument();
     expect(within(screen.getByTestId("protocol-template")).getByText("Interval")).toBeInTheDocument();
   });
 
@@ -181,6 +181,45 @@ describe("ProtocolsList", () => {
     open(version({ version_status: "Active", cultural_activities: [{ operation: "OP-SPRAY", schedule: "Interval", interval_weeks: 1, times_per_week: 3, establishment_period_weeks: 0, pre_harvest_interval_days: 0, planned_qty: null, description: null }] }));
     expect(screen.getByText("Per week")).toBeInTheDocument();
     expect(screen.getByText("3× / week")).toBeInTheDocument();
+  });
+
+  it("key rows take a week in later cycles; empty means the same week, first-cycle-only rows have none", () => {
+    const a = open(version({ key_activities: [
+      { operation: "OP-SPRAY", week: -2, repeats: "First cycle only", planned_qty: null, description: null },
+      { operation: "OP-PRUNE", week: 22, later_cycle_week: 0, repeats: "Every cycle", planned_qty: null, description: null },
+    ] }));
+    expect(screen.queryByLabelText("Week in later cycles for Spraying")).toBeNull();
+    expect(screen.getByTestId("key-row-0")).not.toHaveAttribute("data-out-of-order");
+    const later = screen.getByLabelText("Week in later cycles for Pruning") as HTMLInputElement;
+    expect(later).toHaveValue(null);
+    expect(later).toHaveAttribute("placeholder", "22");
+    fireEvent.change(later, { target: { value: "20" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+    expect(vi.mocked(a.saveDraft).mock.calls[0][1].key_activities[1].later_cycle_week).toBe(20);
+  });
+
+  it("cultural rows take an establishment and occurrences for later cycles", () => {
+    const a = open();
+    const est = screen.getByLabelText("Establishment weeks in later cycles for Spraying") as HTMLInputElement;
+    expect(est).toHaveValue(null);
+    fireEvent.change(est, { target: { value: "2" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
+    const row = vi.mocked(a.saveDraft).mock.calls[0][1].cultural_activities[0];
+    expect([row.later_cycle_establishment_weeks, row.later_cycle_occurrences ?? null, row.later_cycle_timing]).toEqual([2, null, 0]);
+  });
+
+  it("a typed 0 in a later-cycle field counts; the other keeps the first-cycle value", () => {
+    const r = version().cultural_activities[0];
+    expect(laterValue(r, "later_cycle_establishment_weeks")).toBeNull();
+    expect(laterValue({ ...r, later_cycle_establishment_weeks: 0 }, "later_cycle_establishment_weeks")).toBeNull();
+    const zero = patchLater({ ...r, occurrences: 4 }, "later_cycle_establishment_weeks", 0);
+    expect(zero).toEqual({ later_cycle_timing: 1, later_cycle_establishment_weeks: 0, later_cycle_occurrences: 4 });
+    const z = { ...r, ...zero };
+    expect(laterValue(z, "later_cycle_establishment_weeks")).toBe(0);
+    expect(patchLater(z, "later_cycle_establishment_weeks", 3)).toEqual(
+      { later_cycle_timing: 0, later_cycle_establishment_weeks: 3, later_cycle_occurrences: 4 });
+    expect(patchLater({ ...r, later_cycle_establishment_weeks: 3 }, "later_cycle_establishment_weeks", null)).toEqual(
+      { later_cycle_timing: 0, later_cycle_establishment_weeks: null, later_cycle_occurrences: null });
   });
 
   it("adds a row", () => {

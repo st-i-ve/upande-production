@@ -6,6 +6,7 @@ import frappe
 from frappe.tests.utils import FrappeTestCase
 
 from upande_production import hooks
+from upande_production.tests import not_coexisting
 
 
 def _resolve(path: str):
@@ -50,6 +51,7 @@ class TestOldPathsResolve(FrappeTestCase):
 		self.assertEqual(offenders, [])
 
 
+@not_coexisting
 class TestOwnershipPatch(FrappeTestCase):
 	def test_flips_agriculture_module_and_is_a_noop_otherwise(self):
 		from upande_production.patches import take_over_from_upande_agriculture as p

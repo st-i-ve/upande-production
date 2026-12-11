@@ -17,9 +17,9 @@ from upande_production.production.logic.settings import crop_allowed, is_manager
 
 DT = "Production Protocol"
 STATUSES = ("Draft", "Pending Approval", "Active", "Superseded", "Rejected", "Retired")
-KEY_FIELDS = ("operation", "week", "repeats", "planned_qty", "description")
+KEY_FIELDS = ("operation", "week", "later_cycle_week", "repeats", "planned_qty", "description")
 CULTURAL_FIELDS = ("operation", "schedule", "interval_weeks", "times_per_week", "establishment_period_weeks", "pre_harvest_interval_days",
-	"occurrences", "planned_qty", "description")
+	"occurrences", "later_cycle_timing", "later_cycle_establishment_weeks", "later_cycle_occurrences", "planned_qty", "description")
 TABLES = {"key_activities": KEY_FIELDS, "cultural_activities": CULTURAL_FIELDS}
 # How a farm grows the variety (beds, lighting, harvest split): copied into every new version like the activities,
 # edited on a Draft, compared between versions. What the variety itself does is on Production Variety. What it is

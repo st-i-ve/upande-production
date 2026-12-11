@@ -49,4 +49,8 @@ def move_out(commit: bool = True) -> list[str]:
 
 
 def execute():
+	from upande_production.production.logic import coexistence
+
+	if coexistence.held_back("move_out_post_harvest_doctypes"):  # beside upande_agriculture / upande_summer_flowers: the take-over runs it
+		return
 	move_out()

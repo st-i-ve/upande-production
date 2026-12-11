@@ -2,7 +2,7 @@ import frappe
 from frappe import _
 from frappe.utils import now_datetime, today
 
-from upande_production.production.logic import labour, operation_crops, rules, task_approval, wm_bridge
+from upande_production.production.logic import labour, operation_crops, past_tasks, rules, task_approval, wm_bridge
 
 STATUSES = ("Open", "In Progress", "Done", "Partly Done", "Skipped")
 
@@ -74,6 +74,7 @@ def record_task_work(plan, task, status, entries, note="", work_date=None, overr
 	row = next((t for t in doc.tasks if t.name == task), None)
 	if not row:
 		frappe.throw(_("Task not found on plan {0}").format(plan), frappe.ValidationError)
+	past_tasks.refuse_if_past(row)  # past its planned date: read only, no status, crew or note
 	task_approval.refuse_if_awaiting(row, status)
 	in_wm = labour.connected()
 	if entries and in_wm:

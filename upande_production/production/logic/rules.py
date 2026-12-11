@@ -263,7 +263,7 @@ def _others(unit, window_from, window_to, exclude_work=None, exclude_task=None) 
 			continue
 		out.append({"operation": w.operation, "date": w.work_date, "key": w.operation})
 	tasks = frappe.get_all("Work Plan Task",
-		filters={"parenttype": "Production Work Plan", "unit": unit, "status": ("in", ["Open", "In Progress"]),
+		filters={"parenttype": "Production Work Plan", "unit": unit, "status": ("in", ["Open", "In Progress"]), "past_planned": 0,
 			"due_date": ("between", [window_from, window_to])},
 		fields=["name", "operation", "due_date"])
 	for t in tasks:
@@ -318,7 +318,7 @@ def buffer_breaches(ctx, operation, on_date) -> list:
 	label = op_info(operation)["label"]
 	out = []
 	for r in rows:
-		est = cint(r.get("establishment_period_weeks"))
+		est = schedule.cultural_timing(r, ctx.get("cycle_no", 1))[0]
 		if est > 0 and on_date < schedule.week_start(start, est + 1):
 			after = _("after the last harvest") if ctx.get("cycle_no", 1) > 1 else _("after planting")
 			week = max((on_date - start).days // 7 + 1, 1)
@@ -400,17 +400,19 @@ def rule_check(protocol) -> list:
 	[{operation, operation_name, repeat, day, stage, rule_status, breaches}]. Days count from the cycle
 	start (week N starts on day (N-1)*7); the harvest day is the variety's harvest stage start, else the
 	protocol's first harvest activity."""
+	from upande_production.production.logic import schedule
+
 	proto = frappe.get_doc("Production Protocol", protocol) if isinstance(protocol, str) else protocol
 	variety = proto.get("variety") if _has("Production Protocol", "variety") else None
 	segs, harvest_day = _timeline(variety)
 	steps = []
-	for r in proto.get("key_activities") or []:
-		steps.append({"operation": r.operation, "k": 0, "day": (max(cint(r.week), 1) - 1) * 7,
+	for r in proto.get("key_activities") or []:  # first-cycle timing; weeks of 0 or less fall before planting
+		steps.append({"operation": r.operation, "k": 0, "day": (cint(r.week) - 1) * 7,
 			"info": op_info(r.operation)})
 	for r in proto.get("cultural_activities") or []:
 		if r.schedule != "Interval" or cint(r.interval_weeks) < 1:
 			continue
-		first = cint(r.establishment_period_weeks) * 7
+		first = schedule.cultural_timing(r, 1)[0] * 7
 		horizon = max(harvest_day or 0, 182)
 		for k in range(0, 60):
 			day = first + k * cint(r.interval_weeks) * 7
@@ -441,7 +443,9 @@ def rule_check(protocol) -> list:
 		if br:
 			out.append({"operation": s["operation"], "operation_name": s["info"]["label"],
 				"repeat": s["k"] + 1, "day": s["day"], "stage": stage, "rule_status": worst(br), "breaches": br})
-	return out
+	from upande_production.production.logic import cutback
+
+	return out + cutback.protocol_warnings(proto)  # a cutback that cannot do its job, rows after it
 
 
 def _daywise(message: str) -> str:

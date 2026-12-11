@@ -7,6 +7,14 @@ left out when they would fall inside the pre-harvest interval (PHI, days before 
 it stays one plan item, with the quantity multiplied and a "x3 this week" note, so one task / one set of
 casual-labour records covers the week.
 As needed and capital rows are never scheduled. Pure over plain objects (dicts or documents).
+
+Key weeks of 0 or less are pre-planting weeks (week 0 = the 7 days before planting, -1 the week before).
+Later cycles (cycle_no > 1, started at a cutback) can keep their own timing, counted from the cutback:
+- a key row's `later_cycle_week` (0 / empty = its `week`). A later cycle has no planting, so it skips a
+  pre-planting row unless the row gives a later-cycle week;
+- a cultural row's `later_cycle_establishment_weeks` / `later_cycle_occurrences`, each used when set
+  (0 / empty = the first-cycle value). Ticking `later_cycle_timing` makes their zeros count too: from the
+  cutback week, and until the cycle ends. Rows without these fields plan as before.
 """
 
 from frappe.utils import add_days, cint, getdate
@@ -53,19 +61,46 @@ def times_per_week(row) -> int:
 	return min(max(cint(_g(row, "times_per_week")), 1), 7)
 
 
-def due_items(cycle_doc, protocol_doc, frm, to, harvest_start=None, picks=(), harvest_interval_weeks=None):
-	"""Every planned occurrence in [frm, to], sorted by date."""
+def key_week(row, cycle_no=1):
+	"""The week a key row falls in for a cycle, or None when that cycle skips it ("First cycle only" rows,
+	and pre-planting rows without a later-cycle week, in later cycles)."""
+	week = cint(_g(row, "week"))
+	if cint(cycle_no) <= 1:
+		return week
+	if _g(row, "repeats") == "First cycle only":
+		return None
+	later = cint(_g(row, "later_cycle_week"))
+	if later:
+		return later
+	return week if week >= 1 else None
+
+
+def cultural_timing(row, cycle_no=1) -> tuple[int, int]:
+	"""(establishment period weeks, occurrences; 0 = until the cycle ends) of a cultural row in a cycle."""
+	est, occ = cint(_g(row, "establishment_period_weeks")), cint(_g(row, "occurrences"))
+	if cint(cycle_no) <= 1:
+		return est, occ
+	exact = cint(_g(row, "later_cycle_timing"))
+	later_est, later_occ = cint(_g(row, "later_cycle_establishment_weeks")), cint(_g(row, "later_cycle_occurrences"))
+	return (later_est if exact or later_est else est), (later_occ if exact or later_occ else occ)
+
+
+def due_items(cycle_doc, protocol_doc, frm, to, harvest_start=None, picks=(), harvest_interval_weeks=None,
+		backfill=False):
+	"""Every planned occurrence in [frm, to], sorted by date. `backfill` (a past week generated on purpose)
+	also plans what falls before the cycle's schedule_from."""
 	frm, to = getdate(frm), getdate(to)
-	if _g(cycle_doc, "schedule_from"):  # an existing cycle: nothing before it is planned (no overdue backlog)
+	if _g(cycle_doc, "schedule_from") and not backfill:  # an existing cycle: nothing before it is planned (no overdue backlog)
 		frm = max(frm, getdate(_g(cycle_doc, "schedule_from")))
 	start = cycle_start(cycle_doc)
 	cycle = _g(cycle_doc, "name")
 	cycle_no = cint(_g(cycle_doc, "cycle_no", 1)) or 1
 	out = []
 	for row in protocol_doc.get("key_activities") or []:
-		if _g(row, "repeats") == "First cycle only" and cycle_no > 1:
+		week = key_week(row, cycle_no)
+		if week is None:
 			continue
-		due = week_start(start, cint(_g(row, "week")))
+		due = week_start(start, week)
 		if frm <= due <= to:
 			out.append({"ref": f"{cycle}:{_g(row, 'name')}:k", "kind": "key", "operation": _g(row, "operation"),
 				"due_date": due, "planned_qty": _g(row, "planned_qty", None), "note": _g(row, "description", None),
@@ -74,9 +109,9 @@ def due_items(cycle_doc, protocol_doc, frm, to, harvest_start=None, picks=(), ha
 		interval = cint(_g(row, "interval_weeks"))
 		if _g(row, "schedule") != "Interval" or interval < 1:
 			continue
-		first = week_start(start, cint(_g(row, "establishment_period_weeks")) + 1)
+		establishment, occurrences = cultural_timing(row, cycle_no)
+		first = week_start(start, establishment + 1)
 		phi = cint(_g(row, "pre_harvest_interval_days"))
-		occurrences = cint(_g(row, "occurrences"))
 		times = times_per_week(row)
 		qty = _g(row, "planned_qty", None)
 		note = _g(row, "description", None)
@@ -134,16 +169,22 @@ def harvest_context(cycle) -> dict:
 	return {"harvest_start": hs, "picks": picks, "harvest_interval_weeks": interval}
 
 
-def due_for_cycle(cycle_doc, protocol_doc, frm, to) -> list:
-	"""due_items with the cycle's harvest context filled in from the database. A cycle with `schedule_from`
-	(an existing cycle already in production) plans nothing before that date."""
+def schedule_from(cycle_doc):
+	"""The cycle's schedule_from (from the object, else the database), or None."""
 	import frappe
 
 	name = _g(cycle_doc, "name")
-	sf = _g(cycle_doc, "schedule_from") or (frappe.db.get_value("Production Crop Cycle", name, "schedule_from") if name else None)
-	if sf:
+	return _g(cycle_doc, "schedule_from") or (frappe.db.get_value("Production Crop Cycle", name, "schedule_from") if name else None)
+
+
+def due_for_cycle(cycle_doc, protocol_doc, frm, to, backfill=False) -> list:
+	"""due_items with the cycle's harvest context filled in from the database. A cycle with `schedule_from`
+	(an existing cycle already in production) plans nothing before that date, unless `backfill` (a past week
+	the user generates on purpose; its tasks are flagged past_planned and read only)."""
+	sf = schedule_from(cycle_doc)
+	if sf and not backfill:
 		frm = max(getdate(frm), getdate(sf))
-	return due_items(cycle_doc, protocol_doc, frm, to, **harvest_context(cycle_doc))
+	return due_items(cycle_doc, protocol_doc, frm, to, backfill=backfill, **harvest_context(cycle_doc))
 
 
 def _week_key(d):
@@ -169,3 +210,15 @@ def legacy_tasks(tasks, cycle, protocol_doc) -> dict:
 
 def legacy_match(legacy, operation, due):
 	return legacy.get((operation, *_week_key(due)))
+
+
+def is_key_ref(ref) -> bool:
+	"""True for a plan task generated from a protocol key activity: its protocol_ref is `{cycle}:{row}:k`
+	(cultural rows end with their occurrence index)."""
+	return bool(ref) and str(ref).endswith(":k")
+
+
+def mark_key(rows) -> None:
+	"""Set `is_key` on plan task rows (dicts with protocol_ref) for the desk and phone payloads."""
+	for r in rows:
+		r["is_key"] = is_key_ref(r.get("protocol_ref"))

@@ -306,7 +306,7 @@ def fill_plan_tasks(plan) -> int:
 	for t in plan.tasks:
 		if t.supervisor and not t.supervisor_from_plan:
 			continue
-		if t.status in FINISHED or t.name in worked:
+		if t.status in FINISHED or t.name in worked or t.get("past_planned"):  # past planned date: read only
 			continue
 		want = route({"unit": t.unit, "category": cats.get(t.operation)}, keyed)
 		if want:

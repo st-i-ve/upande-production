@@ -63,9 +63,13 @@ def _ensure_masters(states, actions):
 
 def ensure_workflow(name: str) -> bool:
 	"""Create the named workflow when the site has none of that name. Returns True when it was made."""
+	from upande_production.production.logic import coexistence
+
 	doctype, state_field, states, transitions = WORKFLOWS[name]
 	if frappe.db.exists("Workflow", name) or not frappe.db.exists("DocType", doctype):
 		return False
+	if coexistence.coexisting() and coexistence.legacy_owns(doctype):
+		return False  # the old app's doctype: its workflows are its own until the take-over
 	if not frappe.get_meta(doctype).has_field(state_field) and state_field != "workflow_state":
 		return False  # the state field is a custom field that is not on this site
 	has_role = lambda role: frappe.db.exists("Role", role)  # noqa: E731
@@ -90,8 +94,13 @@ def ensure_all():
 	from upande_production import plan_workflow
 	from upande_production.crop_production.doctype.production_plan_form.production_plan_form import APPROVAL_WORKFLOW
 
+	from upande_production.production.logic import coexistence
+
 	made = [name for name in WORKFLOWS if ensure_workflow(name)]
-	# the plan workflow: made when missing, its missing states / transitions added (never replaced)
+	# the plan workflow: made when missing, its missing states / transitions added (never replaced). Not on the old
+	# app's Production Plan Form while coexisting (it is not submittable there).
+	if coexistence.coexisting() and coexistence.legacy_owns(plan_workflow.DOCTYPE):
+		return made
 	if plan_workflow.ensure():
 		made.append(APPROVAL_WORKFLOW)
 	return made

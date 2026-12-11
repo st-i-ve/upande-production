@@ -12,7 +12,7 @@ from upande_production.production.logic import task_schedule
 from upande_production.production.logic.settings import (
 	PAY_ROLES, can_reschedule, can_see_pay, is_assistant_manager, is_manager, limited_sections,
 )
-from upande_production.production.logic import progress, season_totals, task_approval, unit_groups, unit_words
+from upande_production.production.logic import past_tasks, progress, schedule, season_totals, task_approval, unit_groups, unit_words
 from upande_production.production.logic.units import unit_filter
 from upande_production.production.logic.weeks import iso_week_bounds
 
@@ -348,6 +348,49 @@ def cycle_flags(crop):
 	return {"rows": cycle_chain.flag_rows(crop) if _can_see_flags() else []}
 
 
+@frappe.whitelist(methods=["POST"])
+@run
+def cycle_key_events(crop, farm=None, frm=None, to=None):
+	"""Protocol key activities of the section's cycles between two dates, with the projected next cycles' (see
+	production/logic/key_events.py): {"events": [{cycle, unit, cycle_no, week, operation, operation_name, date, kind:
+	key|cutback, status: actual|assumed|proposed, row, task_status, projected, from_cycle}]}."""
+	from upande_production.production.logic import key_events
+	from upande_production.production.logic.settings import crop_allowed
+
+	_need("Production Crop Cycle")
+	if not crop_allowed(crop):
+		frappe.throw(_("You are not permitted to see this crop."), frappe.PermissionError)
+	return {"events": key_events.crop_events(crop, _farm(farm), frm or None, to or None)}
+
+
+@frappe.whitelist(methods=["POST"])
+@run
+def cycle_expiry(crop, farm=None):
+	"""Running cycles with when they should end and whether they are past it (production/logic/cycle_expiry.py):
+	{"rows": [{cycle, unit, variety, protocol, status, expected_end, source: cutback|harvest_end|weeks_in_ground|
+	harvest_window|lifespan, overdue_days, level: ok|due_soon|overdue, missing, due_for_uprooting}]}."""
+	from upande_production.production.logic import cycle_expiry as expiry
+	from upande_production.production.logic.settings import crop_allowed
+
+	_need("Production Crop Cycle")
+	if not crop_allowed(crop):
+		frappe.throw(_("You are not permitted to see this crop."), frappe.PermissionError)
+	return {"rows": expiry.crop_expiry(crop, _farm(farm))}
+
+
+@frappe.whitelist(methods=["POST"])
+@run
+def cycle_outlook(cycle):
+	"""Where a cycle is, what is next and when the next cycle starts (the cycle dialog): key_events.outlook."""
+	from upande_production.production.logic import key_events
+	from upande_production.production.logic.settings import crop_allowed
+
+	_need("Production Crop Cycle")
+	if not crop_allowed(frappe.db.get_value("Production Crop Cycle", cycle, "crop")):
+		frappe.throw(_("You are not permitted to see this crop."), frappe.PermissionError)
+	return key_events.outlook(cycle)
+
+
 def _stage_bands(c):
 	"""The variety's stages with real dates (actuals applied) for the Gantt; [] without a variety."""
 	if not c.get("variety"):
@@ -399,7 +442,7 @@ def get_plan(crop, farm, year, week):
 			"due_date", "supervisor", "status", "deviation", "protocol_ref", "note",
 			"rule_status", "rule_notes", "override_reason", "times_per_week",
 			"original_due_date", "postpone_count", "postpone_reason", "postponed_by", "postponed_on",
-			"assigned_by", "awaiting_approval", "forwarded_by", "forwarded_on",
+			"assigned_by", "awaiting_approval", "forwarded_by", "forwarded_on", "past_planned",
 			# connected to Work Management: what it answered and did, as last read back (read-only)
 			"wm_planner", "wm_delivery_status", "wm_delivery_message", "wm_state", "wm_fulfilled_qty",
 			"wm_confirmed_qty", "wm_person_days", "wm_synced_on",
@@ -433,6 +476,7 @@ def get_plan(crop, farm, year, week):
 		t["deviation"] = t.deviation or None
 		t["supervisor_name"] = sup_names.get(t.supervisor)
 		t["work"] = by_task.get(t.name, [])
+		t["is_key"] = schedule.is_key_ref(t.protocol_ref)  # from a protocol key activity
 	out["tasks"] = tasks
 	return out
 
@@ -474,6 +518,10 @@ def save_plan_tasks(crop, farm, year, week, tasks, override_reason=None):
 			row = next((r for r in plan.tasks if r.name == name), None)
 			if not row:
 				frappe.throw(_("Task {0} not found on this plan").format(name), frappe.ValidationError)
+			if past_tasks.is_past(row):
+				if past_tasks.changed(row, {**row.as_dict(), **vals}):
+					past_tasks.refuse_if_past(row)
+				continue  # sent back unchanged: nothing to do
 			if "due_date" in vals and str(vals["due_date"] or "") != str(row.get("due_date") or ""):
 				task_schedule.require_reschedule()
 				if not row.get("original_due_date"):
@@ -579,7 +627,7 @@ def generate_plan_week(crop, farm, year, week):
 	_need("Production Work Plan", "create")
 	plan = plans.get_or_create_plan(crop, _farm(farm), int(year), int(week))
 	res = plans.generate_week_detail(plan.name)
-	return {"name": plan.name, "created": res["created"], "skipped": res["skipped"]}
+	return {"name": plan.name, "created": res["created"], "skipped": res["skipped"], "past_week": res["past_week"]}
 
 
 @frappe.whitelist(methods=["POST"])
@@ -764,9 +812,11 @@ def list_protocols(crop):
 	rows = frappe.get_all("Production Protocol", filters={"crop": crop, "version_status": "Active"}, fields=["*"], order_by="protocol_name asc")
 	for r in rows:
 		for table, doctype, fields in (
-			("key_activities", "Production Protocol Key Activity", ["name", "operation", "week", "repeats", "planned_qty", "description"]),
+			("key_activities", "Production Protocol Key Activity", ["name", "operation", "week", "later_cycle_week", "repeats", "planned_qty",
+				"description"]),
 			("cultural_activities", "Production Protocol Cultural Activity", ["name", "operation", "schedule", "interval_weeks", "times_per_week",
-				"establishment_period_weeks", "pre_harvest_interval_days", "planned_qty", "description"]),
+				"establishment_period_weeks", "pre_harvest_interval_days", "occurrences", "later_cycle_timing",
+				"later_cycle_establishment_weeks", "later_cycle_occurrences", "planned_qty", "description"]),
 		):
 			r[table] = frappe.get_all(doctype, filters={"parent": r.name, "parenttype": "Production Protocol", "parentfield": table},
 				fields=fields, order_by="idx asc")

@@ -5,7 +5,7 @@ import frappe
 from frappe import _
 from frappe.model.document import Document
 
-from upande_production.production.logic import supervisors
+from upande_production.production.logic import past_tasks, supervisors
 from upande_production.production.logic.deviation import task_deviation
 from upande_production.production.logic.settings import get_company, get_tolerance_days
 from upande_production.production.logic.weeks import iso_week_bounds
@@ -26,6 +26,7 @@ class ProductionWorkPlan(Document):
 				frappe.DuplicateEntryError,
 			)
 		self._guard_task_changes()
+		past_tasks.guard_plan(self)  # a task flagged past its planned date is read only
 		self._guard_approval_fields()
 		self._stamp_new_tasks()
 		supervisors.fill_plan_tasks(self)
@@ -34,6 +35,13 @@ class ProductionWorkPlan(Document):
 			t.deviation = task_deviation(
 				t.status, t.due_date, t.completed_at, t.planned_qty, t.done_qty, tol
 			) or ("Late" if t.postpone_count else "")  # a postponed task stays Late
+			if t.get("past_planned"):
+				t.deviation = ""  # a read-only record of a past week: never late, partial or skipped
+
+	def on_update(self):
+		from upande_production.production.logic import cutback
+
+		cutback.on_plan_update(self)  # a cutback task just done closes its cycle and starts the next
 
 	APPROVAL_FIELDS = {"assigned_by": None, "awaiting_approval": 0, "forwarded_by": None, "forwarded_on": None}
 
@@ -62,7 +70,7 @@ class ProductionWorkPlan(Document):
 		awaiting = int(settings.is_assistant_manager())
 		for r in fresh:
 			r.assigned_by = frappe.session.user
-			if awaiting:
+			if awaiting and not r.get("past_planned"):  # a past week's record has nothing to approve
 				r.awaiting_approval = 1
 
 	def _guard_task_changes(self):

@@ -8,6 +8,9 @@ from frappe.utils import cint, flt
 
 from upande_production.production.logic import field_crops
 
+# Key activities may start this many weeks before planting (bed making, mulch, poles): week 0 is the week
+# before planting, -1 the week before that.
+MIN_KEY_WEEK = -12
 LOCKED = ("Active", "Superseded", "Pending Approval", "Rejected", "Retired")
 
 
@@ -43,15 +46,25 @@ def validate_tables(doc) -> None:
 
 	prev = None
 	for i, r in enumerate(key, 1):
+		if _row(r, "week") in (None, ""):
+			err(_("Key activities row {0}: week must be set").format(i))
 		week = cint(_row(r, "week"))
-		if week < 1:
-			err(_("Key activities row {0}: week must be 1 or more").format(i))
+		if week < MIN_KEY_WEEK:
+			err(_("Key activities row {0}: week must be {1} or more (weeks of 0 or less are before planting)")
+				.format(i, MIN_KEY_WEEK))
+		later = _row(r, "later_cycle_week")
+		if later not in (None, "") and cint(later) < 0:
+			err(_("Key activities row {0}: the week in later cycles counts from the cutback and must be 1 or more; "
+				"leave it empty to use the week").format(i))
 		if prev and week < prev[1]:
 			err(_("Row {0} (week {1}) comes after row {2} (week {3}). List key activities in the order of their week.")
 				.format(i, week, prev[0], prev[1]))
 		prev = (i, week)
 		if types.get(_row(r, "operation")) == "Capital":
 			err(_("Key activities row {0}: {1} is a Capital activity").format(i, _row(r, "operation")))
+
+	if doc.get("version_status") in (None, "", "Draft"):  # versions already approved show it in the rule check
+		_check_cutback(key, err)
 
 	for i, r in enumerate(cultural, 1):
 		interval = cint(_row(r, "interval_weeks"))
@@ -69,7 +82,26 @@ def validate_tables(doc) -> None:
 			err(_("Cultural activities row {0}: Times per week must be between 1 and 7").format(i))
 		if types.get(_row(r, "operation")) == "Capital":
 			err(_("Cultural activities row {0}: {1} is a Capital activity").format(i, _row(r, "operation")))
+		for f, label in (("later_cycle_establishment_weeks", _("Establishment in later cycles")),
+				("later_cycle_occurrences", _("Occurrences in later cycles"))):
+			if cint(_row(r, f)) < 0:
+				err(_("Cultural activities row {0}: {1} cannot be negative").format(i, label))
 
+
+
+def _check_cutback(key, err) -> None:
+	"""A cutback (an operation with Field Role Cutback) ends the cycle in its week: one row at most, every cycle."""
+	ops = {_row(r, "operation") for r in key if _row(r, "operation")}
+	if not ops:
+		return
+	cut = set(frappe.get_all("Field Operation", filters={"name": ["in", list(ops)], "role": "Cutback"}, pluck="name"))
+	rows = [(i, r) for i, r in enumerate(key, 1) if _row(r, "operation") in cut]
+	if len(rows) > 1:
+		err(_("Key activities rows {0}: a protocol has one cutback, the week that ends the cycle.")
+			.format(", ".join(str(i) for i, _r in rows)))
+	for i, r in rows:
+		if (_row(r, "repeats") or "Every cycle") != "Every cycle":
+			err(_("Key activities row {0}: the cutback ends every cycle, so it repeats Every cycle.").format(i))
 
 
 class ProductionProtocol(Document):

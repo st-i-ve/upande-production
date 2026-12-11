@@ -93,8 +93,8 @@
    "fieldname": "role",
    "fieldtype": "Select",
    "label": "Field Role",
-   "options": "\nPlanting\nPinching\nHarvesting\nUprooting",
-   "description": "What this operation marks in a crop's life. Flower protocols read the pinch, first harvest and uproot weeks from the operations with these roles."
+   "options": "\nPlanting\nPinching\nHarvesting\nUprooting\nCutback",
+   "description": "What this operation marks in a crop's life. Flower protocols read the pinch, first harvest and uproot weeks from the operations with these roles. Cutback ends a repeat-harvest (Interval) cycle: when its plan task is done the cycle closes and the next one starts that day."
   },
   {
    "fieldname": "color",
@@ -113,7 +113,7 @@
  ],
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-12-09 02:42:31.000000",
+ "modified": "2026-12-11 10:00:00.000000",
  "modified_by": "Administrator",
  "module": "Production",
  "name": "Field Operation",

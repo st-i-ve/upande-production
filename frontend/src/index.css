@@ -363,6 +363,41 @@ html { font-size: 85%; }
   --sd-amber-line: rgba(180, 83, 9, 0.28);
 }
 
+/* Key events on crop cycles (lib/key-events-api.ts): the Plan page's week
+   picker and the Cycles timeline use the same three. Green: a cycle that has
+   really started. Blue: before the cycle's tracking date, assumed to have
+   happened. Orange: proposed for a next cycle that has not started. */
+:root {
+  --sd-key-actual: #2f8a45;
+  --sd-key-actual-bg: rgba(47, 138, 69, 0.16);
+  --sd-key-assumed: #2f6fca;
+  --sd-key-assumed-bg: rgba(47, 111, 202, 0.15);
+  --sd-key-proposed: #e07a1f;
+  --sd-key-proposed-bg: rgba(224, 122, 31, 0.17);
+  /* Cycle expiry (lib/cycle-expiry-api.ts): rose past the cycle's expected end, amber within two weeks of it. */
+  --sd-expiry-overdue: #c2304f;
+  --sd-expiry-overdue-bg: rgba(194, 48, 79, 0.12);
+  --sd-expiry-soon: #b45309;
+  --sd-expiry-soon-bg: rgba(180, 83, 9, 0.12);
+}
+.dark {
+  --sd-expiry-overdue: #f07890;
+  --sd-expiry-overdue-bg: rgba(240, 120, 144, 0.2);
+  --sd-expiry-soon: #f0b060;
+  --sd-expiry-soon-bg: rgba(240, 176, 96, 0.2);
+  --sd-key-actual: #5cc277;
+  --sd-key-actual-bg: rgba(92, 194, 119, 0.22);
+  --sd-key-assumed: #6aa3f0;
+  --sd-key-assumed-bg: rgba(106, 163, 240, 0.22);
+  --sd-key-proposed: #f29a4a;
+  --sd-key-proposed-bg: rgba(242, 154, 74, 0.22);
+}
+/* A day in the calendar with key events: a tinted disc and a coloured ring. */
+.key-day > button { box-shadow: inset 0 0 0 1.5px var(--key-c); background: var(--key-bg); }
+.key-day-actual { --key-c: var(--sd-key-actual); --key-bg: var(--sd-key-actual-bg); }
+.key-day-assumed { --key-c: var(--sd-key-assumed); --key-bg: var(--sd-key-assumed-bg); }
+.key-day-proposed { --key-c: var(--sd-key-proposed); --key-bg: var(--sd-key-proposed-bg); }
+
 /* Page-level motion shared with SCP: map cards and panels rise/slide in, tab
    content fades in. */
 @keyframes scp-card-in {

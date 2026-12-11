@@ -371,7 +371,26 @@ class TestProtocolTables(IntegrationTestCase):
 		self.assertIn("Row 2 (week 3) comes after row 1 (week 7)", str(cm.exception))
 		validate_tables(self._doc(key_activities=[{"operation": self.key, "week": 3}, {"operation": self.key, "week": 3}]))
 		with self.assertRaises(frappe.ValidationError):
-			validate_tables(self._doc(key_activities=[{"operation": self.key, "week": 0}]))
+			validate_tables(self._doc(key_activities=[{"operation": self.key, "week": None}]))
+
+	def test_pre_planting_weeks_and_later_cycle_week(self):
+		# weeks of 0 or less are before planting, listed first; down to MIN_KEY_WEEK
+		validate_tables(self._doc(key_activities=[{"operation": self.key, "week": -2}, {"operation": self.key, "week": 0},
+			{"operation": self.key, "week": 22, "later_cycle_week": 20}]))
+		with self.assertRaises(frappe.ValidationError) as cm:
+			validate_tables(self._doc(key_activities=[{"operation": self.key, "week": 0}, {"operation": self.key, "week": -1}]))
+		self.assertIn("Row 2 (week -1) comes after row 1 (week 0)", str(cm.exception))
+		with self.assertRaises(frappe.ValidationError):
+			validate_tables(self._doc(key_activities=[{"operation": self.key, "week": -13}]))
+		with self.assertRaises(frappe.ValidationError):
+			validate_tables(self._doc(key_activities=[{"operation": self.key, "week": 3, "later_cycle_week": -1}]))
+
+	def test_cultural_later_cycle_fields(self):
+		validate_tables(self._doc(cultural_activities=[{"operation": self.cul, "schedule": "Interval", "interval_weeks": 1,
+			"later_cycle_timing": 1, "later_cycle_establishment_weeks": 0, "later_cycle_occurrences": 4}]))
+		with self.assertRaises(frappe.ValidationError):
+			validate_tables(self._doc(cultural_activities=[{"operation": self.cul, "schedule": "Interval",
+				"interval_weeks": 1, "later_cycle_occurrences": -1}]))
 
 	def test_cultural_interval_rules(self):
 		row = lambda **k: self._doc(cultural_activities=[{"operation": self.cul, **k}])

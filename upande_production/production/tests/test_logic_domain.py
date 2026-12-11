@@ -108,6 +108,27 @@ class TestLogicDomain(IntegrationTestCase):
 		gen = next(t for t in plan.tasks if t.protocol_ref)
 		self.assertEqual(str(gen.due_date), str(w_monday))
 
+	def test_planned_cycle_plans_only_pre_planting_weeks(self):
+		# planting next week: week 0 (the week before planting) falls in this week; week 1 does not yet
+		unit = self._unit("TC PrePlant")
+		key_op = _make("Field Operation", crop=self.crop.name, operation_name="TC Bed making", category="Other",
+			work_uom="Kg", activity_type="Key activity").name
+		proto = _make(
+			"Production Protocol", protocol_name="TC PrePlant Proto", version_status="Active", crop=self.crop.name,
+			key_activities=[{"operation": key_op, "week": 0, "repeats": "First cycle only"},
+				{"operation": key_op, "week": 1, "repeats": "First cycle only"}],
+			cultural_activities=[{"operation": self.op.name, "schedule": "Interval", "interval_weeks": 1}],
+		)
+		w_monday = _monday(today())
+		cy = _make("Production Crop Cycle", unit=unit.name, crop=self.crop.name, start_date=add_days(w_monday, 7),
+			protocol=proto.name, status="Planned")
+		iso_y, iso_w = iso_of(w_monday)
+		plan = plans.get_or_create_plan(self.crop.name, self.farm.name, iso_y, iso_w)
+		self.assertEqual(plans.generate_week(plan.name), 1)
+		plan.reload()
+		got = [t for t in plan.tasks if t.cycle == cy.name]
+		self.assertEqual([(t.operation, str(t.due_date)) for t in got], [(key_op, str(w_monday))])
+
 	def test_record_twice_sums_not_duplicates(self):
 		plan, task = self._plan_with_task(today())
 		e = self.emps[0].name
