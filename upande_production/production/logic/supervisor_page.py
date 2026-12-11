@@ -4,6 +4,7 @@ from frappe import _
 from frappe.utils import getdate, today
 
 from upande_production.production.logic import supervisors, task_approval
+from upande_production.production.logic import production_teams as pteams
 from upande_production.production.logic.settings import crop_allowed, is_assistant_manager, limited_sections
 from upande_production.production.logic.units import unit_filter
 from upande_production.production.logic.weeks import iso_of
@@ -99,7 +100,8 @@ def _crew(employees) -> dict:
 	if not employees:
 		return {}
 	rows = frappe.get_all("Casual Labourer", filters={"supervisor": ("in", list(employees))},
-		fields=["employee", "employee_name", "active", "crew", "supervisor"], order_by="employee_name asc")
+		fields=["employee", "employee_name", "active", "supervisor"], order_by="employee_name asc")
+	pteams.attach(rows)
 	out = {}
 	for r in rows:
 		out.setdefault(r.supervisor, []).append(r)

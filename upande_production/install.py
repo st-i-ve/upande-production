@@ -60,6 +60,7 @@ INSTALL_PATCHES = (
 	"upande_production.patches.greenhouse_units",
 	"upande_production.patches.copy_crop_protocols",
 	"upande_production.patches.copy_flower_cycles",
+	"upande_production.patches.crews_to_production_teams",  # a no-op on a fresh site (no crews yet)
 )
 # ... of which these need this app's doctypes (Field Operation, Production Section): after_sync runs them.
 AFTER_SYNC_PATCHES = INSTALL_PATCHES[4:]

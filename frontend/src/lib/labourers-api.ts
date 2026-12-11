@@ -20,7 +20,9 @@ export interface RosterRow {
   /** Employee id of the supervisor. */
   supervisor: string | null;
   supervisor_name: string | null;
+  /** The person's production teams joined by ", " (null when in none). */
   crew: string | null;
+  teams?: string[];
   /** Number of per-person target overrides. */
   overrides: number;
   days_worked: number;
@@ -126,7 +128,9 @@ export interface LabourerDetail {
   active: boolean | null;
   supervisor: string | null;
   supervisor_name: string | null;
+  /** The person's production teams joined by ", " (null when in none). */
   crew: string | null;
+  teams?: string[];
   kpis: {
     days_worked: number;
     entries: number;
@@ -162,13 +166,15 @@ export const candidateEmployees = (f: { search?: string; department?: string; de
     limit: 300,
   });
 
-export const addLabourers = (employees: string[], supervisor?: string | null, crew?: string | null) =>
-  rpc<{ added: string[]; skipped: string[] }>("add_labourers", { employees, supervisor: supervisor || null, crew: crew || null });
+/** `team`: an existing production team the added people join (sent as `crew`). */
+export const addLabourers = (employees: string[], supervisor?: string | null, team?: string | null) =>
+  rpc<{ added: string[]; skipped: string[] }>("add_labourers", { employees, supervisor: supervisor || null, crew: team || null });
 
 export interface LabourerPatch {
   active?: boolean;
   supervisor?: string | null;
-  crew?: string | null;
+  /** The person's production teams, exactly (replaces their memberships). */
+  teams?: string[];
   targets?: { operation: string; daily_target: number; uom?: string | null }[];
 }
 
@@ -177,7 +183,7 @@ export const saveLabourer = (employee: string, patch: LabourerPatch) =>
     employee,
     ...(patch.active !== undefined ? { active: patch.active ? 1 : 0 } : {}),
     ...(patch.supervisor !== undefined ? { supervisor: patch.supervisor ?? "" } : {}),
-    ...(patch.crew !== undefined ? { crew: patch.crew ?? "" } : {}),
+    ...(patch.teams !== undefined ? { teams: patch.teams } : {}),
     ...(patch.targets !== undefined ? { targets: patch.targets } : {}),
   });
 
@@ -187,3 +193,59 @@ export const removeLabourer = (employee: string) =>
 /** Active supervisors for the default-supervisor pickers; `current` keeps an old supervisor visible. */
 export const getSupervisorOptions = (crop?: string | null, current?: string | null) =>
   rpc<Array<{ name: string; employee_name: string; user: string | null }>>("get_supervisor_options", { crop: crop || null, current: current || null });
+
+// -- production teams ----------------------------------------------------------
+
+export interface TeamMember {
+  employee: string;
+  employee_name: string;
+  image: string | null;
+  /** An active Employee. */
+  active: boolean;
+}
+
+/** A named group of workers picked together onto a task. Blank farm / crop = serves every one. */
+export interface ProductionTeam {
+  name: string;
+  team_name: string;
+  enabled: boolean;
+  farm: string | null;
+  crop: string | null;
+  team_leader: string | null;
+  team_leader_name: string | null;
+  member_count: number;
+  members: TeamMember[];
+}
+
+export const listTeams = (f: { crop?: string | null; farm?: string | null; includeDisabled?: boolean; search?: string } = {}) =>
+  rpc<{ teams: ProductionTeam[]; can_edit: boolean }>("list_teams", {
+    crop: f.crop || null,
+    farm: f.farm || null,
+    include_disabled: f.includeDisabled ? 1 : 0,
+    search: f.search ?? "",
+  });
+
+export interface TeamInput {
+  /** The team's current name when editing; absent to create. */
+  name?: string | null;
+  team_name: string;
+  enabled: boolean;
+  farm?: string | null;
+  crop?: string | null;
+  team_leader?: string | null;
+  /** Employee ids; replaces the member list. */
+  members?: string[];
+}
+
+export const saveTeam = (t: TeamInput) =>
+  rpc<{ name: string }>("save_team", {
+    name: t.name || null,
+    team_name: t.team_name,
+    enabled: t.enabled ? 1 : 0,
+    farm: t.farm || null,
+    crop: t.crop || null,
+    team_leader: t.team_leader || null,
+    ...(t.members !== undefined ? { members: t.members } : {}),
+  });
+
+export const deleteTeam = (name: string) => rpc<{ deleted: string }>("delete_team", { name });

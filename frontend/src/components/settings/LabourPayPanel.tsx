@@ -156,7 +156,7 @@ export function LabourPayPanel({ canEdit }: { canEdit: boolean }) {
           <DialogHeader>
             <DialogTitle>Disconnect Work Management?</DialogTitle>
             <DialogDescription>
-              Production goes back to recording labour itself: crews on the plan, attendance and labour approvals.
+              Production goes back to recording labour itself: who did each task on the plan, attendance and labour approvals.
               What was already sent stays in Work Management.
             </DialogDescription>
           </DialogHeader>

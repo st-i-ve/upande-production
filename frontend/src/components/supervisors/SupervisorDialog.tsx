@@ -78,7 +78,7 @@ export function SupervisorDialog({
               <KpiCard label="Units" value={data.blocks.length} hint={`week ${data.week}, ${data.year}`} />
               <KpiCard label="Done" value={data.tasks.done} hint={`of ${data.tasks.total} tasks`} tone="good" />
               <KpiCard label="Open" value={data.tasks.open} hint={data.tasks.late ? `${data.tasks.late} late` : "none late"} tone={data.tasks.late ? "warning" : "default"} />
-              <KpiCard label="To approve" value={data.pending ?? "—"} hint={data.pending == null ? "not shown to you" : "crew entries pending"} tone={data.pending ? "warning" : "default"} />
+              <KpiCard label="To approve" value={data.pending ?? "—"} hint={data.pending == null ? "not shown to you" : "labour entries pending"} tone={data.pending ? "warning" : "default"} />
             </KpiGrid>
 
             <section>
@@ -105,7 +105,7 @@ export function SupervisorDialog({
             <section>
               <h3 className="mb-2 text-[13px] font-semibold text-[var(--sd-ink)]">{labourLabel().plural} ({data.crew_hidden ? data.crew_count : data.labourers.length})</h3>
               {data.crew_hidden ? (
-                <p className="text-[13px] text-[var(--sd-muted)]">The crew list is only shown to managers and to the supervisor themself.</p>
+                <p className="text-[13px] text-[var(--sd-muted)]">This list is only shown to managers and to the supervisor themself.</p>
               ) : data.labourers.length === 0 ? (
                 <p className="text-[13px] text-[var(--sd-muted)]">No {labourWords().plural} are assigned to this supervisor.</p>
               ) : (
@@ -115,7 +115,7 @@ export function SupervisorDialog({
                       <Portrait name={l.employee_name} image={l.image} className="h-8 w-8 text-[11px]" />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-[13px] font-medium text-[var(--sd-ink)]">{l.employee_name}</span>
-                        <span className="block text-[11px] text-[var(--sd-quiet)]">{[l.crew, l.active ? null : "Inactive"].filter(Boolean).join(" · ") || l.employee}</span>
+                        <span className="block text-[11px] text-[var(--sd-quiet)]">{[l.crew ? `${(l.teams?.length ?? 1) > 1 ? "Teams" : "Team"}: ${l.crew}` : null, l.active ? null : "Inactive"].filter(Boolean).join(" · ") || l.employee}</span>
                       </span>
                     </li>
                   ))}

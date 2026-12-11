@@ -1,5 +1,5 @@
-import { useMemo, useRef, useState } from "react";
-import { Plus, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Plus, Users, X } from "lucide-react";
 import { useDraftFields } from "@/hooks/useDialogDraft";
 import { DraftBar } from "@/components/DraftBar";
 import { Button } from "@/components/ui/button";
@@ -23,6 +23,7 @@ import { TargetBadge } from "@/components/casuallabourers/TargetBadge";
 import { STATUSES, StatusPill } from "@/components/plan/badges";
 import { recordTaskWork, type PlanTask, type CasualLabourer } from "@/lib/api";
 import { isError } from "@/lib/frappe";
+import { listTeams, type ProductionTeam } from "@/lib/labourers-api";
 import { q as fmtQty, rowDate as shortDate } from "@/components/plan/fmt";
 import { cn, num } from "@/lib/utils";
 import { labourLabel, labourWords } from "../../lib/labour-term";
@@ -35,8 +36,10 @@ interface EntryRow {
 
 /**
  * Tick a task off: set its status, and record who did how much. Several casual
- * labourers can be added before saving; a status-only save (no rows) is fine and
- * creates no work. No pay here: Work Management prices and pays the work.
+ * labourers can be added before saving, one by one or a whole production team at
+ * once (its active members on the roster, quantities left to fill in per person);
+ * a status-only save (no rows) is fine and creates no work. No pay here: Work
+ * Management prices and pays the work.
  */
 export function TickOffDialog({
   plan,
@@ -47,6 +50,8 @@ export function TickOffDialog({
   onLogged,
   canLog = true,
   labourInWm = false,
+  crop,
+  farm,
 }: {
   plan: string;
   task: PlanTask;
@@ -59,6 +64,9 @@ export function TickOffDialog({
   canLog?: boolean;
   /** Labour is recorded in Work Management: no crew entry here; status, note and progress logs stay. */
   labourInWm?: boolean;
+  /** The task's crop group and farm: which production teams are offered. */
+  crop?: string | null;
+  farm?: string | null;
 }) {
   const [status, setStatus] = useState(task.status || "Open");
   const [rows, setRows] = useState<EntryRow[]>([]);
@@ -77,6 +85,40 @@ export function TickOffDialog({
     open: true,
     fields: { status: [status, setStatus], rows: [rows, setRows], note: [note, setNote] },
   });
+
+  const [teams, setTeams] = useState<ProductionTeam[]>([]);
+  const [teamNote, setTeamNote] = useState<string | null>(null);
+  useEffect(() => {
+    if (inWm) return;
+    let live = true;
+    void listTeams({ crop, farm }).then((r) => {
+      if (live && !isError(r)) setTeams(r.teams.filter((t) => t.members.length));
+    });
+    return () => {
+      live = false;
+    };
+  }, [crop, farm, inWm]);
+  const teamOptions = useMemo(() => teams.map((t) => ({ value: t.name, label: `${t.team_name} (${t.member_count})`, short: t.team_name })), [teams]);
+
+  /** Add a team's active members who are on the roster and not listed yet, with no quantity. */
+  function addTeam(name: string) {
+    const team = teams.find((t) => t.name === name);
+    if (!team) return;
+    const onRoster = new Set(people.map((p) => p.name));
+    const listed = new Set(rows.map((r) => r.employee).filter(Boolean));
+    const active = team.members.filter((m) => m.active);
+    const fresh = active.filter((m) => onRoster.has(m.employee) && !listed.has(m.employee));
+    const offRoster = active.filter((m) => !onRoster.has(m.employee)).length;
+    setRows((all) => [
+      ...all.filter((r) => r.employee || r.qty), // drop blank rows the team fills
+      ...fresh.map((m) => ({ key: Date.now() + ++seq.current, employee: m.employee, qty: "" })),
+    ]);
+    const parts = [
+      fresh.length ? `Added ${fresh.length} from ${team.team_name}.` : `Everyone in ${team.team_name} is already listed.`,
+      offRoster ? `${offRoster} not on the roster left out.` : "",
+    ];
+    setTeamNote(parts.filter(Boolean).join(" "));
+  }
 
   const options = useMemo(
     () => people.map((p) => ({ value: p.name, label: p.employee_name || p.name })),
@@ -223,7 +265,7 @@ export function TickOffDialog({
               </div>
             );
           })}
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2">
             <Button
               type="button"
               variant="outline"
@@ -232,7 +274,14 @@ export function TickOffDialog({
             >
               <Plus className="h-3.5 w-3.5" /> Add {labourWords().singular}
             </Button>
+            {teams.length > 0 && (
+              <div className="flex w-60 items-center gap-1.5" data-testid="add-team">
+                <Users className="h-4 w-4 shrink-0 text-[var(--sd-quiet)]" />
+                <SearchPicker value="" options={teamOptions} onChange={addTeam} placeholder="Add production team" label="Add production team" />
+              </div>
+            )}
           </div>
+          {teamNote && <p role="status" className="text-[12px] text-[var(--sd-muted)]">{teamNote}</p>}
           {bad && <p className="text-[12px] text-[var(--sd-amber)]">Give each person the quantity they did.</p>}
         </div>
         )}

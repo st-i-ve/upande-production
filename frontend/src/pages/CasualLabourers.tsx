@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { BarChart3, ChevronLeft, Download, Layers, MapPinned, Settings, UserPlus } from "lucide-react";
+import { BarChart3, ChevronLeft, Download, Layers, MapPinned, Plus, Settings, UserPlus } from "lucide-react";
 import { ClearFiltersPill } from "@/components/ClearFiltersPill";
 import { DateRangePicker, type DateRange } from "@/components/DateRangePicker";
 import { Figure, FigureRow } from "@/components/Figure";
@@ -7,11 +7,15 @@ import { FilterSelect } from "@/components/FilterSelect";
 import { firstLoad } from "@/components/Loading";
 import { PageShell } from "@/components/PageShell";
 import { RefreshButton } from "@/components/RefreshButton";
+import { SearchInput } from "@/components/SearchInput";
+import { TogglePill } from "@/components/TogglePill";
 import { ToolbarButton } from "@/components/ToolbarButton";
 import { WorkManagementBanner } from "@/components/WorkManagementBanner";
 import { AddLabourersDialog } from "@/components/casuallabourers/AddLabourersDialog";
 import { LabourerDialog } from "@/components/casuallabourers/LabourerDialog";
 import { PayVsWork } from "@/components/casuallabourers/PayVsWork";
+import { ProductionTeams } from "@/components/casuallabourers/ProductionTeams";
+import { TeamDialog, type TeamPerson } from "@/components/casuallabourers/TeamDialog";
 import { CompareDialog } from "@/components/people/CompareDialog";
 import { KpiRadar, type RadarAxis } from "@/components/people/KpiRadar";
 import { PersonList, type PersonListItem } from "@/components/people/PersonList";
@@ -23,6 +27,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useCurrentCrop } from "@/lib/crops";
 import { isError } from "@/lib/frappe";
+import { getSupervisorOptions, type ProductionTeam } from "@/lib/labourers-api";
 import { fmt, lastFourWeeks } from "@/lib/people";
 import { labourerPeople, type LabourerPeople, type LabourerPerson } from "@/lib/people-api";
 import type { PayUnit, PayVsWork as PayData } from "@/lib/payvswork-api";
@@ -60,9 +65,10 @@ function axesOf(p: LabourerPerson): RadarAxis[] {
 }
 
 /** Casual labour: a roster beside the picked person's record, benchmarked against the farm median. Add labourers,
- *  and Manage (targets, supervisor, crew, active, remove) from the record. For pay roles a second tab, Pay against
+ *  and Manage (targets, supervisor, production teams, active, remove) from the record. For pay roles a second tab, Pay against
  *  work, sets what each person's work warrants at the operations' rates beside what Work Management paid (a view
- *  only: pay is made in HR), with Farm and unit filters. */
+ *  only: pay is made in HR), with Farm and unit filters. The Production teams tab lists the teams serving this crop
+ *  group (Farm filter, search) and opens each in a dialog to edit its leader and members. */
 export function CasualLabourers() {
   const crop = useCurrentCrop();
   const [range, setRange] = useState<DateRange>(defaultRange);
@@ -83,6 +89,14 @@ export function CasualLabourers() {
   const [unit, setUnit] = useState("");
   const [payUnits, setPayUnits] = useState<PayUnit[]>([]);
   const [payFarms, setPayFarms] = useState<string[]>([]);
+  const [teamSearch, setTeamSearch] = useState("");
+  const [showDisabled, setShowDisabled] = useState(false);
+  const [canEditTeams, setCanEditTeams] = useState(false);
+  /** The team open in its dialog; "new" to add one. */
+  const [teamOpen, setTeamOpen] = useState<ProductionTeam | "new" | null>(null);
+  const [leaders, setLeaders] = useState<TeamPerson[]>([]);
+  const teamFarms = crop.farms?.length ? crop.farms : crop.boot?.farms ?? [];
+  const teamCrops = useMemo(() => (crop.boot?.crops ?? []).map((c) => c.name), [crop.boot]);
   const { from, to } = range;
   const onPayLoaded = useCallback((d: PayData) => {
     setPayUnits(d.units);
@@ -137,7 +151,24 @@ export function CasualLabourers() {
   const selected = selectedId ? byId.get(selectedId) ?? null : null;
   const waiting = firstLoad(loading, !!data);
   const dirty =
-    status !== "1" || !!supervisor || !!farm || !!unit || from !== defaultRange().from || to !== defaultRange().to;
+    tab === "teams"
+      ? !!farm || !!teamSearch || showDisabled
+      : status !== "1" || !!supervisor || !!farm || !!unit || from !== defaultRange().from || to !== defaultRange().to;
+  // Supervisors may lead a team too; read when a team is opened.
+  useEffect(() => {
+    if (!teamOpen) return;
+    let live = true;
+    void getSupervisorOptions(crop.name).then((r) => {
+      if (live && Array.isArray(r)) setLeaders(r.map((x) => ({ employee: x.name, employee_name: x.employee_name })));
+    });
+    return () => {
+      live = false;
+    };
+  }, [teamOpen, crop.name]);
+  const roster = useMemo<TeamPerson[]>(
+    () => (data?.people ?? []).filter((p) => p.active).map((p) => ({ employee: p.employee, employee_name: p.employee_name })),
+    [data],
+  );
   const reload = () => setTick((t) => t + 1);
 
   const items: PersonListItem[] = shown.map((p) => ({
@@ -156,7 +187,7 @@ export function CasualLabourers() {
   });
 
   function exportCsv() {
-    const head = ["Labourer", "Employee", "Active", "Crew", "Supervisor", "Last worked", "Days worked", "Tasks", "Output per day", "Unit", "Output against peers %", "Sent back %"];
+    const head = ["Labourer", "Employee", "Active", "Production team", "Supervisor", "Last worked", "Days worked", "Tasks", "Output per day", "Unit", "Output against peers %", "Sent back %"];
     const lines = [
       head,
       ...shown.map((p) => [
@@ -175,8 +206,16 @@ export function CasualLabourers() {
 
   const actions = (
     <>
-      <DateRangePicker label="Period" value={range} onChange={setRange} max={todayISO()} />
-      {tab === "people" ? (
+      {tab !== "teams" && <DateRangePicker label="Period" value={range} onChange={setRange} max={todayISO()} />}
+      {tab === "teams" ? (
+        <>
+          <SearchInput size="md" value={teamSearch} onChange={setTeamSearch} placeholder="Search teams" className="w-48" />
+          <FilterSelect label="Farm" value={farm} onChange={setFarm} options={teamFarms} allLabel="All farms" />
+          <TogglePill pressed={showDisabled} onPressedChange={setShowDisabled}>
+            Show not in use
+          </TogglePill>
+        </>
+      ) : tab === "people" ? (
         <>
           <FilterSelect
             label="Status"
@@ -212,31 +251,43 @@ export function CasualLabourers() {
           setSupervisor("");
           setFarm("");
           setUnit("");
-          setRange(defaultRange());
+          setTeamSearch("");
+          setShowDisabled(false);
+          if (tab !== "teams") setRange(defaultRange());
         }}
       />
-      <ToolbarButton onClick={() => setAdding(true)}>
-        <UserPlus className="h-4 w-4" strokeWidth={1.75} />
-        Add labourers
-      </ToolbarButton>
+      {tab === "teams" ? (
+        canEditTeams && (
+          <ToolbarButton onClick={() => setTeamOpen("new")}>
+            <Plus className="h-4 w-4" strokeWidth={1.75} />
+            New team
+          </ToolbarButton>
+        )
+      ) : (
+        <ToolbarButton onClick={() => setAdding(true)}>
+          <UserPlus className="h-4 w-4" strokeWidth={1.75} />
+          Add labourers
+        </ToolbarButton>
+      )}
       {tab === "people" && (
         <ToolbarButton onClick={exportCsv} disabled={!shown.length}>
           <Download className="h-4 w-4" strokeWidth={1.75} />
           Export CSV
         </ToolbarButton>
       )}
-      <RefreshButton onClick={reload} loading={loading} label={labourWords().plural} />
+      <RefreshButton onClick={reload} loading={loading} label={tab === "teams" ? "production teams" : labourWords().plural} />
     </>
   );
 
   const m = selected?.metrics;
   const uom = selected?.output_uom ?? "";
-  const tabs = canSeePay ? (
+  const tabs = (
     <TabsList>
       <TabsTrigger value="people">People</TabsTrigger>
-      <TabsTrigger value="pay">Pay against work</TabsTrigger>
+      <TabsTrigger value="teams">Production teams</TabsTrigger>
+      {canSeePay && <TabsTrigger value="pay">Pay against work</TabsTrigger>}
     </TabsList>
-  ) : undefined;
+  );
   return (
     <Tabs value={tab} onValueChange={setTab} className="flex min-w-0 flex-1 flex-col">
       <PageShell
@@ -246,13 +297,25 @@ export function CasualLabourers() {
         tabs={tabs}
         tab={tab}
         description={
-          tab === "pay"
+          tab === "teams"
+            ? "Named groups of people, picked together onto a task."
+            : tab === "pay"
             ? `What each ${labourWords().singular}'s work warrants at the activities' rates, against what was paid.`
             : `Each ${labourWords().singular}'s days, output and returns over the period, against the farm median.`
         }
       >
         <WorkManagementBanner status={mode} onChange={setMode} className="mb-4" />
-        {tab === "pay" && canSeePay ? (
+        {tab === "teams" ? (
+          <ProductionTeams
+            crop={crop.name}
+            farm={farm}
+            search={teamSearch}
+            showDisabled={showDisabled}
+            tick={tick}
+            onLoaded={setCanEditTeams}
+            onOpen={setTeamOpen}
+          />
+        ) : tab === "pay" && canSeePay ? (
           <PayVsWork
             crop={crop.name}
             from={from}
@@ -340,7 +403,7 @@ export function CasualLabourers() {
                       pill={selected.active ? undefined : "Inactive"}
                       facts={[
                         { label: "Supervisor", value: selected.supervisor_name || "—" },
-                        { label: "Crew", value: selected.crew || "—" },
+                        { label: "Production team", value: selected.crew || "—" },
                         { label: "Last worked", value: selected.last_worked ? rowDate(selected.last_worked) : "—" },
                         { label: "Entries", value: fmt(m.entries) },
                       ]}
@@ -389,7 +452,21 @@ export function CasualLabourers() {
             onChanged={reload}
           />
         )}
-        <AddLabourersDialog open={adding} onOpenChange={setAdding} onAdded={reload} />
+        <AddLabourersDialog open={adding} onOpenChange={setAdding} onAdded={reload} crop={crop.name} />
+        {teamOpen && (
+          <TeamDialog
+            team={teamOpen === "new" ? null : teamOpen}
+            roster={roster}
+            leaders={leaders}
+            farms={teamFarms}
+            crops={teamCrops}
+            defaultCrop={crop.name}
+            defaultFarm={farm || null}
+            canEdit={canEditTeams}
+            onClose={() => setTeamOpen(null)}
+            onSaved={reload}
+          />
+        )}
       </PageShell>
     </Tabs>
   );

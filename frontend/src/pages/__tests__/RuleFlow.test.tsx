@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { PlanTask, UnitRow } from "@/lib/api";
 
 vi.mock("@/lib/api", () => ({ savePlanTasks: vi.fn(), getSupervisorOptions: vi.fn(() => Promise.resolve([])), recordTaskWork: vi.fn(), listTaskProgress: vi.fn(() => Promise.resolve([])) }));
+vi.mock("@/lib/labourers-api", () => ({ listTeams: vi.fn(() => Promise.resolve({ teams: [], can_edit: false })) }));
 
 import * as api from "@/lib/api";
 import { AddTaskDialog } from "@/components/plan/AddTaskDialog";

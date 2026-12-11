@@ -3,7 +3,7 @@ import frappe
 from frappe.utils import cint, getdate, today
 
 from upande_production.mobile import access
-from upande_production.production.logic import analytics, approvals, field_crops, labour, labourers, plans, progress, rules, supervisors, task_approval, unit_groups, unit_words, work
+from upande_production.production.logic import analytics, approvals, field_crops, labour, labourers, plans, production_teams, progress, rules, supervisors, task_approval, unit_groups, unit_words, work
 from upande_production.production.logic.units import unit_filter
 from upande_production.production.logic.weeks import iso_of, iso_week_bounds
 
@@ -437,6 +437,30 @@ def productionListCasualLabourers():
 		]
 
 	_run("productionListCasualLabourers", go)
+
+
+@frappe.whitelist()
+def productionListTeams():
+	"""Production Teams for the crop group (and farm) with their active members, shaped like
+	productionListCasualLabourers rows so picking a team fills the list of people on a task."""
+	if _need("plan_tick_off"):
+		return
+	if _denied(("Casual Labour Work", "create")):
+		return
+	data = _payload()
+
+	def go():
+		teams = production_teams.list_teams(_s(data, "crop") or None, _s(data, "farm") or None)
+		over = labourers.person_overrides(list({m["employee"] for t in teams for m in t["members"]}))
+		return [
+			{"name": t.name, "team_name": t.team_name, "team_leader": t.team_leader,
+				"team_leader_name": t.team_leader_name, "farm": t.farm, "crop": t.crop,
+				"members": [{"name": m["employee"], "employee_name": m["employee_name"],
+					"targets": over.get(m["employee"], {})} for m in t["members"] if m["active"]]}
+			for t in teams
+		]
+
+	_run("productionListTeams", go)
 
 
 @frappe.whitelist()

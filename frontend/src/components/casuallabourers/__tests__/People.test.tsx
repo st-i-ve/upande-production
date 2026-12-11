@@ -13,6 +13,7 @@ vi.mock("@/lib/labourers-api", () => ({
   addLabourers: vi.fn(),
   saveLabourer: vi.fn(),
   removeLabourer: vi.fn(),
+  listTeams: vi.fn(),
 }));
 vi.mock("@/lib/frappe", async (orig) => ({ ...(await orig<typeof import("@/lib/frappe")>()), searchLink: vi.fn().mockResolvedValue([]) }));
 
@@ -52,6 +53,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(listOperations).mockResolvedValue({ rows: [] } as never);
   vi.mocked(lab.getSupervisorOptions).mockResolvedValue([]);
+  vi.mocked(lab.listTeams).mockResolvedValue({ teams: [], can_edit: false });
   vi.mocked(people.labourerPeople).mockResolvedValue({
     from: "2026-11-02", to: "2026-11-27", weeks: ["2026-11-02"], workdays: 20,
     medians: { days_worked: 4, tasks: 3, output_vs_peers: 100, sent_back_pct: 5, attendance_pct: 20, attendance: 20, output: 50, quality: 95 },

@@ -4,13 +4,12 @@ import { useEffect, useMemo, useState } from "react";
 import { useToast } from "@/components/Toast";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Picker } from "@/components/ui/picker";
 import { SearchPicker } from "@/components/ui/search-picker";
 import { SearchInput } from "@/components/SearchInput";
 import { isError } from "@/lib/frappe";
-import { addLabourers, candidateEmployees, getSupervisorOptions, type Candidate } from "@/lib/labourers-api";
+import { addLabourers, candidateEmployees, getSupervisorOptions, listTeams, type Candidate } from "@/lib/labourers-api";
 import { cn } from "@/lib/utils";
 import { labourTerm, labourWords } from "../../lib/labour-term";
 
@@ -19,15 +18,18 @@ const defaultDesignation = () => labourTerm().singular;
 
 /** Pick any number of existing Employees to put on the casual labour roster. The list is filtered
  *  by department and designation (default: the farm's labour term, e.g. Casual Labourer) and searchable; people already on the
- *  roster are not offered. */
+ *  roster are not offered. They may join one existing production team on the way in. */
 export function AddLabourersDialog({
   open,
   onOpenChange,
   onAdded,
+  crop,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onAdded: () => void;
+  /** The crop group whose production teams are offered (teams for every crop group are offered too). */
+  crop?: string | null;
 }) {
   const toast = useToast();
   const [people, setPeople] = useState<Candidate[] | null>(null);
@@ -38,7 +40,8 @@ export function AddLabourersDialog({
   const [search, setSearch] = useState("");
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [supervisor, setSupervisor] = useState("");
-  const [crew, setCrew] = useState("");
+  const [team, setTeam] = useState("");
+  const [teams, setTeams] = useState<{ value: string; label: string }[]>([]);
   const [sups, setSups] = useState<{ value: string; label: string }[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -47,20 +50,23 @@ export function AddLabourersDialog({
     if (!open) return;
     setPicked(new Set());
     setSupervisor("");
-    setCrew("");
+    setTeam("");
     let live = true;
     void getSupervisorOptions().then((r) => {
       if (live && Array.isArray(r)) setSups(r.map((x) => ({ value: x.name, label: `${x.employee_name} (${x.name})` })));
     });
+    void listTeams({ crop }).then((r) => {
+      if (live && !isError(r)) setTeams(r.teams.map((t) => ({ value: t.name, label: t.team_name })));
+    });
     return () => {
       live = false;
     };
-  }, [open]);
+  }, [open, crop]);
 
   const draft = useDraftFields({
     key: "add-labourers",
     open,
-    fields: { department: [department, setDepartment], designation: [designation, setDesignation], search: [search, setSearch], picked: [[...picked], (a: string[]) => setPicked(new Set(a))], supervisor: [supervisor, setSupervisor], crew: [crew, setCrew] },
+    fields: { department: [department, setDepartment], designation: [designation, setDesignation], search: [search, setSearch], picked: [[...picked], (a: string[]) => setPicked(new Set(a))], supervisor: [supervisor, setSupervisor], team: [team, setTeam] },
   });
   useEffect(() => {
     if (!open) return;
@@ -107,7 +113,7 @@ export function AddLabourersDialog({
 
   async function add() {
     setBusy(true);
-    const r = await addLabourers([...picked], supervisor || null, crew.trim() || null);
+    const r = await addLabourers([...picked], supervisor || null, team || null);
     setBusy(false);
     if (isError(r)) {
       toast(r.error, "error");
@@ -194,8 +200,17 @@ export function AddLabourersDialog({
             <SearchPicker id="al-sup" label="Default supervisor" value={supervisor} onChange={setSupervisor} options={sups} placeholder="Choose a supervisor…" />
           </div>
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="al-crew">Default crew (optional)</Label>
-            <Input id="al-crew" value={crew} onChange={(e) => setCrew(e.target.value)} placeholder="e.g. Pruning crew A" />
+            <Label htmlFor="al-team">Production team (optional)</Label>
+            <Picker
+              id="al-team"
+              label="Production team"
+              value={team}
+              onChange={setTeam}
+              options={teams}
+              clearable
+              clearLabel={teams.length ? "No team" : "No teams yet"}
+              disabled={!teams.length}
+            />
           </div>
         </div>
 

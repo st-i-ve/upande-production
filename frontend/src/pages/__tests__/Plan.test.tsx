@@ -18,6 +18,8 @@ vi.mock("@/lib/api", () => ({
   logTaskProgress: vi.fn(),
 }));
 
+vi.mock("@/lib/labourers-api", () => ({ listTeams: vi.fn() }));
+
 vi.mock("@/lib/labourpay-api", async (orig) => ({
   ...(await orig<typeof import("@/lib/labourpay-api")>()),
   labourModeStatus: vi.fn(),
@@ -27,6 +29,7 @@ vi.mock("@/lib/labourpay-api", async (orig) => ({
 
 import * as api from "@/lib/api";
 import * as pay from "@/lib/labourpay-api";
+import * as lab from "@/lib/labourers-api";
 import { labourMode } from "./wm-fixtures";
 import { CropProvider } from "@/lib/crops";
 import { Plan } from "@/pages/Plan";
@@ -87,6 +90,7 @@ beforeEach(() => {
   mocked.listUnits.mockResolvedValue({ units: [] });
   mocked.listOperations.mockResolvedValue({ rows: [] });
   mocked.listCasualLabourers.mockResolvedValue({ people: [{ name: "EMP-1", employee_name: "Jane Wanjiru", image: null }] });
+  vi.mocked(lab.listTeams).mockResolvedValue({ teams: [], can_edit: false });
 });
 
 describe("Plan", () => {
@@ -248,6 +252,68 @@ describe("Plan", () => {
     expect((within(dialog).getByRole("button", { name: "Save" }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.change(within(dialog).getByLabelText(/Quantity/), { target: { value: "3" } });
     expect((within(dialog).getByRole("button", { name: "Save" }) as HTMLButtonElement).disabled).toBe(false);
+  });
+});
+
+describe("Plan tick-off with production teams", () => {
+  const member = (employee: string, employee_name: string, active = true) => ({ employee, employee_name, image: null, active });
+  const teamA = {
+    name: "Team A", team_name: "Team A", enabled: true, farm: null, crop: "Avocado", team_leader: null, team_leader_name: null, member_count: 4,
+    members: [member("EMP-1", "Jane Wanjiru"), member("EMP-2", "Peter Otieno"), member("EMP-3", "Old Hand", false), member("EMP-9", "Not Rostered")],
+  };
+
+  it("adds a team's active roster members not already listed, with quantities left empty", async () => {
+    const t1 = task({ name: "T1", daily_target: 60, target_uom: "trees" });
+    mocked.getPlan.mockResolvedValue({ plan: "PLAN-1", week_start: "2026-10-26", week_end: "2026-11-01", tasks: [t1] });
+    mocked.listCasualLabourers.mockResolvedValue({
+      people: [
+        { name: "EMP-1", employee_name: "Jane Wanjiru", image: null },
+        { name: "EMP-2", employee_name: "Peter Otieno", image: null, targets: { "OP-1": { target: 80, uom: "trees" } } },
+        { name: "EMP-3", employee_name: "Old Hand", image: null },
+      ],
+    });
+    vi.mocked(lab.listTeams).mockResolvedValue({ teams: [teamA], can_edit: false });
+    mocked.recordTaskWork.mockResolvedValue({ task: { ...t1, status: "Done" }, work: ["W1", "W2"] });
+    renderPlan();
+    fireEvent.click(await screen.findByText("Pruning"));
+    const dialog = await screen.findByRole("dialog");
+    await waitFor(() => expect(lab.listTeams).toHaveBeenCalledWith({ crop: "Avocado", farm: "Mutara" }));
+    // Jane is keyed first by hand
+    fireEvent.click(within(dialog).getByRole("button", { name: /Add casual labourer/ }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Casual labourer" }));
+    fireEvent.click(await screen.findByRole("option", { name: "Jane Wanjiru" }));
+    fireEvent.change(within(dialog).getByLabelText(/Quantity/), { target: { value: "5" } });
+
+    fireEvent.click(await within(dialog).findByRole("button", { name: "Add production team" }));
+    fireEvent.click(await screen.findByRole("option", { name: "Team A (4)" }));
+    const rows = within(dialog).getAllByTestId("entry-row");
+    expect(rows).toHaveLength(2); // Jane kept, Peter added; inactive and off-roster people left out
+    expect(rows[1]!.textContent).toContain("Peter Otieno");
+    expect((within(rows[1]!).getByLabelText(/Quantity/) as HTMLInputElement).value).toBe("");
+    expect(within(rows[1]!).getByTestId("entry-target").textContent).toBe("target 80 trees"); // own target kept
+    expect(within(dialog).getByRole("status").textContent).toBe("Added 1 from Team A. 1 not on the roster left out.");
+    expect((within(dialog).getByRole("button", { name: "Save" }) as HTMLButtonElement).disabled).toBe(true);
+
+    // a second time adds nobody
+    fireEvent.click(within(dialog).getByRole("button", { name: "Add production team" }));
+    fireEvent.click(await screen.findByRole("option", { name: "Team A (4)" }));
+    expect(within(dialog).getAllByTestId("entry-row")).toHaveLength(2);
+    expect(within(dialog).getByRole("status").textContent).toContain("Everyone in Team A is already listed.");
+
+    fireEvent.change(within(rows[1]!).getByLabelText(/Quantity/), { target: { value: "7" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+    await waitFor(() =>
+      expect(mocked.recordTaskWork).toHaveBeenCalledWith("PLAN-1", "T1", "Open", [{ employee: "EMP-1", qty: 5 }, { employee: "EMP-2", qty: 7 }], "", null, null),
+    );
+  });
+
+  it("offers no team control when no team serves the task", async () => {
+    mocked.getPlan.mockResolvedValue({ plan: "PLAN-1", week_start: "2026-10-26", week_end: "2026-11-01", tasks: [task({ name: "T1" })] });
+    renderPlan();
+    fireEvent.click(await screen.findByText("Pruning"));
+    const dialog = await screen.findByRole("dialog");
+    await waitFor(() => expect(lab.listTeams).toHaveBeenCalled());
+    expect(within(dialog).queryByTestId("add-team")).toBeNull();
   });
 });
 

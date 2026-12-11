@@ -101,11 +101,19 @@ describe("Supervisors page", () => {
     expect(people.supervisorPeople).toHaveBeenCalledWith("Avocado", expect.stringMatching(/^\d{4}-\d\d-\d\d$/), expect.stringMatching(/^\d{4}-\d\d-\d\d$/));
   });
 
-  it("switches the record when another supervisor is picked and shows private crew figures as a dash", async () => {
+  it("switches the record when another supervisor is picked and shows private labour figures as a dash", async () => {
     renderIt();
     fireEvent.click(await screen.findByTestId("person-E3"));
-    const record = await screen.findByText("crew figures are private");
+    const record = await screen.findByText("labour figures are private");
     expect(record).toBeTruthy();
+  });
+
+  it("labels the labourer count with the farm's labour term, never crew", async () => {
+    renderIt();
+    const record = await screen.findByTestId("supervisor-record");
+    expect(within(record).getByText("Casual labourers")).toBeTruthy();
+    expect(within(record).queryByText("Crew")).toBeNull();
+    expect(document.body.textContent).not.toMatch(/\bcrew\b/i);
   });
 
   it("searches the roster", async () => {
@@ -130,6 +138,7 @@ describe("Supervisors page", () => {
     await screen.findByTestId("supervisor-record");
     fireEvent.click(screen.getByRole("button", { name: /Details and edit/ }));
     expect(await screen.findByText("Jane Crew")).toBeTruthy();
+    expect(await screen.findByText("Team: A")).toBeTruthy(); // the labourer's production team
     expect(api.getSupervisor).toHaveBeenCalledWith("E1", "Avocado", expect.any(Number), expect.any(Number));
   });
 

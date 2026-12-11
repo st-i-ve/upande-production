@@ -6,6 +6,7 @@ import { RowsSkeleton } from "@/components/Loading";
 import { useToast } from "@/components/Toast";
 import { PendingChip } from "@/components/plan/QtyBar";
 import { rowDate } from "@/components/plan/fmt";
+import { ChipPicker } from "@/components/casuallabourers/ChipPicker";
 import { TargetBadge } from "@/components/casuallabourers/TargetBadge";
 import { BODY_ROW, TD, TDR, TH, THEAD_ROW, THR } from "@/components/blocks/tableStyles";
 import { Button } from "@/components/ui/button";
@@ -22,6 +23,7 @@ import {
   addLabourers,
   getLabourerDetail,
   getSupervisorOptions,
+  listTeams,
   removeLabourer,
   saveLabourer,
   type LabourerDetail,
@@ -43,6 +45,11 @@ interface TargetRow {
   operation: string;
   target: string;
   uom: string;
+}
+
+/** The person's production teams: the list when sent, else the joined text split. */
+function teamsOf(d: Pick<LabourerDetail, "teams" | "crew">): string[] {
+  return d.teams ?? (d.crew ? d.crew.split(", ").filter(Boolean) : []);
 }
 
 function initials(name: string): string {
@@ -140,7 +147,9 @@ export function LabourerDialog({
   const [chartOp, setChartOp] = useState("");
   const [rows, setRows] = useState<TargetRow[]>([]);
   const [dirty, setDirty] = useState(false);
-  const [crew, setCrew] = useState("");
+  const [teams, setTeams] = useState<string[]>([]);
+  const [teamOptions, setTeamOptions] = useState<{ value: string; label: string }[]>([]);
+  const [canEditTeams, setCanEditTeams] = useState(false);
   const [busy, setBusy] = useState(false);
   const [seq, setSeq] = useState(0);
 
@@ -157,7 +166,7 @@ export function LabourerDialog({
       const d = r as LabourerDetail;
       setFailed(false);
       setData(d);
-      setCrew(d.crew ?? "");
+      setTeams(teamsOf(d));
       setRows(d.targets.map((t, i) => ({ key: i + 1, operation: t.operation, target: String(t.target), uom: t.uom ?? "" })));
       setSeq(d.targets.length);
       setDirty(false);
@@ -198,6 +207,25 @@ export function LabourerDialog({
       live = false;
     };
   }, [crop, currentSupervisor]);
+
+  // The crop group's production teams; a team the person is already in stays listed even if it serves another.
+  useEffect(() => {
+    let live = true;
+    void listTeams({ crop }).then((r) => {
+      if (!live || isError(r)) return;
+      setTeamOptions(r.teams.map((t) => ({ value: t.name, label: t.team_name })));
+      setCanEditTeams(r.can_edit);
+    });
+    return () => {
+      live = false;
+    };
+  }, [crop, tick]);
+  const savedTeams = useMemo(() => (data ? teamsOf(data) : []), [data]);
+  const teamChoices = useMemo(() => {
+    const have = new Set(teamOptions.map((o) => o.value));
+    return [...teamOptions, ...savedTeams.filter((t) => !have.has(t)).map((t) => ({ value: t, label: t }))];
+  }, [teamOptions, savedTeams]);
+  const teamsChanged = [...teams].sort().join("\n") !== [...savedTeams].sort().join("\n");
 
   const opById = useMemo(() => new Map(ops.map((o) => [o.name, o])), [ops]);
   const reload = useCallback(() => {
@@ -448,15 +476,27 @@ export function LabourerDialog({
                     />
                   </div>
                   <div className="flex flex-col gap-1.5">
-                    <Label htmlFor="lb-crew">Default crew</Label>
-                    <div className="flex gap-2">
-                      <Input id="lb-crew" value={crew} onChange={(e) => setCrew(e.target.value)} placeholder="e.g. Pruning crew A" />
-                      {crew !== (data.crew ?? "") && (
-                        <Button type="button" size="sm" className="self-center" onClick={() => void patch({ crew }, "Crew saved.")} disabled={busy}>
-                          Save
+                    <Label htmlFor="lb-teams">Production teams</Label>
+                    <ChipPicker
+                      id="lb-teams"
+                      label="Production teams"
+                      value={teams}
+                      onChange={setTeams}
+                      options={teamChoices}
+                      placeholder={teamOptions.length ? "Add to a team…" : "No teams yet"}
+                      empty="Not in a team."
+                      disabled={!canEditTeams}
+                    />
+                    {teamsChanged && (
+                      <div className="flex gap-2">
+                        <Button type="button" size="sm" onClick={() => void patch({ teams }, "Teams saved.")} disabled={busy}>
+                          Save teams
                         </Button>
-                      )}
-                    </div>
+                        <Button type="button" size="sm" variant="outline" onClick={() => setTeams(savedTeams)} disabled={busy}>
+                          Undo
+                        </Button>
+                      </div>
+                    )}
                   </div>
                 </div>
               </section>

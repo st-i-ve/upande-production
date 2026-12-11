@@ -24,6 +24,7 @@ import { supervisorPeople, type SupervisorPeople, type SupervisorPerson } from "
 import { assistantsWithoutManager, type AssistantWithoutManager, type SupervisorDetail } from "@/lib/supervisors-api";
 import { todayISO } from "@/lib/utils";
 import { currentIsoWeek } from "@/lib/weeks";
+import { labourLabel, labourWords } from "../lib/labour-term";
 
 const defaultRange = (): DateRange => lastFourWeeks();
 
@@ -161,7 +162,7 @@ export function Supervisors() {
       title="Supervisors"
       eyebrow={crop.name}
       actions={actions}
-      description="Each supervisor's tasks, logging and crew over the period, against the farm median."
+      description={`Each supervisor's tasks, logging and ${labourWords().plural} over the period, against the farm median.`}
     >
       {orphans.length > 0 && (
         <div role="status" data-testid="assistants-without-manager" className="rounded-[var(--sd-radius-toast)] bg-[var(--sd-alert-warn)] px-4 py-3 text-[13px] text-[var(--sd-ink)]">
@@ -213,7 +214,7 @@ export function Supervisors() {
                   </FigureRow>
                   <FigureRow>
                     <Figure label="Logs / active day" value={fmt(m.logs_per_day)} hint={`${fmt(m.logs)} logs on ${fmt(m.active_days)} days`} />
-                    <Figure label="Labour sent back" value={m.sent_back == null ? "—" : fmt(m.sent_back)} hint={m.sent_back_pct == null ? "crew figures are private" : `${fmt(m.sent_back_pct, "%")} of ${fmt(m.entries)} entries`} />
+                    <Figure label="Labour sent back" value={m.sent_back == null ? "—" : fmt(m.sent_back)} hint={m.sent_back_pct == null ? "labour figures are private" : `${fmt(m.sent_back_pct, "%")} of ${fmt(m.entries)} entries`} />
                     <Figure label="Days to check" value={fmt(m.check_days)} hint="labour recorded to Checked" />
                   </FigureRow>
                   <div className="-mt-2 flex flex-wrap items-center gap-3">
@@ -256,7 +257,7 @@ export function Supervisors() {
                       { label: "Farm", value: selected.farm || "—" },
                       { label: "Phone", value: selected.phone || "—" },
                       { label: "This week", value: `${selected.blocks} ${selected.blocks === 1 ? "unit" : "units"}` },
-                      { label: "Crew", value: String(selected.crew) },
+                      { label: labourLabel().plural, value: String(selected.crew) },
                     ]}
                   />
                   <Card>

@@ -15,7 +15,6 @@
   "active",
   "supervisor",
   "supervisor_name",
-  "crew",
   "section_targets",
   "targets"
  ],
@@ -82,11 +81,6 @@
    "read_only": 1
   },
   {
-   "fieldname": "crew",
-   "fieldtype": "Data",
-   "label": "Default Crew"
-  },
-  {
    "fieldname": "section_targets",
    "fieldtype": "Section Break",
    "label": "Daily target overrides"
@@ -101,7 +95,7 @@
  ],
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-11-18 07:31:38.140207",
+ "modified": "2026-12-11 09:00:00.000000",
  "modified_by": "Administrator",
  "module": "Production",
  "name": "Casual Labourer",

@@ -31,6 +31,7 @@ export interface SupervisorPerson {
   blocks: number;
   activities: number;
   overseer: boolean;
+  /** How many labourers this supervisor runs (shown with the farm's labour term). */
   crew: number;
   /** false when the viewer may not see this supervisor's crew figures (they come back null) */
   full: boolean;
@@ -58,7 +59,9 @@ export interface LabourerPerson {
   active: boolean;
   supervisor: string | null;
   supervisor_name: string | null;
+  /** The person's production teams joined by ", " (null when in none). */
   crew: string | null;
+  teams?: string[];
   last_worked: string | null;
   /** unit of measure of the output figures (the one they record most) */
   output_uom: string | null;

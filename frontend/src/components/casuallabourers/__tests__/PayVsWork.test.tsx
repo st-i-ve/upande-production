@@ -14,6 +14,7 @@ vi.mock("@/lib/labourers-api", () => ({
   addLabourers: vi.fn(),
   saveLabourer: vi.fn(),
   removeLabourer: vi.fn(),
+  listTeams: vi.fn(() => Promise.resolve({ teams: [], can_edit: false })),
 }));
 vi.mock("@/lib/frappe", async (orig) => ({ ...(await orig<typeof import("@/lib/frappe")>()), searchLink: vi.fn().mockResolvedValue([]) }));
 

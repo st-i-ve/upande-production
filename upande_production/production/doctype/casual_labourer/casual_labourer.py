@@ -8,7 +8,7 @@ from frappe.model.document import Document
 
 class CasualLabourer(Document):
 	"""A person on the casual labour roster: an Employee plus an active flag, a default
-	crew/supervisor and per-operation daily target overrides. Targets are a yardstick; they never change pay."""
+	supervisor and per-operation daily target overrides. Targets are a yardstick; they never change pay."""
 
 	def validate(self):
 		seen = set()

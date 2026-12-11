@@ -13,7 +13,7 @@ import frappe
 from frappe import _
 from frappe.utils import cint, flt
 
-from upande_production.production.logic import analytics
+from upande_production.production.logic import analytics, production_teams as pteams
 from upande_production.production.logic.units import retired_sql
 
 
@@ -149,9 +149,10 @@ def labourer_list(crop, from_date, to_date, search="", department="", designatio
 		filters["active"] = cint(active)
 	roster = frappe.get_all(
 		"Casual Labourer", filters=filters,
-		fields=["name", "employee", "employee_name", "department", "designation", "active", "supervisor", "supervisor_name", "crew"],
+		fields=["name", "employee", "employee_name", "department", "designation", "active", "supervisor", "supervisor_name"],
 		order_by="employee_name asc",
 	)
+	pteams.attach(roster)
 	if department:
 		roster = [r for r in roster if r.department == department]
 	if designation:
@@ -200,7 +201,8 @@ def labourer_detail(crop, employee, from_date, to_date):
 	emp = frappe.db.get_value("Employee", employee, ["employee_name", "department", "designation", "image"], as_dict=True)
 	if not emp:
 		frappe.throw(_("Employee {0} not found").format(employee), frappe.ValidationError)
-	roster = frappe.db.get_value("Casual Labourer", employee, ["active", "supervisor", "supervisor_name", "crew"], as_dict=True)
+	roster = frappe.db.get_value("Casual Labourer", employee, ["active", "supervisor", "supervisor_name"], as_dict=True)
+	my_teams = pteams.teams_of([employee]).get(employee, [])
 	rows = _days(crop, frm, to, employee)
 	defaults = operation_defaults({r[3] for r in rows})
 	overrides = person_overrides([employee])
@@ -254,7 +256,7 @@ def labourer_detail(crop, employee, from_date, to_date):
 		"designation": emp.designation, "image": emp.image,
 		"on_roster": bool(roster), "active": bool(roster.active) if roster else None,
 		"supervisor": roster.supervisor if roster else None, "supervisor_name": roster.supervisor_name if roster else None,
-		"crew": roster.crew if roster else None,
+		"crew": ", ".join(my_teams) or None, "teams": my_teams,
 		"kpis": {
 			"days_worked": len(p["dates"]) if p else 0, "entries": p["entries"] if p else 0,
 			"qty_by_uom": analytics.merge_uoms(p["uoms"]) if p else [],
@@ -301,6 +303,9 @@ def employee_filter_options():
 
 
 def add_labourers(employees, supervisor=None, crew=None) -> dict:
+	"""Put `employees` on the roster; `crew` names a Production Team they also join (existing ones too)."""
+	if crew and not frappe.db.exists(pteams.TEAM, crew):
+		frappe.throw(_("No production team {0}.").format(crew), frappe.ValidationError)
 	added, skipped = [], []
 	for emp in dict.fromkeys(employees or []):
 		if frappe.db.exists("Casual Labourer", emp):
@@ -309,20 +314,26 @@ def add_labourers(employees, supervisor=None, crew=None) -> dict:
 		if not frappe.db.exists("Employee", emp):
 			frappe.throw(_("Employee {0} not found").format(emp), frappe.ValidationError)
 		frappe.get_doc({"doctype": "Casual Labourer", "employee": emp, "active": 1,
-			"supervisor": supervisor or None, "crew": crew or None}).insert()
+			"supervisor": supervisor or None}).insert()
 		added.append(emp)
+	if crew:
+		pteams.add_members(crew, added + skipped)
 	return {"added": added, "skipped": skipped}
 
 
-def save_labourer(employee, active=None, supervisor=None, crew=None, targets=None, fields=()) -> dict:
-	"""Update the roster row. Only the keys named in ``fields`` change (so an omitted supervisor is kept)."""
+def save_labourer(employee, active=None, supervisor=None, crew=None, targets=None, fields=(), teams_=None) -> dict:
+	"""Update the roster row. Only the keys named in ``fields`` change (so an omitted supervisor is kept).
+	"teams" in ``fields`` sets the person's Production Teams to ``teams_``; "crew" (one team name, the old key)
+	does the same for a single team."""
 	doc = frappe.get_doc("Casual Labourer", employee)
 	if "active" in fields:
 		doc.active = cint(active)
 	if "supervisor" in fields:
 		doc.supervisor = supervisor or None
-	if "crew" in fields:
-		doc.crew = crew or None
+	if "teams" in fields:
+		pteams.set_teams_of(employee, teams_ or [])
+	elif "crew" in fields:
+		pteams.set_teams_of(employee, [crew] if crew else [])
 	if "targets" in fields:
 		doc.set("targets", [])
 		for t in targets or []:

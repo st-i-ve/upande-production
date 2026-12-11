@@ -122,7 +122,7 @@ export function Attendance() {
   const actions = (
     <>
       <DatePicker aria-label="Attendance date" value={date} onChange={(d) => d && setDate(d)} max={todayISO()} className="h-9" />
-      <SearchInput size="md" value={query} onChange={setQuery} placeholder="Search" className="w-44" />
+      <SearchInput size="md" value={query} onChange={setQuery} placeholder="Search name, ID or team" className="w-56" />
       {canMark && (
         <ToolbarButton onClick={markAll} disabled={!shown.length}>
           <Check className="h-4 w-4" strokeWidth={1.75} />
@@ -179,7 +179,7 @@ export function Attendance() {
               <thead>
                 <tr className="border-b border-[var(--sd-line)] text-left text-[10.5px] uppercase tracking-[0.12em] text-[var(--sd-quiet)]">
                   <th className={TH}>Labourer</th>
-                  <th className={TH}>Crew</th>
+                  <th className={TH}>Production team</th>
                   <th className={TH}>Status</th>
                 </tr>
               </thead>

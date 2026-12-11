@@ -37,7 +37,9 @@ export interface SupervisorLabourer {
   employee_name: string;
   image: string | null;
   active: 0 | 1;
+  /** Production teams joined by ", " (null when in none). */
   crew: string | null;
+  teams?: string[];
 }
 
 export interface SupervisorDetail {

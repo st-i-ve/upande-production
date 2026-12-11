@@ -32,6 +32,21 @@ describe("Attendance", () => {
     expect(await screen.findByText(/Attendance is required/)).toBeInTheDocument();
     const row = within(screen.getByTestId("att-E3"));
     expect(row.getByRole("radio", { name: "Absent" })).toHaveAttribute("aria-checked", "true");
+    expect(screen.getByRole("columnheader", { name: "Production team" })).toBeInTheDocument();
+    expect(screen.queryByRole("columnheader", { name: "Crew" })).toBeNull();
+  });
+
+  it("searches by production team", async () => {
+    vi.mocked(lab.listLabourers).mockResolvedValue({
+      rows: [{ ...(person("E1", "Jane Wanjiru") as object), crew: "Pruning A" }, { ...(person("E2", "Peter Otieno") as object), crew: "Weeding B" }],
+      days: [],
+      totals: {},
+    } as never);
+    renderPage(<Attendance />);
+    await screen.findByText("Jane Wanjiru");
+    fireEvent.change(screen.getByPlaceholderText("Search name, ID or team"), { target: { value: "weeding" } });
+    await waitFor(() => expect(screen.queryByText("Jane Wanjiru")).toBeNull());
+    expect(screen.getByText("Peter Otieno")).toBeInTheDocument();
   });
 
   it("marks everyone present, changes one person, and saves grouped by status", async () => {

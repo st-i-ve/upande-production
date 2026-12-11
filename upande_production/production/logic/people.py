@@ -10,6 +10,7 @@ import frappe
 from frappe.utils import add_days, getdate, today
 
 from upande_production.production.logic import supervisor_page, supervisors, task_approval
+from upande_production.production.logic import production_teams as pteams
 from upande_production.production.logic.units import unit_filter
 from upande_production.production.logic.weeks import iso_of
 
@@ -257,8 +258,9 @@ def labourer_people(crop, from_date=None, to_date=None) -> dict:
 	supervisor_page._need_crop(crop)
 	frm, to = date_range(from_date, to_date)
 	today_ = getdate(today())
-	roster = frappe.get_all("Casual Labourer", fields=["employee", "employee_name", "active", "supervisor", "supervisor_name", "crew"],
+	roster = frappe.get_all("Casual Labourer", fields=["employee", "employee_name", "active", "supervisor", "supervisor_name"],
 		order_by="employee_name asc")
+	pteams.attach(roster)
 	emps = [r.employee for r in roster]
 	images = supervisor_page._images(emps)
 	rows = frappe.get_all("Casual Labour Work", filters=unit_filter({"employee": ("in", emps or [""]), "crop": crop,
@@ -332,7 +334,7 @@ def labourer_people(crop, from_date=None, to_date=None) -> dict:
 				"count": gap or 0, "detail": f"Last worked {gap} days ago." if gap is not None else "No work recorded yet."})
 		people.append({
 			"employee": r.employee, "employee_name": r.employee_name, "image": images.get(r.employee), "active": bool(r.active),
-			"supervisor": r.supervisor, "supervisor_name": r.supervisor_name, "crew": r.crew,
+			"supervisor": r.supervisor, "supervisor_name": r.supervisor_name, "crew": r.crew, "teams": r.teams,
 			"last_worked": str(seen) if seen else None, "output_uom": uom, "metrics": metrics,
 			"scores": {
 				"attendance": metrics["attendance_pct"],

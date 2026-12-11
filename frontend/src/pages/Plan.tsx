@@ -589,6 +589,8 @@ export function Plan() {
           onSaved={applySaved}
           onLogged={() => void load(true)}
           labourInWm={inWm}
+          crop={crop.name}
+          farm={farm}
           canLog={boot.can_log_progress !== false && !selected.awaiting_approval}
         />
       )}

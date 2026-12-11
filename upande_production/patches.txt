@@ -26,3 +26,4 @@ upande_production.patches.flower_crop_groups
 upande_production.patches.greenhouse_units
 upande_production.patches.copy_crop_protocols
 upande_production.patches.copy_flower_cycles
+upande_production.patches.crews_to_production_teams
