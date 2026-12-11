@@ -64,7 +64,7 @@ describe("CycleStageDialog", () => {
     expect(bar.className).toContain("sm:flex-wrap");
     for (const group of bar.children) expect(group.className).toContain("flex-wrap");
     const [quiet, main] = Array.from(bar.children);
-    expect(within(quiet as HTMLElement).getByRole("button", { name: "Clear block" })).toBeInTheDocument();
+    expect(within(quiet as HTMLElement).getByRole("button", { name: "Clear unit" })).toBeInTheDocument();
     expect(within(quiet as HTMLElement).getByRole("button", { name: "Delete" })).toBeInTheDocument();
     const buttons = within(main as HTMLElement).getAllByRole("button");
     expect(buttons[buttons.length - 1]).toHaveTextContent("Record dates");
