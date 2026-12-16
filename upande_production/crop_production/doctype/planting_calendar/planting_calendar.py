@@ -162,7 +162,8 @@ class PlantingCalendar(Document):
 		self.planting_slip_days = (
 			(getdate(self.actual_planting_date) - getdate(self.planting_date)).days
 			if (self.actual_planting_date and self.planting_date) else 0)
-		self.sticking_date = add_days(planted, -7 * (v.sticking_to_planting_weeks or 0))
+		from upande_production.summer_flowers.sourcing import field_cutting_weeks
+		self.sticking_date = add_days(planted, -7 * field_cutting_weeks(v))
 		# A crop with no pinch has no pinch date. Zero weeks used to print the
 		# planting date in the Pinch column of every unpinched variety.
 		self.pinch_date = (add_days(planted, 7 * cint(v.weeks_to_pinch))

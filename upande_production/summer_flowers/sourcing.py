@@ -425,7 +425,7 @@ def harvest_chain(plan, stage=None):
 	turn = cint(v.turnaround_weeks)
 	offsets = v.flush_offsets()
 	last_off = max((o for o, _s in offsets), default=first_off)
-	stick = cint(v.sticking_to_planting_weeks)
+	stick = field_cutting_weeks(v)
 
 	rows = []
 	for b in p.plan_blocks:
@@ -465,3 +465,15 @@ def harvest_chain(plan, stage=None):
 		"rows": rows,
 	}
 
+
+def field_cutting_weeks(v):
+	"""Sticking to planting for a cutting sent to the farm: rooting, then hardening.
+
+	A cutting from the motherstock that goes to the field roots and then hardens
+	before it is planted. One sent back to multiply does not harden."""
+	weeks = cint(v.sticking_to_planting_weeks)
+	pool = bool(cint(v.get("cut_from_own_stock"))
+	            or any(cint(r.is_standing) for r in (v.get("material_route") or [])))
+	if pool:
+		weeks += cint(v.hardening_weeks)
+	return weeks
