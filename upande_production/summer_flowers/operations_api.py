@@ -1319,7 +1319,7 @@ def motherstock_commitment(plan=None, variety=None, farm=None):
 
 @frappe.whitelist()
 def agree_motherstock_line(plan=None, variety=None, farm=None, tc=None,
-                           multiplications=None):
+                           multiplications=None, line=None):
 	"""Write the line down, order against it, and move what follows from it."""
 	_guard()
 	from upande_production.summer_flowers.upstream.summer_flower_motherstock_plan import for_plan
@@ -1332,8 +1332,16 @@ def agree_motherstock_line(plan=None, variety=None, farm=None, tc=None,
 		frappe.throw(_("You do not have permission to agree a motherstock line."),
 		             frappe.PermissionError)
 
-	ms = for_plan(name, tc_to_order=tc, multiplications=multiplications)
+	ms = for_plan(name, tc_to_order=tc, multiplications=multiplications, line=line)
 	doc = frappe.get_doc("Summer Flower Motherstock Plan", ms)
+	if cint(line) > 1:
+		# A later line's own order: the plan's TC is line 1's, so nothing else moves.
+		frappe.db.commit()
+		got = next((l for l in doc.lines if cint(l.line_no) == cint(line)), None)
+		return {"name": ms, "production_plan": name, "line": cint(line),
+		        "tc_to_order": cint(got.tc_to_order) if got else 0,
+		        "multiplications": cint(got.multiplications) if got else 0,
+		        "order_by_date": str(got.order_by_date or "") if got else "", "steps": []}
 
 	# ... and onto the PLAN, which is the thing the rest of the app reads. The
 	plan_doc = frappe.get_doc("Summer Flower Production Plan", name)
